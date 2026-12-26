@@ -40,13 +40,13 @@
 
 - **GitHub Repository**: https://github.com/raytong82/classic-game-hub
 - **Vercel Team / Org ID**: `team_hKPV9aEpAmj6TKXDz9sng5ji` (`raytong82-2221`)
-- **Vercel Project ID**: _Pending creation_
-- **Production URL**: _Pending deployment_
+- **Vercel Project ID**: `prj_xLCiK5tooDyMetXE8dOJ6rHuy9Cs` (`classic-game-hub`)
+- **Production URL**: _Pending first deploy (configure GitHub Secrets below and push/dispatch `deploy-vercel.yml`, or link GitHub App in Vercel Dashboard)_
 
 ### GitHub Actions Secrets Required for `deploy-vercel.yml`
 1. `VERCEL_TOKEN` — Create in Vercel Account Settings → Tokens
 2. `VERCEL_ORG_ID` — `team_hKPV9aEpAmj6TKXDz9sng5ji`
-3. `VERCEL_PROJECT_ID` — _Filled after Vercel project creation_
+3. `VERCEL_PROJECT_ID` — `prj_xLCiK5tooDyMetXE8dOJ6rHuy9Cs`
 
 ---
 
