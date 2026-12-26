@@ -1,0 +1,166 @@
+# 連連看二人連線對戰 — 技術可行性研究報告
+
+**日期**：2026-12-26  
+**範圍**：`classic-game-hub`（`QQ 風格連連看`）  
+**部署條件**：靜態 SPA + Vercel Hosting + 離線優先 PWA  
+**成本目標**：優先 **\$0／免費額度** 方案，同時評估兩種玩法模式  
+
+---
+
+## 1. 執行摘要（TL;DR 結論）
+
+> **結論：高度可行，可於 \$0 免費額度內上線，且完全不影響現有離線 PWA 體驗。**
+
+- **最推薦玩法（Phase 1 MVP）**：**模式 A — QQ 經典「同種子各自同盤競速＋干擾道具」**。雙方使用同一組隨機種子產生完全相同的棋盤，只需同步輕量級事件（`match` / `progress` / `item` / `win`），網路延遲容忍度極高、**完全不會發生搶消衝突**。
+- **最推薦免費架構**：
+  1. **首選：Firebase Realtime Database（Spark 免費方案）** 或 **Cloudflare Workers + Durable Objects（免費方案／PartyKit）**。
+     - 若重視「開發最快、零維運、永久免費額度不休眠」，優先推薦 **Firebase RTDB Spark**。
+     - 若重視「真正低延遲 WebSocket、權威房間伺服器防作弊、未來擴充五子棋與同盤搶消模式」，優先推薦 **Cloudflare Durable Objects / PartyKit**。
+  2. **不推薦單獨依賴 Vercel Serverless Functions**（無持久化 WebSocket）或 **無 TURN 的純 WebRTC P2P**（行動網路 4G/5G 與企業防火牆下約有 **10–15%** 連線失敗率）。
+
+---
+
+## 2. 現有部署限制（Vercel Hosting）
+
+本專案部署於 **Vercel 靜態 SPA + Serverless Functions**：
+- Vercel 標準 Serverless Functions **不支援長連線 WebSocket**（HTTP 請求有執行時間上限且無共享記憶體房間狀態）。
+- 因此任何即時二人連線功能都需要一個「外部輕量即時通道／信令層」——**但前端本身仍繼續免費託管於 Vercel**，無須搬遷整個專案。
+
+---
+
+## 3. 兩種玩法模式比較
+
+### 模式 A：QQ 經典「同種子各自同盤競速 + 互丟干擾道具」（推薦首發）
+- 雙方各自操作自己畫面上的棋盤，**開局共用同一組 `seed`**（利用確定性 PRNG 如 Mulberry32），保證起手難度與版面 100% 公平。
+- 連擊達標可送出經典 QQ 干擾道具（例如：對手棋盤「重排一次」、「凍結 2 秒」、或「增加一對干擾方塊」）。
+- **優點**：零競態衝突（No Race Conditions）、150–300ms 延遲完全無感、封包極小（每步 `< 200 bytes`）、邏輯幾乎完全沿用現有純引擎。
+- **缺點**：不能看到對方正在搶點同一個方塊（仍可顯示對手即時剩餘對數進度條／縮圖）。
+
+```mermaid
+sequenceDiagram
+  participant Host as 房主 (P1)
+  participant Relay as 即時通道 (DO / RTDB / Supabase)
+  participant Guest as 訪客 (P2)
+  Host->>Relay: createRoom(seed, difficulty, shiftMode)
+  Guest->>Relay: joinRoom(roomCode)
+  Relay-->>Host: start(startAt, seed)
+  Relay-->>Guest: start(startAt, seed)
+  Host->>Relay: match(pairIndex, remainingPairs, combo, score)
+  Relay-->>Guest: opponentProgress(...)
+  Host->>Relay: sendItem("freeze" | "shuffle")
+  Relay-->>Guest: applyPenalty(...)
+  Guest->>Relay: finish(win, elapsedMs, finalScore)
+  Relay-->>Host: matchResult(winner)
+```
+
+### 模式 B：同盤即時「搶消對戰 / 雙人合作」
+- 雙方操作**同一張共享棋盤**，誰先連線成功該對方塊就歸誰消（或合作一起清空棋盤拼最快時間）。
+- **技術挑戰**：當 P1 與 P2 在 50ms 內同時點擊同一顆方塊 `(r, c)`，**必須有單一權威仲裁者（Authoritative Sequencer）**決定誰的消除先成立、誰被退回，否則會出現「兩邊畫面方塊不同步」的嚴重 Bug。
+- **優點**：互動感最強、非常適合合作破關模式（親子／情侶同樂）。
+- **缺點**：需要伺服器端鎖定／序號版本號（`version` / `seq`）或交易（RTDB `runTransaction`／Durable Object 單線程狀態機）；開發複雜度為模式 A 的 **2–3 倍**。
+
+```mermaid
+sequenceDiagram
+  participant P1 as 玩家 1
+  participant Auth as 權威房間 (Durable Object)
+  participant P2 as 玩家 2
+  P1->>Auth: tryMatch(v=12, a, b)
+  P2->>Auth: tryMatch(v=12, b, c)
+  Auth->>Auth: 驗證 v===12 且路徑合法 → 先到先得
+  Auth-->>P1: matchAccepted(v=13, by=P1, a, b)
+  Auth-->>P2: matchAccepted(v=13, by=P1, a, b)
+  Auth-->>P2: matchRejected(v=13, reason="tile_taken")
+```
+
+| 比較項目 | 模式 A：同種子各自競速 | 模式 B：同盤搶消 / 合作 |
+| --- | --- | --- |
+| 競態衝突風險 | 無 | 高（必須單一權威仲裁） |
+| 延遲敏感度 | 低（`< 300ms` 皆順暢） | 高（建議 `< 100ms`） |
+| 開發工時預估 | 2–4 天 | 5–9 天 |
+| 還原 QQ 連連看經典體驗 | **極高**（原版即各自棋盤＋干擾道具） | 中（創新合作／搶答感） |
+| 適合搭配本機引擎 | 幾乎 100% 複用 | 需抽出確定性移動套用器與版本號 |
+
+---
+
+## 4. 五種連線架構與免費額度比較矩陣
+
+| 方案 | 免費額度（約） | 連線穩定度 / 穿透率 | 延遲 | 權威仲裁 / 防作弊 | 主要缺點 / 注意事項 | 推薦度 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **1. Cloudflare Workers + Durable Objects（含 PartyKit）** | 100k requests/day；支援 Hibernatable WebSockets | **99%+**（全球邊緣節點） | **極低（20–60ms）** | **原生單線程房間狀態機**，完美支援模式 A & B | 需另建獨立小型 Worker Repo/子目錄部署 | ⭐⭐⭐⭐⭐ **技術最佳** |
+| **2. Firebase Realtime Database（Spark Free）** | 100 同時連線、1GB 儲存、10GB/月下載 | **99%+** | 低（50–120ms） | 可用 `runTransaction` + Security Rules；複雜路徑驗證仍偏有限 | 超過 100 同時在線需升級；不適合純大量廣播 | ⭐⭐⭐⭐⭐ **最快免維運** |
+| **3. Supabase Realtime（Broadcast + Presence）** | 200 同時連線、2M 訊息/月、免費 DB | **99%+** | 低（50–120ms） | Broadcast 本身無伺服器邏輯（需搭 Edge Function） | **免費專案 7 天無活動會自動暫停**，需手動喚醒 | ⭐⭐⭐☆ |
+| **4. WebRTC DataChannel P2P（PeerJS / STUN）** | 完全免費（若自備免費 STUN）；含免費 TURN（如 Cloudflare/Metered）有流量上限 | **85–90%**（無 TURN 時 4G CG-NAT／公司防火牆會連不上） | 極低（直連） | 房主即仲裁者（房主可作弊、斷線整局中斷） | NAT 穿透失敗體驗差；必須準備 TURN fallback | ⭐⭐☆ |
+| **5. Ably / Pusher Free 或自架 Node WS** | Ably 200 連線/6M msg；Pusher 100 連線/200k msg/天 | **99%+** | 低 | 純 Pub/Sub 無伺服器仲裁（除非自架） | 自架 WS（Fly/Render）免費方案有冷啟動休眠 | ⭐⭐⭐ |
+
+---
+
+## 5. 推薦架構與訊息協定設計
+
+### 推薦路線：**Cloudflare Durable Objects（或 Firebase RTDB Spark 快速 MVP）**
+
+1. **為何優先考慮 Cloudflare Durable Objects？**
+   - 單一房間對應一個 Durable Object，天生就是 **Single-Threaded Authoritative Server**，同時通吃：
+     - 模式 A（連連看各自競速＋干擾道具）
+     - 模式 B（連連看同盤搶消／雙人合作）
+     - 未來延伸：**五子棋線上對戰**（本專案已實作 `gomoku`！）
+   - 專案原本的 `pathfinder.ts` 是純 TypeScript 零依賴模組，**可以直接被 Cloudflare Worker import 共用**，伺服器端驗證每一步連線合法性（防外掛／作弊）。
+2. **極簡 JSON 協定草案（`v1`）**
+
+```ts
+// Client -> Server
+type ClientMsg =
+  | { type: 'room:create'; difficulty: 'easy' | 'normal' | 'hard'; shiftMode: ShiftMode; duelMode: 'race' | 'shared'; name: string }
+  | { type: 'room:join'; roomCode: string; name: string }
+  | { type: 'room:ready'; ready: boolean }
+  | { type: 'game:match'; seq: number; a: GridPos; b: GridPos }
+  | { type: 'game:item'; item: 'freeze' | 'shuffle' }
+  | { type: 'game:ping'; ts: number };
+
+// Server -> Client
+type ServerMsg =
+  | { type: 'room:state'; roomCode: string; players: PlayerInfo[]; hostId: string; status: 'waiting' | 'countdown' | 'playing' | 'ended' }
+  | { type: 'game:start'; seed: number; startAt: number; seq: number; duelMode: 'race' | 'shared' }
+  | { type: 'game:progress'; playerId: string; remainingPairs: number; score: number; combo: number }
+  | { type: 'game:sharedMatch'; seq: number; byPlayerId: string; a: GridPos; b: GridPos }
+  | { type: 'game:reject'; seq: number; reason: 'tile_taken' | 'invalid_path' }
+  | { type: 'game:penalty'; fromPlayerId: string; item: 'freeze' | 'shuffle' }
+  | { type: 'game:over'; winnerId: string | 'draw'; summary: Record<string, PlayerSummary> };
+```
+
+### 防作弊、公平性與斷線處理
+- **公平性**：由伺服器生成 32-bit `seed`，透過確定性 PRNG（如 Mulberry32）取代 `Math.random()`；重列洗牌也走同一 PRNG 序列。
+- **防作弊**：模式 A 與模式 B 皆可於伺服器端直接執行 `findConnectionPath(board, a, b)` 驗證；若為純 Firebase RTDB 方案，則搭配最短間隔節流（min 120ms/pair）與結果交叉確認。
+- **斷線重連**：保留 15–30 秒寬限期（Grace Window）；玩家重開網頁帶回 `sessionToken` 即可拉取目前 `seq` 快照與雙方分數續玩；逾時則判定對手勝出。
+- **開房體驗**：4–6 碼大寫英數房號＋一鍵複製邀請連結（`/games/lianliankan?room=AB3K9Q`），免登入即可與親友對戰。
+
+---
+
+## 6. 與現有「完整離線 PWA」的共存策略
+
+- **完全分離、零污染離線功能**：
+  - 所有單人與本機雙人遊戲（連連看單機、五子棋、記憶翻翻樂、掃雷、2048、寶石對對碰、數獨）**永遠不依賴任何網路請求**。
+  - 在「連連看 → 二人連線」入口直接檢查 `isOnline`：
+    - 離線時按鈕停用並顯示「需要網際網路連線（單機模式可離線遊玩）」。
+    - Workbox **絕不快取** WebSocket / API 即時連線端點。
+  - 動態載入（Lazy Load）連線 SDK，未開啟連線模式的玩家不增加首屏體積。
+
+---
+
+## 7. 分階段實作路線圖（待使用者審閱確認）
+
+1. **Phase 0（前置重構，約 0.5 天）**：
+   - 在 `src/games/lianliankan/engine/board.ts` 抽離確定性 `createSeededRng(seed)`（順便支援每日挑戰種子）。
+2. **Phase 1 — MVP：模式 A 同種子競速對戰（約 2–4 天）**：
+   - 建立房號大廳、準備狀態、3-2-1 倒數同步、即時對手剩餘對數條、連擊干擾道具（凍結／重排）、斷線倒數與再戰一局。
+3. **Phase 2 — 同盤搶消／雙人合作 + 五子棋連線（約 4–6 天）**：
+   - 以 Durable Object 單線程版本號仲裁（`seq`）支援同盤搶消與雙人合作破關。
+   - 複用相同房間框架，順勢解鎖 **五子棋線上雙人對弈**！
+
+---
+
+## 8. 需要你確認的決策事項
+
+請審閱以上方案後告知偏好，我們再進入 Phase 1 實作：
+1. **後端通道偏好**：傾向 **Cloudflare Workers + Durable Objects**（需 Cloudflare 免費帳號，技術最佳、防作弊、無休眠），還是 **Firebase Realtime Database Spark**（免另建 Worker，開發最快）？
+2. **首發對戰模式**：先做 **模式 A（QQ 經典各自同盤競速＋干擾道具）**，還是直接挑戰 **模式 B（同盤搶消／合作）**？
+3. **是否順便解鎖「五子棋線上對戰」** 共用同一套房間系統？

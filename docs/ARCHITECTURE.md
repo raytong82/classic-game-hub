@@ -2,77 +2,60 @@
 
 ## 1. Platform Layer (`src/platform/`, `src/components/`)
 
-The application separates the **host game hub** from **individual game modules** so additional games can be plugged in without rewriting routing, audio, header chrome, or i18n.
+The host shell decouples navigation, audio, bilingual i18n, offline PWA lifecycle, and game metadata from individual game modules.
 
 ```mermaid
 flowchart TD
-  App["App.tsx (History Router)"] --> Header["AppHeader"]
-  App --> Lobby["GameHubView"]
-  App --> Active["Active Game Component (GameShellProps)"]
-  Lobby --> Registry["src/platform/registry.ts"]
+  App["App.tsx (History Router + Suspense)"] --> Header["AppHeader (Offline/Install Badges)"]
+  App --> Lobby["GameHubView (Category Filter Grid)"]
+  App --> Active["Lazy Game Module (GameShellProps)"]
+  App --> PWA["useOfflinePwa() / Workbox SW"]
+  Lobby --> Registry["src/platform/registry.ts (7 Games)"]
   App --> Registry
-  Registry --> LLK["LianliankanGame"]
-  LLK --> Engine["Pure Engine (pathfinder / board / shift)"]
-  LLK --> Icons["SVG Icon Packs (3 x 20)"]
-  LLK --> Records["LocalStorage Records Store"]
+  Registry --> G1["Lianliankan (+ 60 shared SVGs)"]
+  Registry --> G2["Gomoku (15x15 AI + Local 2P)"]
+  Registry --> G3["Memory Flip (reuses 60 SVGs)"]
+  Registry --> G4["Minesweeper (Safe 1st click)"]
+  Registry --> G5["2048 (3x3 / 4x4 / 5x5)"]
+  Registry --> G6["Gem Swap (Match-3 Cascades)"]
+  Registry --> G7["Sudoku (MRV Unique Generator)"]
 ```
 
-- **`registry.ts`**: Single source of truth listing playable `GameManifest` entries and `UPCOMING_GAMES` roadmap previews.
-- **`i18n.ts`**: Typed bilingual dictionary (`zhTW` default, `en` alternate) persisted in `cgh_v1_lang`.
-- **`audio.ts`**: Shared lazy `AudioContext` manager generating procedural tones (Safari-safe unlock, mute stored in `cgh_v1_muted`).
-- **`storage.ts`**: Exception-safe `localStorage` helpers handling SSR/quota/corrupt JSON gracefully.
+## 2. Full Offline PWA Caching Layer
 
-## 2. Lianliankan Pure Engine (`src/games/lianliankan/engine/`)
+- Configured in `vite.config.ts` using `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`).
+- **Precache Scope**: `globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}']` guarantees EVERY lazy-loaded game chunk is cached on install/first load.
+- **Navigation Fallback**: `navigateFallback: '/index.html'` ensures SPA routes such as `/games/sudoku` or `/games/gomoku` reload cleanly in airplane mode.
+- **No External Dependencies**: Zero external fonts, CDNs, or third-party scripts exist in `index.html` or `src/`.
+- **Update Hygiene**: `vercel.json` serves `/sw.js` and `/manifest.webmanifest` with `Cache-Control: public, max-age=0, must-revalidate`.
+- **Testing**: `vitest.config.ts` aliases `virtual:pwa-register` to `src/test/pwaRegisterMock.ts`.
 
-All gameplay rules are pure, deterministic (accepting an optional `rng` for testing), and free of React imports.
+## 3. Game Engine Overview
 
-### 2.1 Padded Pathfinding (`pathfinder.ts`)
-- A playable board of size `rows × cols` is evaluated inside a virtual padded grid of `(rows + 2) × (cols + 2)`.
-- Playable cell `(r, c)` maps to padded `(r + 1, c + 1)`.
-- Outer border cells (`r = 0`, `r = rows + 1`, `c = 0`, `c = cols + 1`) are always treated as empty, allowing classic QQ wrap-around paths.
-- `findGeometricPath(board, a, b)` checks:
-  1. **0-turn** straight line (horizontal/vertical clear segment)
-  2. **1-turn** L-shape (two candidate corners)
-  3. **2-turn** scanlines across all padded rows `0..rows+1` and columns `0..cols+1`
-- Candidates are ranked by minimum turn count, then shortest Manhattan polyline length.
-- `findBestHintPair(board)` selects the cleanest valid move across icon groups.
-- `findBombPair(board)` prefers a matching pair that is currently **unconnectable** (falling back to any matching pair).
+Every game under `src/games/<id>/engine/` is pure TypeScript, React-free, and unit-tested:
+- **`lianliankan/engine/`**: Padded `<= 2`-turn pathfinder, constructive deadlock-free shuffle, and 7 QQ shift rules.
+- **`gomoku/engine/gomoku.ts`**: 4-axis pattern evaluator (`5`, open-4, closed-4, open-3, closed-3, open-2, forks) with 3-difficulty AI (depth-2 alpha-beta on Hard).
+- **`memory/engine/memory.ts`**: Balanced pair deck reusing the 60 flat SVG icons, star rating, and hint finder.
+- **`minesweeper/engine/minesweeper.ts`**: 3×3 safe first-click mine placement, BFS flood-fill, chord reveal, flag toggling, and frontier-preferred safe hints.
+- **`game2048/engine/game2048.ts`**: Single-merge-per-turn sliding across `3×3`/`4×4`/`5×5`, stuck check, and corner/smoothness direction heuristic.
+- **`gemswap/engine/gemswap.ts`**: No-initial-match generator with guaranteed valid swap, 4-match line blasters, 5/T/L rainbow bombs, cascade loop, and deadlock reshuffle.
+- **`sudoku/engine/sudoku.ts`**: Randomized backtracking solution generator + MRV `countSolutions(limit=2)` ensuring unique solvability, conflict detector, and easiest-cell hints.
 
-### 2.2 Board Generation & Deadlock-Free Shuffle (`board.ts`)
-- `createBoard(rows, cols, iconIds, rng)` enforces an even cell count, builds balanced pairs, Fisher-Yates shuffles, and guarantees at least one valid opening move.
-- `shuffleBoard(board, rng)` keeps `null` cells in place and permutes only occupied slots.
-- After up to 30 random retries, if a sparse layout still deadlocks, `ensurePlayableSwap()` locates two occupied coordinates that can geometrically connect in `<= 2` turns and swaps a matching icon into the second coordinate — guaranteeing solvability whenever `>= 2` tiles remain.
+## 4. Persistence Schema (`localStorage`)
 
-### 2.3 Classic Shift / Gravity Engine (`shift.ts`)
-`applyBoardShift(board, mode)` returns a new immutable board supporting all 7 QQ rules:
-- `none`: tiles remain fixed
-- `down` / `up`: column compaction toward bottom / top
-- `left` / `right`: row compaction toward left / right
-- `split-vertical`: upper half compacts up, lower half compacts down
-- `center-horizontal`: left half compacts rightward, right half compacts leftward
-
-## 3. UI Coordinate Alignment
-
-In `GameBoard.tsx` and `ConnectionOverlay.tsx`:
-- `ResizeObserver` calculates `tileSize` (px) so `(cols + 1) * tileSize` × `(rows + 1) * tileSize` fits the viewport cleanly (clamped `26px`–`64px`).
-- Playable tile `(r, c)` sits at pixel origin `((0.5 + c) * tileSize, (0.5 + r) * tileSize)`, placing its center at `((c + 1) * tileSize, (r + 1) * tileSize)`.
-- Outer border tracks render at:
-  - `pc = 0` → `x = 0.25 * tileSize`
-  - `pc = cols + 1` → `x = (cols + 0.75) * tileSize`
-  - `pr = 0` → `y = 0.25 * tileSize`
-  - `pr = rows + 1` → `y = (rows + 0.75) * tileSize`
-
-This ensures outer-perimeter lightning lines and golden hint paths remain centered in the outer margin with zero clipping.
-
-## 4. Icon Packs (`src/games/lianliankan/icons/`)
-- 3 packs × 20 icons = 60 flat vector SVG definitions (`classic`, `animals`, `symbols`).
-- Pure vector primitives with zero `<defs>` IDs prevent ID conflicts when up to 96 tiles render concurrently.
-- `resolveIconDef(iconId, activePack)` falls back to slot-index mapping across packs so players can switch themes mid-game without rebuilding the board.
-
-## 5. Persistence Schema (`localStorage`)
+All records stay strictly on-device under prefix `cgh_v1_`:
 
 | Key | Purpose |
 | --- | --- |
 | `cgh_v1_lang` | Active language (`'zhTW' \| 'en'`) |
 | `cgh_v1_muted` | Global mute flag (`boolean`) |
-| `cgh_v1_lianliankan_records` | Per-difficulty (`easy`/`normal`/`hard` × `timed`/`relaxed`) best score, fastest clear time, max combo, win/play counts, and `highestCampaignStage` |
+| `cgh_v1_lianliankan_records` | Difficulty × timed/relaxed records + `highestCampaignStage` |
+| `cgh_v1_gomoku_records` | AI win/loss/draw per difficulty + local 2P count |
+| `cgh_v1_memory_records` | Best moves, fastest time, wins per size |
+| `cgh_v1_minesweeper_records` | Fastest time, wins, played per difficulty |
+| `cgh_v1_game2048_records` | Best score, max tile, wins per grid size |
+| `cgh_v1_gemswap_records` | Best score, max combo, wins per difficulty |
+| `cgh_v1_sudoku_records` | Fastest clear time, wins, played per difficulty |
+
+## 5. Online Multiplayer Study
+See [MULTIPLAYER_FEASIBILITY.md](MULTIPLAYER_FEASIBILITY.md) for the Lianliankan 2-player online architectural analysis.

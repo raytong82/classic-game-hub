@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, LazyExoticComponent } from 'react';
 
 export type Language = 'zhTW' | 'en';
 
@@ -7,7 +7,14 @@ export interface LocalizedText {
   en: string;
 }
 
-export type GameId = 'lianliankan';
+export type GameId =
+  | 'lianliankan'
+  | 'gomoku'
+  | 'memory'
+  | 'minesweeper'
+  | 'game2048'
+  | 'gemswap'
+  | 'sudoku';
 
 export type GameCategory = 'puzzle' | 'board' | 'arcade' | 'card';
 
@@ -22,6 +29,8 @@ export interface GameStatsSummary {
   bestScore?: number;
   highestStage?: number;
   totalWins?: number;
+  bestTimeSeconds?: number | null;
+  maxTile?: number;
 }
 
 export interface GameManifest {
@@ -36,7 +45,7 @@ export interface GameManifest {
   accentColor: string;
   badgeText?: LocalizedText;
   Thumbnail: ComponentType<{ className?: string }>;
-  Component: ComponentType<GameShellProps>;
+  Component: ComponentType<GameShellProps> | LazyExoticComponent<ComponentType<GameShellProps>>;
   getSummary?: () => GameStatsSummary;
 }
 
@@ -46,5 +55,5 @@ export interface UpcomingGamePreview {
   subtitle: LocalizedText;
   category: GameCategory;
   accentColor: string;
-  iconName: 'grid' | 'sparkles' | 'layers';
+  iconName: 'grid' | 'sparkles' | 'layers' | 'users';
 }

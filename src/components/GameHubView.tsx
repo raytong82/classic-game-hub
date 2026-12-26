@@ -1,6 +1,7 @@
-import { Play, Trophy, Award, Sparkles, Clock } from 'lucide-react';
+import { useState } from 'react';
+import { Play, Trophy, Award, Sparkles, Clock, WifiOff } from 'lucide-react';
 import { pickText, t } from '../platform/i18n';
-import type { GameManifest, Language, UpcomingGamePreview } from '../platform/types';
+import type { GameCategory, GameManifest, Language, UpcomingGamePreview } from '../platform/types';
 import { UpcomingIcon } from './AppHeader';
 
 interface GameHubViewProps {
@@ -10,16 +11,67 @@ interface GameHubViewProps {
   onLaunchGame: (game: GameManifest) => void;
 }
 
+type FilterId = 'all' | GameCategory;
+
 export function GameHubView({
   language,
   games,
   upcomingGames,
   onLaunchGame,
 }: GameHubViewProps) {
+  const [filter, setFilter] = useState<FilterId>('all');
+
+  const filters: Array<{ id: FilterId; label: string }> = [
+    { id: 'all', label: t('filterAll', language) },
+    { id: 'puzzle', label: t('filterPuzzle', language) },
+    { id: 'board', label: t('filterBoard', language) },
+    { id: 'arcade', label: t('filterArcade', language) },
+    { id: 'card', label: t('filterCard', language) },
+  ];
+
+  const visibleGames = filter === 'all' ? games : games.filter((g) => g.category === filter);
+  const featuredGame = filter === 'all' || filter === 'puzzle' ? visibleGames.find((g) => g.id === 'lianliankan') : undefined;
+  const gridGames = featuredGame ? visibleGames.filter((g) => g.id !== featuredGame.id) : visibleGames;
+
+  const renderStatPill = (game: GameManifest) => {
+    const s = game.getSummary?.();
+    if (!s) return null;
+    if (s.maxTile && s.maxTile > 0) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900 ring-1 ring-amber-200">
+          <Trophy className="h-3 w-3 text-amber-500" />
+          {s.bestScore ?? 0} · {s.maxTile}
+        </span>
+      );
+    }
+    if (s.bestScore && s.bestScore > 0) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-900 ring-1 ring-amber-200">
+          <Trophy className="h-3 w-3 text-amber-500" />
+          {t('statBestScore', language)}: {s.bestScore}
+        </span>
+      );
+    }
+    if (s.bestTimeSeconds !== undefined && s.bestTimeSeconds !== null) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-900 ring-1 ring-emerald-200">
+          <Clock className="h-3 w-3 text-emerald-500" />
+          {t('statBestTime', language)}: {s.bestTimeSeconds}s
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-900 ring-1 ring-sky-200">
+        <Award className="h-3 w-3 text-sky-500" />
+        {t('statWins', language)}: {s.totalWins ?? 0}
+      </span>
+    );
+  };
+
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-sky-200/80 bg-gradient-to-br from-sky-600 via-sky-500 to-indigo-600 p-6 text-white shadow-xl sm:p-9">
+      <section className="relative overflow-hidden rounded-3xl border border-sky-200/80 bg-gradient-to-br from-sky-600 via-sky-500 to-indigo-600 p-6 text-white shadow-xl sm:p-8">
         <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-amber-300/20 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-16 left-12 h-48 w-48 rounded-full bg-cyan-200/25 blur-2xl" />
         <div className="relative max-w-3xl">
@@ -30,92 +82,174 @@ export function GameHubView({
           <h1 className="mt-3 text-2xl font-black tracking-tight [text-wrap:balance] sm:text-4xl">
             {t('heroTitle', language)}
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-sky-50/95 sm:text-base">
+          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-sky-50/95 sm:text-base">
             {t('heroSubtitle', language)}
           </p>
         </div>
       </section>
 
       {/* Playable Games Section */}
-      <section className="mt-8 sm:mt-10" aria-labelledby="playable-games-heading">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 id="playable-games-heading" className="text-lg font-extrabold text-slate-800 sm:text-xl">
-            {t('featuredSection', language)}
-          </h2>
-          <span className="rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold text-emerald-800">
-            {games.length} {language === 'zhTW' ? '款上線中' : 'Live'}
-          </span>
+      <section className="mt-7 sm:mt-9" aria-labelledby="playable-games-heading">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 id="playable-games-heading" className="text-lg font-extrabold text-slate-800 sm:text-xl">
+              {t('featuredSection', language)}
+            </h2>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+              {visibleGames.length} {language === 'zhTW' ? '款' : 'Live'}
+            </span>
+          </div>
+
+          {/* Category Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Game categories">
+            {filters.map((item) => {
+              const active = filter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(item.id)}
+                  className={`rounded-full px-3 py-1 text-xs font-extrabold transition sm:text-sm ${
+                    active
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'bg-white/90 text-slate-600 ring-1 ring-slate-200 hover:bg-sky-50 hover:text-sky-700'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-1">
-          {games.map((game) => {
-            const summary = game.getSummary?.();
+        {/* Featured Lianliankan Banner Card */}
+        {featuredGame ? (
+          <article className="group mb-5 grid overflow-hidden rounded-3xl border-2 border-sky-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-xl md:grid-cols-[300px_1fr]">
+            <button
+              type="button"
+              onClick={() => onLaunchGame(featuredGame)}
+              className="relative flex items-center justify-center bg-gradient-to-br from-sky-100 via-cyan-50 to-amber-50 p-5 transition group-hover:from-sky-100 group-hover:to-amber-100"
+              aria-label={`${t('playNow', language)} ${pickText(featuredGame.title, language)}`}
+            >
+              <featuredGame.Thumbnail className="h-40 w-full max-w-[240px] drop-shadow-sm transition duration-300 group-hover:scale-105" />
+            </button>
+
+            <div className="flex flex-col justify-between p-5 sm:p-6">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {featuredGame.badgeText ? (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 ring-1 ring-amber-300/70">
+                      {pickText(featuredGame.badgeText, language)}
+                    </span>
+                  ) : null}
+                  {featuredGame.tags.map((tag) => (
+                    <span
+                      key={tag.en}
+                      className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200"
+                    >
+                      {pickText(tag, language)}
+                    </span>
+                  ))}
+                </div>
+
+                <h3 className="mt-2.5 text-2xl font-black text-slate-900 sm:text-3xl">
+                  {pickText(featuredGame.title, language)}
+                </h3>
+                <p className="mt-0.5 text-sm font-semibold text-sky-700">
+                  {pickText(featuredGame.subtitle, language)}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  {pickText(featuredGame.description, language)}
+                </p>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+                  {(() => {
+                    const summary = featuredGame.getSummary?.();
+                    return (
+                      <>
+                        <span className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1 text-amber-900 ring-1 ring-amber-200">
+                          <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                          {t('statBestScore', language)}: {summary?.bestScore ?? 0}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-2.5 py-1 text-sky-900 ring-1 ring-sky-200">
+                          <Award className="h-3.5 w-3.5 text-sky-500" />
+                          {t('statHighestStage', language)}: {summary?.highestStage ?? 1}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-2.5 py-1 text-emerald-900 ring-1 ring-emerald-200">
+                          <Clock className="h-3.5 w-3.5 text-emerald-500" />
+                          {t('statWins', language)}: {summary?.totalWins ?? 0}
+                        </span>
+                      </>
+                    );
+                  })()}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onLaunchGame(featuredGame)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-6 py-2.5 text-base font-extrabold text-white shadow-md transition hover:bg-sky-400 active:translate-y-0.5 active:border-b-2 sm:w-auto"
+                >
+                  <Play className="h-5 w-5 fill-current" />
+                  {t('playNow', language)}
+                </button>
+              </div>
+            </div>
+          </article>
+        ) : null}
+
+        {/* Responsive Card Grid for All Other Games */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {gridGames.map((game) => {
             const Thumbnail = game.Thumbnail;
             return (
               <article
                 key={game.id}
-                className="group grid overflow-hidden rounded-3xl border-2 border-sky-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-xl md:grid-cols-[320px_1fr]"
+                className="group flex flex-col overflow-hidden rounded-3xl border-2 border-slate-200/90 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-lg"
               >
                 <button
                   type="button"
                   onClick={() => onLaunchGame(game)}
-                  className="relative flex items-center justify-center bg-gradient-to-br from-sky-100 via-cyan-50 to-amber-50 p-6 text-left transition group-hover:from-sky-100 group-hover:to-amber-100"
                   aria-label={`${t('playNow', language)} ${pickText(game.title, language)}`}
+                  className="flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-sky-50/70 p-4 transition group-hover:brightness-[1.02]"
                 >
-                  <Thumbnail className="h-44 w-full max-w-[260px] drop-shadow-sm transition duration-300 group-hover:scale-105" />
+                  <Thumbnail className="h-32 w-full max-w-[200px] drop-shadow-sm transition duration-300 group-hover:scale-105" />
                 </button>
 
-                <div className="flex flex-col justify-between p-5 sm:p-7">
+                <div className="flex flex-1 flex-col justify-between p-4 pt-3">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {game.badgeText ? (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 ring-1 ring-amber-300/70">
-                          {pickText(game.badgeText, language)}
-                        </span>
-                      ) : null}
-                      {game.tags.map((tag) => (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {game.tags.slice(0, 2).map((tag) => (
                         <span
                           key={tag.en}
-                          className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200"
+                          className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600"
                         >
                           {pickText(tag, language)}
                         </span>
                       ))}
                     </div>
-
-                    <h3 className="mt-3 text-2xl font-black text-slate-900 sm:text-3xl">
+                    <h3 className="mt-2 text-lg font-black text-slate-900">
                       {pickText(game.title, language)}
                     </h3>
-                    <p className="mt-1 text-sm font-semibold text-sky-700">
+                    <p className="text-xs font-semibold text-sky-700">
                       {pickText(game.subtitle, language)}
                     </p>
-                    <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
                       {pickText(game.description, language)}
                     </p>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
-                    <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600 sm:text-sm">
-                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-amber-900 ring-1 ring-amber-200">
-                        <Trophy className="h-4 w-4 text-amber-500" />
-                        {t('statBestScore', language)}: {summary?.bestScore ?? 0}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-1.5 text-sky-900 ring-1 ring-sky-200">
-                        <Award className="h-4 w-4 text-sky-500" />
-                        {t('statHighestStage', language)}: {summary?.highestStage ?? 1}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-emerald-900 ring-1 ring-emerald-200">
-                        <Clock className="h-4 w-4 text-emerald-500" />
-                        {t('statWins', language)}: {summary?.totalWins ?? 0}
-                      </span>
-                    </div>
-
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    {renderStatPill(game)}
                     <button
                       type="button"
                       onClick={() => onLaunchGame(game)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-6 py-3 text-base font-extrabold text-white shadow-md transition hover:bg-sky-400 active:translate-y-0.5 active:border-b-2 sm:w-auto"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-b-[3px] border-sky-700 bg-sky-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-sky-400 active:translate-y-0.5"
                     >
-                      <Play className="h-5 w-5 fill-current" />
+                      <Play className="h-3.5 w-3.5 fill-current" />
                       {t('playNow', language)}
                     </button>
                   </div>
@@ -127,7 +261,7 @@ export function GameHubView({
       </section>
 
       {/* Upcoming Games Roadmap Section */}
-      <section className="mt-10 sm:mt-12" aria-labelledby="upcoming-games-heading">
+      <section className="mt-10 sm:mt-11" aria-labelledby="upcoming-games-heading">
         <div className="mb-2 flex items-center gap-2">
           <h2 id="upcoming-games-heading" className="text-lg font-extrabold text-slate-700 sm:text-xl">
             {t('upcomingSection', language)}
@@ -139,19 +273,19 @@ export function GameHubView({
           {upcomingGames.map((item) => (
             <div
               key={item.id}
-              className="flex items-start gap-4 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-slate-500"
+              className="flex items-start gap-3.5 rounded-2xl border border-dashed border-slate-300 bg-white/75 p-4 text-slate-500"
             >
               <span
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100"
                 style={{ color: item.accentColor }}
               >
-                <UpcomingIcon name={item.iconName} className="h-6 w-6 opacity-75" />
+                <UpcomingIcon name={item.iconName} className="h-5 w-5 opacity-80" />
               </span>
               <div className="min-w-0">
                 <span className="inline-block rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-bold text-slate-600">
                   {t('comingSoon', language)}
                 </span>
-                <h3 className="mt-1 truncate text-base font-extrabold text-slate-700">
+                <h3 className="mt-1 truncate text-sm font-extrabold text-slate-700 sm:text-base">
                   {pickText(item.title, language)}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">{pickText(item.subtitle, language)}</p>
@@ -161,8 +295,9 @@ export function GameHubView({
         </div>
       </section>
 
-      <footer className="mt-12 border-t border-sky-200/70 pt-5 text-center text-xs text-slate-500">
-        {t('footerNote', language)}
+      <footer className="mt-10 flex items-center justify-center gap-1.5 border-t border-sky-200/70 pt-5 text-center text-xs text-slate-500">
+        <WifiOff className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+        <span>{t('footerNote', language)}</span>
       </footer>
     </main>
   );

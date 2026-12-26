@@ -1,38 +1,42 @@
 # Progress Tracker / 進度追蹤
 
-## Current Release: `v0.1.0`
+## Current Release: `v0.2.0`
 
 **Last Updated**: 2026-12-26
 
-### Completed Milestones
-- [x] **Project Scaffold & Toolchain**: React 19, TypeScript 5.8 (strict), Vite 6, Tailwind CSS 3, Lucide icons, `canvas-confetti`, Vitest + React Testing Library.
-- [x] **Extensible Game Hub Platform**:
-  - `GameManifest` registry (`src/platform/registry.ts`) launching with 1 playable game (`lianliankan`) and 3 roadmap previews (`經典五子棋`, `寶石對對碰`, `記憶翻翻樂`).
-  - Bilingual i18n (`zhTW` default + `en` live toggle) persisted in `localStorage`.
-  - Safari-safe procedural Web Audio SFX with persistent Mute toggle.
-  - History API client routing (`/` and `/games/:gameId`) with `vercel.json` SPA rewrite.
-- [x] **QQ-Style Lianliankan Engine (`src/games/lianliankan/engine/`)**:
-  - Padded `<= 2`-turn pathfinder supporting all 4 outer border wrap-arounds.
-  - Balanced board generator + deadlock-proof in-place shuffle (constructive fallback swap).
-  - All 7 classic QQ shift/gravity modes (`none`, `down`, `left`, `up`, `right`, `split-vertical`, `center-horizontal`).
-- [x] **High-Recognizability Flat SVG Icon Library**:
-  - 3 selectable packs × 20 icons = **60 collision-free flat SVG icons** (`classic`, `animals`, `symbols`).
-  - Mid-game theme switching via slot-index mapping.
-- [x] **Gameplay UI & Assists**:
-  - Quick Play & 7-stage QQ Campaign modes.
-  - Easy (`6×8`, `∞` hints), Normal (`8×10`), Hard (`8×12`) presets + Relaxed (no-timer) toggle.
-  - Hint compass (`H`), Shuffle (`S`), Bomb (`B`), combo recharge, auto-shuffle on deadlock, anti-peek Pause overlay (`P`/`Space`), Victory/Time-Up modals, and LocalStorage Records modal.
-- [x] **Documentation**: `AGENTS.md`, `CONTRIBUTING.md`, `PROGRESS.md`, `README.md`, `docs/ARCHITECTURE.md`.
-- [x] **CI/CD Workflows**: `.github/workflows/ci.yml` and `.github/workflows/deploy-vercel.yml`.
+### Completed Milestones (`v0.2.0`)
+- [x] **Full Offline PWA (`vite-plugin-pwa` + Workbox)**:
+  - Generates `dist/sw.js` (`registerType: 'autoUpdate'`, `navigateFallback: '/index.html'`, `cleanupOutdatedCaches: true`, `clientsClaim: true`, `skipWaiting: true`).
+  - Precaches **28 entries (`584.70 KiB`)**, including every lazy-loaded game chunk, CSS bundle, `index.html`, `manifest.webmanifest`, and all icons.
+  - Branded PNG icons generated: `pwa-192x192.png`, `pwa-512x512.png`, `apple-touch-icon.png`.
+  - Header live badges (`可離線` / `離線模式`) and `安裝 App` prompt button via `src/platform/offline.ts`.
+  - `vercel.json` updated with `max-age=0, must-revalidate` headers for `/sw.js` and `/manifest.webmanifest`.
+- [x] **6 New Classic Offline Games Added (Total: 7 Playable Games)**:
+  - **經典五子棋 (Gomoku)** (`src/games/gomoku/`): `15×15`, 3-difficulty AI (depth-2 alpha-beta on Hard), Local 2P, Black/White side toggle, Undo, Hint.
+  - **記憶翻翻樂 (Memory Flip)** (`src/games/memory/`): reuses 60 bold flat SVG icons, `3×4`/`4×4`/`4×6`, Start Peek, Hint, 1–3 star rating.
+  - **經典掃雷 (Minesweeper)** (`src/games/minesweeper/`): `9×9`/`12×12`/`16×16`, safe 3×3 first click, Dig/Flag toggle, chording, safe Hint, 1× Undo Mine shield.
+  - **2048 數字方塊 (2048)** (`src/games/game2048/`): `3×3`/`4×4`/`5×5`, Arrow/WASD + touch swipe + D-pad, 5-step Undo, direction Hint, Keep Playing.
+  - **寶石對對碰 (Gem Swap / Match-3)** (`src/games/gemswap/`): 8 distinct flat SVG gems, 4-match line blasters, 5/T/L rainbow bombs, cascades, Endless mode, Hint & Shuffle.
+  - **經典數獨 (Sudoku)** (`src/games/sudoku/`): offline MRV unique-solution `9×9` puzzle generator, Notes mode with auto-clear, conflict highlights, Undo, Erase, Hint.
+- [x] **Upgraded Game Hub Lobby (`GameHubView.tsx`)**:
+  - Category filter tabs (`全部` / `益智消除` / `棋牌策略` / `街機數字` / `記憶卡牌`), Featured Lianliankan banner + responsive 2–3 column grid, `React.lazy` + `Suspense` splitting.
+- [x] **Lianliankan 2-Player Online Feasibility Research**:
+  - Completed report in [docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md) comparing Mode A (QQ mirrored-seed race + disrupt items) vs Mode B (shared-board real-time race/co-op), Vercel constraints, 5 free-tier backend architectures, JSON protocol, anti-cheat validation, and offline PWA coexistence.
+- [x] **Documentation Sync**: Updated `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `docs/ARCHITECTURE.md`, and `PROGRESS.md`.
 
-### Verification & QA Status
-- [x] **Unit & Component Tests (`npm test`)**: 6 test files, **24/24 tests passed**.
-- [x] **Type-check & Production Build (`npm run build`)**: Passed cleanly (`tsc -b && vite build`).
-- [x] **Live Browser QA (`1280×800` desktop & `390×844` mobile)**:
-  - Fixed critical tile CSS padding defect (`p-[8%]` → computed pixel padding) caught during initial QA pass.
-  - Verified 0 overlaps, crisp non-zero SVGs across Easy (48 tiles) and Hard (96 tiles) on desktop and mobile.
-  - Verified golden dashed Hint path, tile clearing, score/combo updates, Shuffle, Bomb, theme switching, Pause obscuring, Records modal, and language toggle.
-  - Fixed mobile `PowerUpDock` label layout, balanced mobile hero title wrapping, added `aria-label` to Relaxed switch and mobile Records button, anchored toast notification cleanly inside board stage, and inlined SVG favicon (0 console errors).
+### Prior Release (`v0.1.0`)
+- [x] Project scaffold, React 19 + Vite 6 + Tailwind CSS 3 + TypeScript 5.8 + Vitest.
+- [x] QQ-style Lianliankan engine (`<= 2`-turn outer wrap pathfinder, deadlock-free shuffle, 7 QQ shift rules) + 3 × 20 = 60 flat SVG icons.
+- [x] GitHub repo created (`raytong82/classic-game-hub`), CI/CD workflows (`ci.yml`, `deploy-vercel.yml`), Vercel project created.
+
+### Verification & QA Status (`v0.2.0`)
+- [x] **Unit & Component Tests (`npm test`)**: **12 test files, 39/39 tests passed**.
+- [x] **Type-check, Build & SW Precache (`npm run build`)**: Passed cleanly; `dist/sw.js` precaches all **28** built assets including every lazy game chunk (`584.70 KiB`).
+- [x] **Live Browser QA (`vite preview` @ `1280×800` & `390×844`)**:
+  - Desktop Lobby rendered all 7 games, 3 planned cards, category filters, `EN ↔ 繁中` toggle, and activated the **`可離線` (`Offline Ready`)** badge after reload with **0 console errors**.
+  - Smoke-tested all 6 new games (Gomoku AI reply & Hint, Memory Hint & flip, Minesweeper safe first click / Hint / Flag, 2048 move / Undo / Hint, Gem Swap Hint & 64/64 non-zero SVGs, Sudoku Notes & Hint) + Lianliankan.
+  - Mobile (`390×844`) verified zero horizontal page overflow across Lobby, Gomoku, Minesweeper Hard (`16×16` scrolls cleanly inside its container), and Sudoku.
+  - **Note on Offline Emulation**: The remote webview browser sandbox does not expose `context.setOffline(true)` / `page.route()` / `page.evaluate()`, so automated airplane-mode reload could not be toggled inside the sandbox. Full Workbox precaching of all 28 files and live SW activation (`可離線` badge) are verified; manual check in Chrome DevTools → Network → Offline or mobile Airplane Mode is recommended after Vercel deploy.
 
 ---
 
@@ -50,10 +54,7 @@
 
 ---
 
-## Roadmap / Future Enhancements
-- [ ] Add **經典五子棋 (Gomoku)** module using `GameManifest` registry
-- [ ] Add **寶石對對碰 (Gem Swap)** module
-- [ ] Add **記憶翻翻樂 (Memory Flip)** module
-- [ ] Optional: add board zoom / large-tile accessibility toggle for tablets & seniors
-- [ ] Optional: add subtle tile shift slide transitions after clears in gravity modes
-- [ ] Optional: add daily challenge seed for Lianliankan
+## Roadmap / Next Steps
+- [ ] User decision on [docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md): choose backend (**Cloudflare Durable Objects** vs **Firebase RTDB Spark**) and mode (**Mode A race** vs **Mode B shared-board**) for Lianliankan 2P online.
+- [ ] Add **經典俄羅斯方塊 (Falling Blocks)** and **黑白棋 (Othello)** modules.
+- [ ] Optional: add deterministic seed / daily challenge mode to Lianliankan & Sudoku.

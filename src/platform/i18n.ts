@@ -13,27 +13,40 @@ const MESSAGES = {
   languageSwitch: { zhTW: 'EN', en: '繁中' },
   languageLabel: { zhTW: '切換語言', en: 'Switch language' },
 
+  // Offline / PWA
+  offlineReady: { zhTW: '可離線', en: 'Offline Ready' },
+  offlineMode: { zhTW: '離線模式', en: 'Offline' },
+  installApp: { zhTW: '安裝 App', en: 'Install' },
+  loadingGame: { zhTW: '載入遊戲中…', en: 'Loading game…' },
+
   // Hub Lobby
-  heroBadge: { zhTW: '模組化網頁遊戲平台 · v0.1', en: 'Modular Web Game Platform · v0.1' },
+  heroBadge: { zhTW: '100% 離線可玩 PWA · 7 款經典遊戲', en: '100% Offline-Ready PWA · 7 Classic Games' },
   heroTitle: { zhTW: '隨時開啟一局，重溫經典樂趣', en: 'Jump In Anytime, Relive Classic Fun' },
   heroSubtitle: {
-    zhTW: '首發收錄 QQ 風格經典《連連看》，支援多段難度、關卡移位、高辨識度圖庫與實用道具。平台採用擴充式架構，未來將陸續加入更多經典小遊戲。',
-    en: 'Launching with QQ-style Lianliankan featuring difficulty presets, classic tile shift modes, bold high-contrast icon packs, and power-ups. Built as an extensible hub ready for more classic games.',
+    zhTW: '收錄 QQ 風格連連看、五子棋、記憶翻翻樂、掃雷、2048、寶石對對碰與數獨！完整支援 Service Worker 離線遊玩與加入主畫面，免登入、紀錄保存於本機。',
+    en: 'Featuring QQ-style Lianliankan, Gomoku, Memory Flip, Minesweeper, 2048, Gem Swap, and Sudoku! Full Service Worker offline support and installable PWA — no login required.',
   },
-  featuredSection: { zhTW: '可遊玩遊戲', en: 'Playable Games' },
-  upcomingSection: { zhTW: '未來擴充專區', en: 'Coming Soon Roadmap' },
+  featuredSection: { zhTW: '全部經典遊戲', en: 'Playable Games' },
+  filterAll: { zhTW: '全部', en: 'All' },
+  filterPuzzle: { zhTW: '益智消除', en: 'Puzzle' },
+  filterBoard: { zhTW: '棋牌策略', en: 'Board' },
+  filterArcade: { zhTW: '街機數字', en: 'Arcade' },
+  filterCard: { zhTW: '記憶卡牌', en: 'Card' },
+  upcomingSection: { zhTW: '未來擴充與研究', en: 'Roadmap & Research' },
   upcomingHint: {
-    zhTW: '此平台已預留標準化遊戲註冊介面，新增遊戲只需登記清單即可自動顯示於大廳。',
-    en: 'The platform uses a standardized game manifest registry so future titles plug right into this lobby.',
+    zhTW: '所有遊戲已預快取至本機，離線也能隨時開啟。連連看雙人連線已完成技術可行性研究（docs/MULTIPLAYER_FEASIBILITY.md）。',
+    en: 'Every game is precached locally for offline play. See docs/MULTIPLAYER_FEASIBILITY.md for the 2-player Lianliankan study.',
   },
   playNow: { zhTW: '立即開始', en: 'Play Now' },
-  comingSoon: { zhTW: '即將推出', en: 'Coming Soon' },
-  statBestScore: { zhTW: '最高分', en: 'Best Score' },
-  statHighestStage: { zhTW: '最高關卡', en: 'Top Stage' },
-  statWins: { zhTW: '通關次數', en: 'Clears' },
+  comingSoon: { zhTW: '規劃中', en: 'Planned' },
+  statBestScore: { zhTW: '最高分', en: 'Best' },
+  statHighestStage: { zhTW: '最高關卡', en: 'Stage' },
+  statWins: { zhTW: '勝場', en: 'Wins' },
+  statBestTime: { zhTW: '最快', en: 'Best Time' },
+  statMaxTile: { zhTW: '最高方塊', en: 'Max Tile' },
   footerNote: {
-    zhTW: '所有遊戲紀錄僅儲存於你的瀏覽器本機（LocalStorage），免登入即可遊玩。',
-    en: 'All scores and progress are saved locally in your browser (LocalStorage). No sign-in required.',
+    zhTW: '支援完整離線 PWA，所有遊戲紀錄僅儲存於瀏覽器本機（LocalStorage），免登入即可遊玩。',
+    en: 'Full offline PWA support. All scores stay in local browser storage (LocalStorage). No sign-in required.',
   },
 
   // Lianliankan General

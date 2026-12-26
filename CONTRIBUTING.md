@@ -20,62 +20,60 @@ npm test
 npm run build
 ```
 
+To test **true offline PWA mode** locally (Service Worker runs in production builds):
+
+```bash
+npm run build
+npm run preview
+```
+
+Open the preview URL, wait for the `可離線` / `Offline Ready` badge, then switch browser Network to **Offline** and reload.
+
 ## 2. Project Structure
 
 ```text
 classic-game-hub/
 ├── .github/workflows/
-│   ├── ci.yml                # PR & branch verification
-│   └── deploy-vercel.yml     # Production deploy to Vercel on main
+│   ├── ci.yml                     # PR & branch verification
+│   └── deploy-vercel.yml          # Production deploy to Vercel on main
 ├── docs/
-│   └── ARCHITECTURE.md       # Technical architecture & engine specs
+│   ├── ARCHITECTURE.md            # Platform, PWA caching, & engine specs
+│   └── MULTIPLAYER_FEASIBILITY.md # Lianliankan 2P online research report
+├── public/                        # favicon.svg, pwa-192x192.png, pwa-512x512.png, apple-touch-icon.png
 ├── src/
-│   ├── components/           # Shared shell UI (AppHeader, GameHubView)
-│   ├── platform/             # Game registry, i18n, audio, storage, types
+│   ├── components/                # Shared shell UI (AppHeader, GameHubView)
+│   ├── platform/                  # registry, i18n, audio, storage, offline PWA hook, types
+│   ├── test/                      # Vitest setup + virtual:pwa-register mock
 │   └── games/
-│       └── lianliankan/      # QQ-style Lianliankan game module
-│           ├── engine/       # Pure pathfinder, board, shift logic + tests
-│           ├── icons/        # 3 packs × 20 high-contrast flat SVG icons
-│           ├── storage/      # localStorage records manager
-│           └── components/   # HUD, board, SVG overlay, dock, modals
-├── AGENTS.md                 # AI agent rules & invariants
-├── CONTRIBUTING.md           # This guide
-├── PROGRESS.md               # Milestone tracker & roadmap
-└── README.md                 # Bilingual project overview
+│       ├── lianliankan/           # QQ-style Lianliankan + 60 shared flat SVG icons
+│       ├── gomoku/                # 15×15 Gomoku (AI + Local 2P)
+│       ├── memory/                # Memory Flip (reuses flat SVG packs)
+│       ├── minesweeper/           # Minesweeper (9×9, 12×12, 16×16)
+│       ├── game2048/              # 2048 (3×3, 4×4, 5×5)
+│       ├── gemswap/               # Match-3 Gem Swap with specials
+│       └── sudoku/                # Unique-solution 9×9 Sudoku with Notes
+├── AGENTS.md                      # AI agent rules & invariants
+├── CONTRIBUTING.md                # This guide
+├── PROGRESS.md                    # Milestone tracker & roadmap
+└── README.md                      # Bilingual project overview
 ```
 
-## 3. Coding & Design Standards
+## 3. Coding, Icon & PWA Standards
 
 - **Strict TypeScript**: Keep `strict: true`, `noUnusedLocals`, and `noUnusedParameters` clean.
-- **Pure Engine Modules**: Put rules/algorithms inside `src/games/<id>/engine/` with zero React dependencies and thorough Vitest unit tests.
+- **Offline-First Rule**: Do not introduce external CDN URLs or require network APIs for core gameplay. All new JS/CSS/icon chunks must be precached by `vite-plugin-pwa`.
+- **Pure Engine Modules**: Put game logic inside `src/games/<id>/engine/` with zero React dependencies and Vitest tests.
 - **Bilingual UI**: Always provide both Traditional Chinese (`zhTW`) and English (`en`) strings.
-- **SVG Icon Rules** (for tile/card games):
-  - Use `viewBox="0 0 48 48"`, bold strokes, and high-contrast flat colors.
-  - **Do not** use `<defs>` IDs (gradients/clipPaths/masks) inside reusable tile SVGs to prevent DOM ID collisions.
-  - Keep silhouettes distinct so tiles remain legible at small mobile widths (`36px`).
-- **Storage Prefix**: Prefix all `localStorage` keys with `cgh_v1_` and use `src/platform/storage.ts`.
-- **Responsive Design**: Verify both desktop (`>= 1024px`) and mobile (`390×844`) viewports with zero horizontal page overflow.
+- **SVG Icon Rules**: Pure flat vector primitives, **zero `<defs>` IDs**, crisp bold silhouettes legible on mobile.
+- **Storage Prefix**: Prefix all `localStorage` keys with `cgh_v1_` via `src/platform/storage.ts`.
+- **Mobile First**: Verify `390×844` has zero horizontal page overflow (`scrollWidth <= innerWidth`).
 
-## 4. Adding a New Game
+## 4. GitHub Actions & Vercel Deployment Secrets
 
-1. Add the new ID to `GameId` in `src/platform/types.ts`.
-2. Build your module under `src/games/<your-game>/` implementing `GameShellProps`:
-   - `language: Language`
-   - `muted: boolean`
-   - `onToggleMute: () => void`
-   - `onBackToLobby: () => void`
-3. Provide a collision-free SVG thumbnail component.
-4. Register the manifest in `GAME_REGISTRY` in `src/platform/registry.ts`.
-5. Update `PROGRESS.md`, `README.md`, and `docs/ARCHITECTURE.md`.
+`.github/workflows/deploy-vercel.yml` deploys automatically on push to `main` (and via `workflow_dispatch`). Configure these 3 GitHub Actions secrets (**Settings → Secrets and variables → Actions**):
 
-## 5. GitHub Actions & Vercel Deployment Secrets
-
-`.github/workflows/deploy-vercel.yml` deploys automatically on push to `main` (and via `workflow_dispatch`). Repository maintainers must configure these 3 GitHub Actions secrets (**Settings → Secrets and variables → Actions**):
-
-| Secret Name | Where to Find |
+| Secret Name | Value / Location |
 | --- | --- |
 | `VERCEL_TOKEN` | Vercel Account Settings → Tokens |
-| `VERCEL_ORG_ID` | Vercel Team ID (listed in `PROGRESS.md`) |
-| `VERCEL_PROJECT_ID` | Vercel Project ID (listed in `PROGRESS.md`) |
-
-Pull requests automatically run `.github/workflows/ci.yml` (`npm test` + `npm run build`) without requiring Vercel secrets.
+| `VERCEL_ORG_ID` | `team_hKPV9aEpAmj6TKXDz9sng5ji` |
+| `VERCEL_PROJECT_ID` | `prj_xLCiK5tooDyMetXE8dOJ6rHuy9Cs` |

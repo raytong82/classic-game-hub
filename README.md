@@ -1,53 +1,40 @@
 # 經典小遊戲大廳 | Classic Game Hub
 
-以經典 **QQ 遊戲連連看** 為首發作品打造的模組化網頁遊戲平台。介面採繁體中文為主（支援即時 `繁中 / EN` 切換），結合懷舊遊戲大廳手感與現代高對比扁平設計，電腦與手機觸控皆可流暢遊玩。
+收錄 **7 款經典小遊戲**、支援 **完整離線 PWA（飛航模式也能隨時重整遊玩）** 的模組化網頁遊戲平台。介面預設繁體中文（附即時 `繁中 / EN` 切換），電腦與手機觸控皆可流暢遊玩，免登入、所有紀錄保存於本機瀏覽器。
 
-An extensible modular web game hub launching with **QQ-style Lianliankan**. Built with React 19, TypeScript, Vite, and Tailwind CSS — designed for crisp desktop & mobile play with zero login required.
-
----
-
-## Features / 核心特色
-
-### 擴充式遊戲平台 (Modular Game Hub)
-- 採標準化 `GameManifest` 註冊機制 (`src/platform/registry.ts`)，首版收錄 **1 款可遊玩遊戲（連連看）**，未來新增遊戲只需建立模組並登記清單即可自動顯示於大廳。
-- 大廳內建本地最高分／最高關卡／通關次數摘要與「未來擴充專區」。
-- 支援 `繁體中文`／`English` 即時切換與音效靜音記憶（`LocalStorage`）。
-
-### QQ 風格連連看 (Classic Lianliankan)
-- **經典兩轉折消除**：支援直線（0 轉）、L 型（1 轉）、兩折（2 轉）以及**繞行棋盤外框**連線，配對時顯示動態閃電連線軌跡。
-- **三段難度設定**：
-  - **簡單 (`6×8`, 24 對)**：10 種圖案、150 秒、每對 +3s、**無限提示 (`∞`)**、5 重列、3 炸彈
-  - **普通 (`8×10`, 40 對)**：16 種圖案、180 秒、每對 +2.5s、5 提示、3 重列、2 炸彈
-  - **困難 (`8×12`, 48 對)**：20 種圖案、180 秒、每對 +2s、3 提示、2 重列、1 炸彈
-  - 連擊可補充道具次數（簡單每 4 連擊／普通每 5 連擊／困難每 6 連擊）。
-- **兩種玩法模式**：
-  - **自由對局 (Quick Play)**：自由選擇難度與 7 種經典移位規則（靜止、向下沉降、向左靠攏、向上浮動、向右靠攏、上下分離、向中靠攏）。
-  - **QQ 闖關 (Stage Campaign)**：7 種移位關卡循環挑戰並附帶關卡獎勵分。
-- **無計時休閒模式 (Relaxed Mode)**：隨時關閉倒數計時，改以正計時輕鬆破關，紀錄獨立保存。
-- **智慧輔助與經典道具組**：
-  - **指南針 / 提示 (`H`)**：高亮一對可連線方塊並描繪金色虛線路徑。
-  - **重列 / 洗牌 (`S`)**：原地重排剩餘方塊（保留空格）並數學保證至少有一組可消解。
-  - **炸彈 (`B`)**：直接消除一組相同圖案（優先消除目前被阻擋的配對）。
-  - **無解自動重列**：每次消除或移位後自動偵測死局，免費重排並跳出提示。
-  - **防偷看暫停 (`P` / `Space`)**：暫停時停止計時與連擊衰減並遮蔽棋盤。
-- **3 套高辨識度扁平 SVG 圖庫（共 60 個客製圖示）**：
-  - **鮮果自然 (Fresh Classic)**
-  - **可愛動物 (Cute Animals)**
-  - **高對比符號 (Bold Symbols — 色盲友善輪廓)**
-  - 支援**對局中即時切換圖案主題**而不重置進度。
-- **本地紀錄與統計**：自動儲存各難度（計時／休閒）最高分、最快通關時間、最高連擊、勝場數與最高闖關進度。
-- **Web Audio 合成音效**：無需外部音檔，依連擊數自動升調。
+An offline-ready modular PWA game hub featuring **7 classic games** built with React 19, TypeScript, Vite, Tailwind CSS, and Workbox Service Worker.
 
 ---
 
-## Controls / 操作與快捷鍵
+## 7 Classic Games / 已上線經典遊戲
 
-- **滑鼠 / 觸控**：點擊兩個相同圖案方塊即可連線消除；點擊不同圖案會立即切換選取。
-- **`H`**：指南針提示 (Hint)
-- **`S`**：重列洗牌 (Shuffle)
-- **`B`**：炸彈消除 (Bomb)
-- **`P` / `Space`**：暫停 / 繼續 (Pause / Resume)
-- **`Esc`**：關閉設定或紀錄視窗
+1. **QQ 風格連連看 (Classic Lianliankan)** — 經典兩轉折＋外框繞行消除、簡單／普通／困難、7 種 QQ 移位規則、無計時休閒模式、指南針提示 (`H`)、重列 (`S`)、炸彈 (`B`)、無解自動重排、3 套共 60 個高對比扁平 SVG 圖庫。
+2. **經典五子棋 (Gomoku)** — `15×15` 棋盤、三段 AI 難度、執黑／執白、本機雙人對弈、悔棋與落子建議。
+3. **記憶翻翻樂 (Memory Flip)** — 沿用 60 款高對比圖庫、`3×4` / `4×4` / `4×6`、開局速記、配對提示與星級評分。
+4. **經典掃雷 (Minesweeper)** — `9×9` / `12×12` / `16×16`、保證首擊 3×3 安全、挖開／插旗切換、數字雙開、安全格提示與 1 次防爆撤銷。
+5. **2048 數字方塊 (2048)** — `3×3` / `4×4` / `5×5`、鍵盤／觸控滑動／方向鈕、5 步悔棋、方向建議與達成後繼續挑戰。
+6. **寶石對對碰 (Gem Swap / Match-3)** — 8 色高辨識度幾何寶石、4 連消直線雷射、5 連消／T-L 彩虹炸彈、連鎖倍分、無盡模式、提示與洗牌。
+7. **經典數獨 (Sudoku)** — 離線即時產生保證唯一解的 `9×9` 題目、筆記草稿（自動消同行／列／宮候選）、衝突紅底、撤銷、清除與單格提示。
+
+---
+
+## Full Offline PWA / 完整離線與安裝方式
+
+- **自動預快取**：透過 `vite-plugin-pwa` (Workbox) 預快取所有 JS/CSS/HTML/PNG/SVG/manifest 資源（包含 7 款遊戲的延遲載入 chunks）。
+- **離線狀態提示**：頂部導覽列自動顯示 `可離線` (`Offline Ready`) 或 `離線模式` (`Offline`)。
+- **加入主畫面當 App**：
+  - **Chrome / Edge / Android**：點擊頂部 `安裝 App` 按鈕或瀏覽器安裝圖示。
+  - **iOS Safari**：分享按鈕 → **加入主畫面 (Add to Home Screen)**。
+- **Vercel 快取策略**：`vercel.json` 對 `/sw.js` 與 `/manifest.webmanifest` 設定 `max-age=0, must-revalidate`，確保更新即時生效。
+
+---
+
+## Lianliankan 2-Player Online Study / 連連看二人連線可行性研究
+
+詳見完整技術報告：[docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md)
+- 比較 **模式 A（QQ 經典各自同盤競速＋干擾道具）** 與 **模式 B（同盤即時搶消／合作）**。
+- 比較 5 種免費／低成本架構（Cloudflare Workers + Durable Objects、Firebase RTDB Spark、Supabase Realtime、WebRTC P2P、Ably/Pusher）。
+- 說明如何與 Vercel 託管及離線優先 PWA 完美共存。
 
 ---
 
@@ -55,27 +42,16 @@ An extensible modular web game hub launching with **QQ-style Lianliankan**. Buil
 
 ```bash
 npm install
-npm run dev       # 啟動開發伺服器
-npm test          # 執行 Vitest 單元與元件測試
-npm run build     # TypeScript 型別檢查與 Vite 正式建置
-npm run preview   # 預覽建置結果
+npm run dev       # 開發伺服器
+npm test          # Vitest 單元與元件測試
+npm run build     # TypeScript 檢查、正式建置與產生 dist/sw.js
+npm run preview   # 預覽正式版並驗證 Service Worker 離線快取
 ```
-
----
 
 ## Documentation / 專案文件
 
-- [AGENTS.md](AGENTS.md) — AI Agent 協作規範、架構不變量與新增遊戲步驟
-- [CONTRIBUTING.md](CONTRIBUTING.md) — 協作指南、圖庫規範與 PR 流程
-- [PROGRESS.md](PROGRESS.md) — 開發進度追蹤、部署資訊與後續路線圖
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 平台架構、演算法與資料儲存說明
-
----
-
-## CI/CD & Vercel Deployment
-
-- `.github/workflows/ci.yml`：PR 與非 `main` 分支自動執行 `npm test` + `npm run build`。
-- `.github/workflows/deploy-vercel.yml`：推送至 `main` 分支時自動測試、建置並部署至 Vercel Production。需於 GitHub Repo 設定以下 Secrets：
-  - `VERCEL_TOKEN`
-  - `VERCEL_ORG_ID`
-  - `VERCEL_PROJECT_ID`
+- [AGENTS.md](AGENTS.md) — AI Agent 協作規範與架構不變量
+- [CONTRIBUTING.md](CONTRIBUTING.md) — 協作指南、圖庫與離線測試流程
+- [PROGRESS.md](PROGRESS.md) — 進度追蹤、QA 狀態與部署資訊
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 平台架構、PWA 快取策略與儲存格式
+- [docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md) — 連連看二人連線技術可行性研究報告

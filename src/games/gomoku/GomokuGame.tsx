@@ -1,0 +1,408 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
+import { Lightbulb, RotateCcw, Undo2, Users, Bot, Trophy } from 'lucide-react';
+import {
+  playGameOver,
+  playHint,
+  playSelect,
+  playStageClear,
+  unlockAudio,
+} from '../../platform/audio';
+import type { GameShellProps } from '../../platform/types';
+import {
+  BOARD_SIZE,
+  checkWinner,
+  cloneBoard,
+  createEmptyBoard,
+  findBestMove,
+  type GomokuBoard,
+  type GomokuDifficulty,
+  type GomokuMode,
+  type Pos,
+  type Stone,
+  type WinResult,
+} from './engine/gomoku';
+import {
+  readGomokuRecords,
+  recordGomokuAiResult,
+  recordGomokuLocalGame,
+  type GomokuRecords,
+} from './storage/records';
+
+interface MoveEntry {
+  r: number;
+  c: number;
+  stone: Stone;
+}
+
+const STAR_POINTS = new Set(['3,3', '3,11', '7,7', '11,3', '11,11']);
+
+export function GomokuGame({ language, muted }: GameShellProps) {
+  const zh = language === 'zhTW';
+  const [mode, setMode] = useState<GomokuMode>('ai');
+  const [difficulty, setDifficulty] = useState<GomokuDifficulty>('normal');
+  const [playerSide, setPlayerSide] = useState<Stone>(1); // 1 = Black first
+
+  const [board, setBoard] = useState<GomokuBoard>(() => createEmptyBoard());
+  const [history, setHistory] = useState<MoveEntry[]>([]);
+  const [turn, setTurn] = useState<Stone>(1);
+  const [winResult, setWinResult] = useState<WinResult | null>(null);
+  const [hintPos, setHintPos] = useState<Pos | null>(null);
+  const [records, setRecords] = useState<GomokuRecords>(() => readGomokuRecords());
+  const aiTimerRef = useRef<number | null>(null);
+
+  const aiStone: Stone = playerSide === 1 ? 2 : 1;
+  const isAiThinking = mode === 'ai' && !winResult && turn === aiStone;
+
+  const clearAiTimer = useCallback(() => {
+    if (aiTimerRef.current !== null) {
+      window.clearTimeout(aiTimerRef.current);
+      aiTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearAiTimer(), [clearAiTimer]);
+
+  const resetGame = useCallback(
+    (nextMode?: GomokuMode, nextDiff?: GomokuDifficulty, nextSide?: Stone) => {
+      clearAiTimer();
+      setMode(nextMode ?? mode);
+      setDifficulty(nextDiff ?? difficulty);
+      setPlayerSide(nextSide ?? playerSide);
+      setBoard(createEmptyBoard());
+      setHistory([]);
+      setTurn(1);
+      setWinResult(null);
+      setHintPos(null);
+    },
+    [clearAiTimer, mode, difficulty, playerSide],
+  );
+
+  const applyMove = useCallback(
+    (currentBoard: GomokuBoard, r: number, c: number, stone: Stone, prevHistory: MoveEntry[]) => {
+      const nextBoard = cloneBoard(currentBoard);
+      nextBoard[r][c] = stone;
+      const nextHistory = [...prevHistory, { r, c, stone }];
+      setBoard(nextBoard);
+      setHistory(nextHistory);
+      setHintPos(null);
+
+      const result = checkWinner(nextBoard);
+      if (result) {
+        setWinResult(result);
+        if (mode === 'local2p') {
+          setRecords(recordGomokuLocalGame());
+          if (result.winner !== 'draw') {
+            playStageClear(muted);
+            try {
+              void confetti({ particleCount: 70, spread: 60, origin: { y: 0.65 } });
+            } catch {}
+          } else {
+            playGameOver(muted);
+          }
+        } else {
+          if (result.winner === 'draw') {
+            setRecords(recordGomokuAiResult(difficulty, 'draw'));
+            playGameOver(muted);
+          } else if (result.winner === playerSide) {
+            setRecords(recordGomokuAiResult(difficulty, 'win'));
+            playStageClear(muted);
+            try {
+              void confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+            } catch {}
+          } else {
+            setRecords(recordGomokuAiResult(difficulty, 'loss'));
+            playGameOver(muted);
+          }
+        }
+        return;
+      }
+
+      playSelect(muted);
+      setTurn(stone === 1 ? 2 : 1);
+    },
+    [mode, difficulty, playerSide, muted],
+  );
+
+  // Trigger AI move when it's AI's turn
+  useEffect(() => {
+    if (!isAiThinking) return;
+    aiTimerRef.current = window.setTimeout(() => {
+      aiTimerRef.current = null;
+      const move = findBestMove(board, aiStone, difficulty);
+      applyMove(board, move.r, move.c, aiStone, history);
+    }, 240);
+    return () => clearAiTimer();
+  }, [isAiThinking, board, aiStone, difficulty, history, applyMove, clearAiTimer]);
+
+  const handleCellClick = (r: number, c: number) => {
+    unlockAudio();
+    if (winResult || isAiThinking || board[r][c] !== 0) return;
+    applyMove(board, r, c, turn, history);
+  };
+
+  const handleUndo = () => {
+    unlockAudio();
+    if (history.length === 0) return;
+    clearAiTimer();
+    const steps = mode === 'ai' && !isAiThinking && history.length >= 2 && winResult?.winner !== playerSide ? 2 : 1;
+    const nextHistory = history.slice(0, Math.max(0, history.length - steps));
+    const nextBoard = createEmptyBoard();
+    for (const m of nextHistory) {
+      nextBoard[m.r][m.c] = m.stone;
+    }
+    setBoard(nextBoard);
+    setHistory(nextHistory);
+    setTurn(nextHistory.length % 2 === 0 ? 1 : 2);
+    setWinResult(null);
+    setHintPos(null);
+  };
+
+  const handleHint = () => {
+    unlockAudio();
+    if (winResult || isAiThinking) return;
+    const suggestion = findBestMove(board, turn, 'hard');
+    setHintPos(suggestion);
+    playHint(muted);
+  };
+
+  const winningSet = useMemo(() => {
+    const s = new Set<string>();
+    if (winResult) {
+      for (const p of winResult.line) s.add(`${p.r},${p.c}`);
+    }
+    return s;
+  }, [winResult]);
+
+  const lastMove = history.length > 0 ? history[history.length - 1] : null;
+  const totalAiWins = records.ai.easy.wins + records.ai.normal.wins + records.ai.hard.wins;
+  const diffLabel = (d: GomokuDifficulty) =>
+    d === 'easy' ? (zh ? '簡單' : 'Easy') : d === 'normal' ? (zh ? '普通' : 'Normal') : zh ? '困難' : 'Hard';
+
+  const statusText = winResult
+    ? winResult.winner === 'draw'
+      ? zh ? '和局！' : 'Draw!'
+      : winResult.winner === 1
+        ? zh ? '黑棋獲勝！' : 'Black Wins!'
+        : zh ? '白棋獲勝！' : 'White Wins!'
+    : isAiThinking
+      ? zh ? '電腦思考中…' : 'AI thinking…'
+      : turn === 1
+        ? zh ? '輪到黑棋' : 'Black Turn'
+        : zh ? '輪到白棋' : 'White Turn';
+
+  return (
+    <main className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
+      {/* Control Bar */}
+      <section className="rounded-2xl border border-amber-200 bg-white/95 p-3 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => resetGame('ai', difficulty, playerSide)}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+                mode === 'ai'
+                  ? 'border-sky-500 bg-sky-500 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
+              }`}
+            >
+              <Bot className="h-3.5 w-3.5" />
+              {zh ? '人機對弈' : 'vs AI'}
+            </button>
+            <button
+              type="button"
+              onClick={() => resetGame('local2p', difficulty, playerSide)}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+                mode === 'local2p'
+                  ? 'border-sky-500 bg-sky-500 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              {zh ? '本機雙人' : 'Local 2P'}
+            </button>
+
+            {mode === 'ai' && (
+              <>
+                <span className="mx-0.5 text-slate-300">|</span>
+                {(['easy', 'normal', 'hard'] as GomokuDifficulty[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => resetGame('ai', d, playerSide)}
+                    className={`rounded-lg px-2 py-1 text-xs font-bold transition ${
+                      difficulty === d
+                        ? 'bg-amber-400 text-amber-950'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {diffLabel(d)}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => resetGame('ai', difficulty, playerSide === 1 ? 2 : 1)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  <span
+                    className={`h-3 w-3 rounded-full border ${
+                      playerSide === 1 ? 'border-slate-900 bg-slate-900' : 'border-slate-400 bg-white'
+                    }`}
+                  />
+                  {playerSide === 1 ? (zh ? '執黑' : 'Black') : zh ? '執白' : 'White'}
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+            <Trophy className="h-4 w-4 text-amber-500" />
+            <span>
+              {zh ? `AI 勝場 ${totalAiWins}` : `AI Wins ${totalAiWins}`}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-4 w-4 rounded-full border-2 shadow-sm ${
+                turn === 1 ? 'border-slate-900 bg-slate-800' : 'border-slate-400 bg-white'
+              }`}
+            />
+            <span className="text-sm font-black text-slate-800" data-testid="gomoku-status">
+              {statusText}
+            </span>
+            <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
+              {zh ? `第 ${history.length} 手` : `Move ${history.length}`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleHint}
+              disabled={Boolean(winResult) || isAiThinking}
+              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 transition hover:bg-amber-100 disabled:opacity-45"
+            >
+              <Lightbulb className="h-3.5 w-3.5" />
+              {zh ? '建議' : 'Hint'}
+            </button>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={history.length === 0}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 disabled:opacity-45"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              {zh ? '悔棋' : 'Undo'}
+            </button>
+            <button
+              type="button"
+              onClick={() => resetGame()}
+              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 transition hover:bg-sky-100"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {zh ? '重開' : 'Restart'}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 15x15 Wood Board */}
+      <div className="flex w-full justify-center">
+        <div className="w-full max-w-[560px] rounded-3xl border-4 border-amber-800/40 bg-gradient-to-br from-amber-200 via-amber-300/90 to-amber-400/80 p-2 shadow-xl sm:p-3.5">
+          <div
+            className="grid aspect-square w-full"
+            style={{ gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))` }}
+            role="grid"
+            aria-label={zh ? '五子棋棋盤' : 'Gomoku board'}
+          >
+            {board.map((row, r) =>
+              row.map((cell, c) => {
+                const key = `${r},${c}`;
+                const isLast = lastMove !== null && lastMove.r === r && lastMove.c === c;
+                const isWin = winningSet.has(key);
+                const isHint = hintPos !== null && hintPos.r === r && hintPos.c === c;
+                const isStar = STAR_POINTS.has(key);
+
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    data-testid={`gomoku-cell-${r}-${c}`}
+                    data-stone={cell}
+                    onClick={() => handleCellClick(r, c)}
+                    aria-label={`${zh ? '位置' : 'Cell'} (${r + 1}, ${c + 1})`}
+                    className="relative flex aspect-square items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                  >
+                    {/* Grid crosshair lines */}
+                    <span
+                      className="pointer-events-none absolute top-1/2 h-[1.5px] -translate-y-1/2 bg-amber-900/65"
+                      style={{
+                        left: c === 0 ? '50%' : '0',
+                        right: c === BOARD_SIZE - 1 ? '50%' : '0',
+                      }}
+                    />
+                    <span
+                      className="pointer-events-none absolute left-1/2 w-[1.5px] -translate-x-1/2 bg-amber-900/65"
+                      style={{
+                        top: r === 0 ? '50%' : '0',
+                        bottom: r === BOARD_SIZE - 1 ? '50%' : '0',
+                      }}
+                    />
+
+                    {/* Star point */}
+                    {isStar && cell === 0 ? (
+                      <span className="pointer-events-none h-1.5 w-1.5 rounded-full bg-amber-950/80 sm:h-2 sm:w-2" />
+                    ) : null}
+
+                    {/* Hint ring */}
+                    {isHint && cell === 0 ? (
+                      <span className="pointer-events-none absolute h-[74%] w-[74%] animate-ping rounded-full border-2 border-emerald-600 bg-emerald-400/35" />
+                    ) : null}
+                    {isHint && cell === 0 ? (
+                      <span className="pointer-events-none absolute h-[58%] w-[58%] rounded-full border-2 border-emerald-700 bg-emerald-300/60" />
+                    ) : null}
+
+                    {/* Stone */}
+                    {cell !== 0 ? (
+                      <span
+                        className={[
+                          'relative z-10 flex h-[86%] w-[86%] items-center justify-center rounded-full shadow-md transition-transform',
+                          cell === 1
+                            ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
+                            : 'border border-slate-400 bg-gradient-to-br from-white via-slate-50 to-slate-300',
+                          isWin ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-amber-200' : '',
+                        ].join(' ')}
+                      >
+                        {isLast ? (
+                          <span className="h-2 w-2 rounded-full bg-rose-500 shadow-sm sm:h-2.5 sm:w-2.5" />
+                        ) : null}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              }),
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Win banner */}
+      {winResult ? (
+        <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
+          <span className="text-base font-black text-amber-950">{statusText}</span>
+          <button
+            type="button"
+            onClick={() => resetGame()}
+            className="rounded-xl border-b-2 border-sky-700 bg-sky-500 px-4 py-1.5 text-sm font-extrabold text-white hover:bg-sky-400"
+          >
+            {zh ? '再戰一局' : 'Play Again'}
+          </button>
+        </div>
+      ) : null}
+    </main>
+  );
+}
+export default GomokuGame;
