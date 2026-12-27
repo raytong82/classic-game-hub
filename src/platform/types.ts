@@ -13,6 +13,13 @@ export type GameId =
   | 'othello'
   | 'memory'
   | 'minesweeper'
+  | 'checkers'
+  | 'connect4'
+  | 'tictactoe'
+  | 'gobblet'
+  | 'backgammon'
+  | 'battleship'
+  | 'hexic'
   | 'game2048'
   | 'gemswap'
   | 'sudoku'
@@ -47,6 +54,8 @@ export interface GameManifest {
   description: LocalizedText;
   category: GameCategory;
   windowsClassic?: boolean;
+  msnClassic?: boolean;
+  twoPlayer?: boolean;
   tags: LocalizedText[];
   status: 'playable';
   accentColor: string;

@@ -1,18 +1,8 @@
+import { createSeededRng } from '../../../platform/rng';
 import type { Board, GridPos, Tile } from '../types';
 import { findGeometricPath, hasAnyValidMove } from './pathfinder';
 
-/**
- * Deterministic Mulberry32 PRNG for mirrored-seed 2P matches and reproducible tests.
- */
-export function createSeededRng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { createSeededRng };
 
 function fisherYatesShuffle<T>(items: T[], rng: () => number): T[] {
   const copy = items.slice();

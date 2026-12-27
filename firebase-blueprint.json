@@ -314,6 +314,172 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["moveIndex", "row", "col", "hitMine", "playerId", "createdAt"]
+    },
+    "BoardRoom": {
+      "title": "Shared Board Online Room",
+      "description": "Turn-based room for Checkers, Connect 4, Tic Tac Toe (Classic/Infinity), Gobblet Gobblers, and Backgammon.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
+        "gameType": { "type": "string", "enum": ["checkers", "connect4", "tictactoe", "gobblet", "backgammon"] },
+        "variant": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["waiting", "active", "pending_outcome", "completed"] },
+        "seed": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 40 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "p1Id": { "type": "string", "maxLength": 128 },
+        "p2Id": { "type": "string", "maxLength": 128 },
+        "hostSidePref": { "type": "string", "enum": ["p1", "p2", "random"] },
+        "turn": { "type": "string", "enum": ["p1", "p2"] },
+        "boardState": { "type": "string", "maxLength": 1024 },
+        "lastMoveBy": { "type": "string", "maxLength": 128 },
+        "turnCount": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "drawOfferBy": { "type": "string", "maxLength": 128 },
+        "pendingClaimBy": { "type": "string", "maxLength": 128 },
+        "pendingWinner": { "type": "string", "maxLength": 128 },
+        "pendingEndReason": { "type": "string", "enum": ["", "win", "draw"] },
+        "winner": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "enum": ["", "win", "draw", "resignation", "disputed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "gameType", "variant", "status", "seed",
+        "hostId", "hostName", "guestId", "guestName", "p1Id", "p2Id", "hostSidePref",
+        "turn", "boardState", "lastMoveBy", "turnCount", "drawOfferBy",
+        "pendingClaimBy", "pendingWinner", "pendingEndReason",
+        "winner", "endReason", "createdAt", "updatedAt"
+      ]
+    },
+    "BoardMove": {
+      "title": "Shared Board Move Entry",
+      "description": "Immutable move record paired atomically with a BoardRoom turnCount + 1 update.",
+      "type": "object",
+      "properties": {
+        "turnIndex": { "type": "integer", "minimum": 0, "maximum": 499 },
+        "playerId": { "type": "string", "maxLength": 128 },
+        "payload": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "stateAfter": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["turnIndex", "playerId", "payload", "stateAfter", "createdAt"]
+    },
+    "BattleshipRoom": {
+      "title": "Battleship Online Room",
+      "description": "10x10 Battleship match using SHA-256 fleet commit-reveal protocol.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
+        "status": { "type": "string", "enum": ["waiting", "setup", "active", "reveal", "completed"] },
+        "phase": { "type": "string", "enum": ["setup", "fire", "reply", "reveal", "done"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 40 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "p1Id": { "type": "string", "maxLength": 128 },
+        "p2Id": { "type": "string", "maxLength": 128 },
+        "hostSidePref": { "type": "string", "enum": ["p1", "p2", "random"] },
+        "turn": { "type": "string", "enum": ["p1", "p2"] },
+        "p1Commit": { "type": "string", "maxLength": 64 },
+        "p2Commit": { "type": "string", "maxLength": 64 },
+        "p1Reveal": { "type": "string", "maxLength": 512 },
+        "p2Reveal": { "type": "string", "maxLength": 512 },
+        "p1Grid": { "type": "string", "pattern": "^[012]{100}$", "maxLength": 100 },
+        "p2Grid": { "type": "string", "pattern": "^[012]{100}$", "maxLength": 100 },
+        "p1Hits": { "type": "integer", "minimum": 0, "maximum": 17 },
+        "p2Hits": { "type": "integer", "minimum": 0, "maximum": 17 },
+        "pendingRow": { "type": "integer", "minimum": -1, "maximum": 9 },
+        "pendingCol": { "type": "integer", "minimum": -1, "maximum": 9 },
+        "lastMoveBy": { "type": "string", "maxLength": 128 },
+        "turnCount": { "type": "integer", "minimum": 0, "maximum": 200 },
+        "pendingClaimBy": { "type": "string", "maxLength": 128 },
+        "pendingWinner": { "type": "string", "maxLength": 128 },
+        "winner": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "enum": ["", "sunk_all", "resignation", "disputed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "status", "phase", "hostId", "hostName", "guestId", "guestName",
+        "p1Id", "p2Id", "hostSidePref", "turn", "p1Commit", "p2Commit", "p1Reveal", "p2Reveal",
+        "p1Grid", "p2Grid", "p1Hits", "p2Hits", "pendingRow", "pendingCol", "lastMoveBy", "turnCount",
+        "pendingClaimBy", "pendingWinner", "winner", "endReason", "createdAt", "updatedAt"
+      ]
+    },
+    "BattleshipShot": {
+      "title": "Battleship Shot Entry",
+      "description": "Immutable shot/reply record paired atomically with a BattleshipRoom reply update.",
+      "type": "object",
+      "properties": {
+        "turnIndex": { "type": "integer", "minimum": 0, "maximum": 199 },
+        "shooterId": { "type": "string", "maxLength": 128 },
+        "defenderId": { "type": "string", "maxLength": 128 },
+        "row": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "col": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "hit": { "type": "boolean" },
+        "sunkShip": { "type": "string", "enum": ["", "carrier", "battleship", "cruiser", "submarine", "destroyer"], "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["turnIndex", "shooterId", "defenderId", "row", "col", "hit", "sunkShip", "createdAt"]
+    },
+    "RaceRoom": {
+      "title": "Seeded Score Race Room",
+      "description": "120s mirrored-seed score race room for Hexic and Gem Swap.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
+        "gameType": { "type": "string", "enum": ["hexic", "gemswap"] },
+        "difficulty": { "type": "string", "enum": ["easy", "normal", "hard"] },
+        "status": { "type": "string", "enum": ["waiting", "playing", "pending_outcome", "completed"] },
+        "seed": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 40 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "pendingClaimBy": { "type": "string", "maxLength": 128 },
+        "pendingWinner": { "type": "string", "maxLength": 128 },
+        "pendingEndReason": { "type": "string", "enum": ["", "timeout"] },
+        "winnerId": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "enum": ["", "timeout", "resignation", "disputed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "gameType", "difficulty", "status", "seed",
+        "hostId", "hostName", "guestId", "guestName",
+        "pendingClaimBy", "pendingWinner", "pendingEndReason",
+        "winnerId", "endReason", "createdAt", "startedAt", "updatedAt"
+      ]
+    },
+    "RacePlayer": {
+      "title": "Race Player Progress",
+      "description": "Per-player live score progress in a Hexic or Gem Swap 120s race.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 40 },
+        "score": { "type": "integer", "minimum": 0, "maximum": 500000 },
+        "moves": { "type": "integer", "minimum": 0, "maximum": 300 },
+        "maxCombo": { "type": "integer", "minimum": 0, "maximum": 50 },
+        "lastMoveAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "score", "moves", "maxCombo", "lastMoveAt", "updatedAt"]
+    },
+    "RaceMove": {
+      "title": "Race Move Log Entry",
+      "description": "Immutable move record coupled atomically with a RacePlayer moves + 1 update.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "moveIndex": { "type": "integer", "minimum": 1, "maximum": 300 },
+        "payload": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "moveIndex", "payload", "createdAt"]
     }
   },
   "firestore": {
@@ -364,6 +530,34 @@
     "/mineFlagsRooms/{roomCode}/moves/{moveIndex}": {
       "schema": "MineFlagsMove",
       "description": "Append-only click log for a Minesweeper Flags room"
+    },
+    "/boardRooms/{roomCode}": {
+      "schema": "BoardRoom",
+      "description": "Online 2P shared turn-based room (Checkers, Connect 4, Tic Tac Toe, Gobblet, Backgammon)"
+    },
+    "/boardRooms/{roomCode}/moves/{turnIndex}": {
+      "schema": "BoardMove",
+      "description": "Append-only move log for a shared board room"
+    },
+    "/battleshipRooms/{roomCode}": {
+      "schema": "BattleshipRoom",
+      "description": "Online 2P Battleship room with SHA-256 commit-reveal"
+    },
+    "/battleshipRooms/{roomCode}/shots/{turnIndex}": {
+      "schema": "BattleshipShot",
+      "description": "Append-only shot/reply log for a Battleship room"
+    },
+    "/raceRooms/{roomCode}": {
+      "schema": "RaceRoom",
+      "description": "Online 2P 120s mirrored-seed score race room (Hexic, Gem Swap)"
+    },
+    "/raceRooms/{roomCode}/players/{uid}": {
+      "schema": "RacePlayer",
+      "description": "Per-player live race progress inside a race room"
+    },
+    "/raceRooms/{roomCode}/moves/{moveId}": {
+      "schema": "RaceMove",
+      "description": "Append-only move log for two-party replay verification"
     }
   }
 }

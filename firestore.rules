@@ -42,30 +42,47 @@ rules_version = '2';
 //    preset ('compact'|'classic'), seed, totalMines (19|51), targetMines (10|26),
 //    revealedMask [0123], p1Score/p2Score, lastMoveRow/Col/HitMine/By, moveCount (0..256),
 //    pending*, winner, endReason (''|'win'|'resignation'|'disputed').
+// 10. /boardRooms/{roomCode} + /moves/{turnIndex} (immutable append-only)
+//     gameType ('checkers'|'connect4'|'tictactoe'|'gobblet'|'backgammon'), variant,
+//     seed, p1Id/p2Id, turn, boardState (<=1024), lastMoveBy, turnCount (0..500),
+//     drawOfferBy, pending*, winner, endReason (''|'win'|'draw'|'resignation'|'disputed').
+// 11. /battleshipRooms/{roomCode} + /shots/{turnIndex} (immutable append-only)
+//     status ('waiting'|'setup'|'active'|'reveal'|'completed'), phase, p1Id/p2Id,
+//     p1Commit/p2Commit (64-hex SHA-256), p1Reveal/p2Reveal (<=512), p1Grid/p2Grid (100 [012]),
+//     p1Hits/p2Hits (0..17), pendingRow/Col, lastMoveBy, turnCount (0..200),
+//     pendingClaimBy/Winner, winner, endReason (''|'sunk_all'|'resignation'|'disputed').
+// 12. /raceRooms/{roomCode} + /players/{uid} + /moves/{uid}_{moveIndex} (immutable append-only)
+//     gameType ('hexic'|'gemswap'), difficulty ('easy'|'normal'|'hard'), seed,
+//     status ('waiting'|'playing'|'pending_outcome'|'completed'), startedAt, pending*, winnerId,
+//     endReason (''|'timeout'|'resignation'|'disputed'); player score 0..500000, moves 0..300.
 //
 // Access Matrix:
 // - All room collections:
 //     get: authenticated if doc missing (collision check), waiting, or participant
 //     list: authenticated hostId or guestId only
-//     delete: host only while waiting with empty guestId (atomic with host player doc for llkRooms)
+//     delete: host only while waiting with empty guestId (atomic with host player doc for llkRooms/raceRooms)
 // - /gomokuRooms/{roomCode}: join, single-stone move + move doc, confirm pending,
 //     reject->completed/void/disputed, resign, draw
 // - /llkRooms/{roomCode}: join + fresh player doc, claim cleared or timeout -> pending_outcome,
 //     confirm or reject->disputed/void (two-party /clears prefix replay), self-resign,
 //     void timeout (pairsLeft == 0 or pending_outcome + 15s grace)
-// - /othelloRooms, /memoryRooms, /mineFlagsRooms: join, turn-gated move + immutable log doc,
+// - /othelloRooms, /memoryRooms, /mineFlagsRooms, /boardRooms: join, turn-gated move + immutable log doc,
 //     confirm pending_outcome, dispute->completed/void/disputed (non-claimant on pending_outcome
-//     or non-last-mover on active), self-resign (plus draw offer/decline/accept on othelloRooms).
-// - All move/turn/clear/attack subcollections: get/list participants only, append-only create
+//     or non-last-mover on active), self-resign (plus draw offer/decline/accept on othelloRooms/boardRooms).
+// - /battleshipRooms: join, SHA-256 commit once, fire/reply single-cell delta + /shots doc, reveal once,
+//     non-winner confirm sunk_all, dispute after dual reveal or 20s stall, self-resign.
+// - /raceRooms: join + fresh player doc, 150ms rate-limited score/moves sync + /moves doc,
+//     server-clock 120s timeout claim -> pending_outcome, confirm or reject/15s-grace void, self-resign.
+// - All move/turn/shot/clear/attack subcollections: get/list participants only, append-only create
 //     coupled atomically to parent doc; update/delete denied.
 //
 // Prototype Note: Client-direct rules (Spark free tier, no backend Admin SDK).
-// All 5 online room modes (gomokuRooms, llkRooms, othelloRooms, memoryRooms, mineFlagsRooms)
-// rely on client-side replay verification and two-party outcome confirmation rather than
-// server-side adjudication. Seed-based Lianliankan, Memory Flip, and Minesweeper Flags rooms
-// expose `seed` to participants so clients can reconstruct boards and verify moves locally;
-// these rooms are strictly for casual friend play only. Migrate adjudication and hidden-board
-// state to a backend (e.g. Cloud Functions / Admin SDK) before broad public or ranked launch.
+// All 8 online room collections rely on client-side replay verification and two-party outcome
+// confirmation rather than server-side adjudication. Seed-based Lianliankan, Memory Flip,
+// Minesweeper Flags, Backgammon, Hexic, and Gem Swap rooms expose `seed` to participants so
+// clients can reconstruct boards/dice and verify moves locally; these rooms are strictly for
+// casual friend play only. Migrate adjudication and hidden state to a backend (e.g. Cloud
+// Functions / Admin SDK) before broad public or ranked launch.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -498,6 +515,7 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /gomokuRooms/{roomCode} {
       allow get: if isAuthenticated()
+        && isValidRoomCode(roomCode)
         && (resource == null
           || resource.data.status == 'waiting'
           || resource.data.hostId == request.auth.uid
@@ -606,6 +624,7 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /llkRooms/{roomCode} {
       allow get: if isAuthenticated()
+        && isValidRoomCode(roomCode)
         && (resource == null
           || resource.data.status == 'waiting'
           || resource.data.hostId == request.auth.uid
@@ -847,6 +866,8 @@ service cloud.firestore {
           && request.time.toMillis() < get(llkRoomPath(roomCode)).data.startedAt.toMillis() + 180000
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.attacksSent == resource.data.attacksSent + 1
+          && resource.data.pairsLeft > 0
+          && resource.data.finished == false
           && request.resource.data.pairsLeft == resource.data.pairsLeft
           && request.resource.data.score == resource.data.score
           && request.resource.data.combo == resource.data.combo
@@ -910,6 +931,7 @@ service cloud.firestore {
           ]
           && attackId == request.auth.uid + '_' + string(request.resource.data.seq)
           && exists(llkPlayerPath(roomCode, request.auth.uid))
+          && get(llkPlayerPath(roomCode, request.auth.uid)).data.pairsLeft > 0
           && get(llkPlayerPath(roomCode, request.auth.uid)).data.attacksSent + 1 == request.resource.data.seq
           && getAfter(llkPlayerPath(roomCode, request.auth.uid)).data.attacksSent == request.resource.data.seq
           && get(llkRoomPath(roomCode)).data.totalPairs - getAfter(llkPlayerPath(roomCode, request.auth.uid)).data.pairsLeft - getAfter(llkPlayerPath(roomCode, request.auth.uid)).data.bombsUsed >= request.resource.data.seq * 3
@@ -1033,6 +1055,8 @@ service cloud.firestore {
       let moveDocPath = /databases/$(database)/documents/othelloRooms/$(roomCode)/moves/$(string(prev.turnCount));
       let stateValid =
         (next.status == 'active'
+          && next.moveCount < 60
+          && next.blackCount + next.whiteCount < 64
           && next.diff(prev).affectedKeys().hasOnly([
             'turn', 'boardFlat', 'blackCount', 'whiteCount',
             'lastMoveRow', 'lastMoveCol', 'lastMovePassed', 'lastMoveBy',
@@ -1076,6 +1100,8 @@ service cloud.firestore {
       return isOthelloParticipant(prev)
         && isOthelloActiveTurn(prev)
         && prev.moveCount >= 1
+        && prev.moveCount < 60
+        && prev.blackCount + prev.whiteCount < 64
         && prev.lastMovePassed == false
         && next.lastMovePassed == true
         && next.lastMoveBy == request.auth.uid
@@ -1198,6 +1224,7 @@ service cloud.firestore {
 
     match /othelloRooms/{roomCode} {
       allow get: if isAuthenticated()
+        && isValidRoomCode(roomCode)
         && (resource == null
           || resource.data.status == 'waiting'
           || isOthelloParticipant(resource.data));
@@ -1561,6 +1588,7 @@ service cloud.firestore {
 
     match /memoryRooms/{roomCode} {
       allow get: if isAuthenticated()
+        && isValidRoomCode(roomCode)
         && (resource == null
           || resource.data.status == 'waiting'
           || isMemoryParticipant(resource.data));
@@ -1926,6 +1954,7 @@ service cloud.firestore {
 
     match /mineFlagsRooms/{roomCode} {
       allow get: if isAuthenticated()
+        && isValidRoomCode(roomCode)
         && (resource == null
           || resource.data.status == 'waiting'
           || isMineFlagsParticipant(resource.data));
@@ -2029,6 +2058,982 @@ service cloud.firestore {
           && request.resource.data.row == getAfter(mineFlagsRoomPath(roomCode)).data.lastMoveRow
           && request.resource.data.col == getAfter(mineFlagsRoomPath(roomCode)).data.lastMoveCol
           && request.resource.data.hitMine == getAfter(mineFlagsRoomPath(roomCode)).data.lastMoveHitMine;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared Board Rooms (checkers, connect4, tictactoe, gobblet, backgammon)
+    // -------------------------------------------------------------------------
+    function boardRoomPath(roomCode) {
+      return /databases/$(database)/documents/boardRooms/$(roomCode);
+    }
+
+    function isBoardParticipant(data) {
+      return request.auth.uid in [data.hostId, data.guestId];
+    }
+
+    function isBoardActiveTurn(data) {
+      return (data.turn == 'p1' && request.auth.uid == data.p1Id)
+        || (data.turn == 'p2' && request.auth.uid == data.p2Id);
+    }
+
+    function isValidBoardVariant(gameType, variant) {
+      return (gameType == 'tictactoe' && variant in ['classic', 'infinity'])
+        || (gameType in ['checkers', 'connect4', 'gobblet', 'backgammon'] && variant == 'standard');
+    }
+
+    function validBoardMinWinTurns(gameType, turnCount) {
+      return (gameType in ['tictactoe', 'gobblet'] && turnCount >= 5)
+        || (gameType == 'connect4' && turnCount >= 7)
+        || (gameType in ['checkers', 'backgammon'] && turnCount >= 1);
+    }
+
+    function isValidInitialBoardState(gameType, boardState) {
+      return (gameType == 'checkers' && boardState == '0202020220202020020202020000000000000000101010100101010110101010|0')
+        || (gameType == 'connect4' && boardState.matches('^0{42}$'))
+        || (gameType == 'tictactoe' && boardState == '000000000||')
+        || (gameType == 'gobblet' && boardState == ',,,,,,,,|222|222')
+        || (gameType == 'backgammon' && boardState == '-2,0,0,0,0,5,0,3,0,0,0,-5,5,0,0,0,-3,0,-5,0,0,0,0,2|0,0,0,0');
+    }
+
+    function isValidBoardRoom(data) {
+      return hasRequiredFields(data, [
+          'roomCode', 'gameType', 'variant', 'status', 'seed',
+          'hostId', 'hostName', 'guestId', 'guestName', 'p1Id', 'p2Id', 'hostSidePref',
+          'turn', 'boardState', 'lastMoveBy', 'turnCount', 'drawOfferBy',
+          'pendingClaimBy', 'pendingWinner', 'pendingEndReason',
+          'winner', 'endReason', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'roomCode', 'gameType', 'variant', 'status', 'seed',
+          'hostId', 'hostName', 'guestId', 'guestName', 'p1Id', 'p2Id', 'hostSidePref',
+          'turn', 'boardState', 'lastMoveBy', 'turnCount', 'drawOfferBy',
+          'pendingClaimBy', 'pendingWinner', 'pendingEndReason',
+          'winner', 'endReason', 'createdAt', 'updatedAt'
+        ])
+        && isValidRoomCode(data.roomCode)
+        && data.gameType in ['checkers', 'connect4', 'tictactoe', 'gobblet', 'backgammon']
+        && data.variant is string && isValidBoardVariant(data.gameType, data.variant)
+        && data.status in ['waiting', 'active', 'pending_outcome', 'completed']
+        && data.seed is int && data.seed >= 1 && data.seed <= 2147483647
+        && isValidUidOrEmpty(data.hostId) && data.hostId.size() >= 1
+        && isValidNickname(data.hostName, 1)
+        && isValidUidOrEmpty(data.guestId)
+        && isValidNickname(data.guestName, 0)
+        && isValidUidOrEmpty(data.p1Id)
+        && isValidUidOrEmpty(data.p2Id)
+        && data.hostSidePref in ['p1', 'p2', 'random']
+        && data.turn in ['p1', 'p2']
+        && data.boardState is string && data.boardState.size() >= 1 && data.boardState.size() <= 1024
+        && isValidUidOrEmpty(data.lastMoveBy)
+        && data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 500
+        && isValidUidOrEmpty(data.drawOfferBy)
+        && isValidUidOrEmpty(data.pendingClaimBy)
+        && isValidUidOrEmpty(data.pendingWinner)
+        && data.pendingEndReason in ['', 'win', 'draw']
+        && isValidUidOrEmpty(data.winner)
+        && data.endReason in ['', 'win', 'draw', 'resignation', 'disputed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoardMoveDoc(data) {
+      return hasRequiredFields(data, ['turnIndex', 'playerId', 'payload', 'stateAfter', 'createdAt'])
+        && hasOnlyAllowedFields(data, ['turnIndex', 'playerId', 'payload', 'stateAfter', 'createdAt'])
+        && data.turnIndex is int && data.turnIndex >= 0 && data.turnIndex <= 499
+        && isValidUidOrEmpty(data.playerId) && data.playerId.size() >= 1
+        && data.payload is string && data.payload.size() >= 1 && data.payload.size() <= 256
+        && data.stateAfter is string && data.stateAfter.size() >= 1 && data.stateAfter.size() <= 1024
+        && data.createdAt is timestamp;
+    }
+
+    function validBoardJoin(prev, next) {
+      let randomHostP1 = prev.createdAt.toMillis() % 2 == 0;
+      let sideOk = (prev.hostSidePref == 'p1' && next.p1Id == prev.hostId && next.p2Id == request.auth.uid)
+        || (prev.hostSidePref == 'p2' && next.p1Id == request.auth.uid && next.p2Id == prev.hostId)
+        || (prev.hostSidePref == 'random' && randomHostP1 && next.p1Id == prev.hostId && next.p2Id == request.auth.uid)
+        || (prev.hostSidePref == 'random' && !randomHostP1 && next.p1Id == request.auth.uid && next.p2Id == prev.hostId);
+      return prev.guestId == ''
+        && request.auth.uid != prev.hostId
+        && next.guestId == request.auth.uid
+        && isValidNickname(next.guestName, 1)
+        && sideOk
+        && next.updatedAt == request.time
+        && next.diff(prev).affectedKeys().hasOnly([
+          'status', 'guestId', 'guestName', 'p1Id', 'p2Id', 'updatedAt'
+        ]);
+    }
+
+    function validBoardMove(roomCode, prev, next) {
+      let moveDocPath = /databases/$(database)/documents/boardRooms/$(roomCode)/moves/$(string(prev.turnCount));
+      let winOk = next.pendingEndReason == 'win'
+        && ((prev.gameType == 'gobblet' && next.pendingWinner in [prev.p1Id, prev.p2Id])
+          || (prev.gameType != 'gobblet' && next.pendingWinner == request.auth.uid));
+      let drawOk = next.pendingEndReason == 'draw'
+        && next.pendingWinner == 'draw'
+        && (prev.gameType in ['checkers', 'connect4']
+          || (prev.gameType == 'tictactoe' && prev.variant == 'classic'));
+      let stateValid = (next.status == 'active'
+          && next.turnCount < 500
+          && next.diff(prev).affectedKeys().hasOnly([
+            'turn', 'boardState', 'lastMoveBy', 'turnCount', 'drawOfferBy', 'updatedAt'
+          ]))
+        || (next.status == 'pending_outcome'
+          && next.pendingClaimBy == request.auth.uid
+          && validBoardMinWinTurns(prev.gameType, next.turnCount)
+          && (winOk || drawOk)
+          && next.diff(prev).affectedKeys().hasOnly([
+            'turn', 'boardState', 'lastMoveBy', 'turnCount', 'drawOfferBy',
+            'status', 'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+          ]));
+      return isBoardParticipant(prev)
+        && isBoardActiveTurn(prev)
+        && next.turn != prev.turn
+        && next.lastMoveBy == request.auth.uid
+        && next.turnCount == prev.turnCount + 1
+        && next.drawOfferBy == ''
+        && next.updatedAt == request.time
+        && stateValid
+        && existsAfter(moveDocPath)
+        && getAfter(moveDocPath).data.playerId == request.auth.uid
+        && getAfter(moveDocPath).data.stateAfter == next.boardState;
+    }
+
+    function validBoardConfirm(prev, next) {
+      return isBoardParticipant(prev)
+        && prev.pendingClaimBy in [prev.hostId, prev.guestId]
+        && prev.pendingClaimBy != request.auth.uid
+        && next.winner == prev.pendingWinner
+        && next.endReason == prev.pendingEndReason
+        && next.pendingClaimBy == ''
+        && next.pendingWinner == ''
+        && next.pendingEndReason == ''
+        && next.updatedAt == request.time
+        && next.diff(prev).affectedKeys().hasOnly([
+          'status', 'winner', 'endReason',
+          'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+        ]);
+    }
+
+    function validBoardDispute(prev, next) {
+      let fromPending = prev.status == 'pending_outcome'
+        && prev.pendingClaimBy in [prev.hostId, prev.guestId]
+        && prev.pendingClaimBy != request.auth.uid;
+      let fromActive = prev.status == 'active'
+        && prev.turnCount >= 1
+        && prev.lastMoveBy in [prev.hostId, prev.guestId]
+        && prev.lastMoveBy != request.auth.uid;
+      return isBoardParticipant(prev)
+        && (fromPending || fromActive)
+        && next.winner == 'void'
+        && next.endReason == 'disputed'
+        && next.drawOfferBy == ''
+        && next.pendingClaimBy == ''
+        && next.pendingWinner == ''
+        && next.pendingEndReason == ''
+        && next.updatedAt == request.time
+        && next.diff(prev).affectedKeys().hasOnly([
+          'status', 'winner', 'endReason', 'drawOfferBy',
+          'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+        ]);
+    }
+
+    function validBoardDrawAction(prev, next) {
+      let offerOk = prev.drawOfferBy == ''
+        && next.status == 'active'
+        && next.drawOfferBy == request.auth.uid
+        && next.diff(prev).affectedKeys().hasOnly(['drawOfferBy', 'updatedAt']);
+      let declineOk = prev.drawOfferBy in [prev.hostId, prev.guestId]
+        && next.status == 'active'
+        && next.drawOfferBy == ''
+        && next.diff(prev).affectedKeys().hasOnly(['drawOfferBy', 'updatedAt']);
+      let acceptOk = prev.drawOfferBy in [prev.hostId, prev.guestId]
+        && prev.drawOfferBy != request.auth.uid
+        && next.status == 'completed'
+        && next.winner == 'draw'
+        && next.endReason == 'draw'
+        && next.drawOfferBy == ''
+        && next.pendingClaimBy == ''
+        && next.pendingWinner == ''
+        && next.pendingEndReason == ''
+        && next.diff(prev).affectedKeys().hasOnly([
+          'status', 'winner', 'endReason', 'drawOfferBy',
+          'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+        ]);
+      return isBoardParticipant(prev)
+        && next.updatedAt == request.time
+        && (offerOk || declineOk || acceptOk);
+    }
+
+    function validBoardResign(prev, next) {
+      return isBoardParticipant(prev)
+        && ((request.auth.uid == prev.hostId && next.winner == prev.guestId)
+          || (request.auth.uid == prev.guestId && next.winner == prev.hostId))
+        && next.endReason == 'resignation'
+        && next.drawOfferBy == ''
+        && next.pendingClaimBy == ''
+        && next.pendingWinner == ''
+        && next.pendingEndReason == ''
+        && next.updatedAt == request.time
+        && next.diff(prev).affectedKeys().hasOnly([
+          'status', 'winner', 'endReason', 'drawOfferBy',
+          'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+        ]);
+    }
+
+    match /boardRooms/{roomCode} {
+      allow get: if isAuthenticated()
+        && isValidRoomCode(roomCode)
+        && (resource == null || resource.data.status == 'waiting' || isBoardParticipant(resource.data));
+
+      allow list: if isAuthenticated()
+        && (resource.data.hostId == request.auth.uid || resource.data.guestId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && isValidRoomCode(roomCode)
+        && isValidBoardRoom(request.resource.data)
+        && request.resource.data.roomCode == roomCode
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.guestId == ''
+        && request.resource.data.guestName == ''
+        && request.resource.data.p1Id == ''
+        && request.resource.data.p2Id == ''
+        && request.resource.data.turn == 'p1'
+        && isValidInitialBoardState(request.resource.data.gameType, request.resource.data.boardState)
+        && request.resource.data.lastMoveBy == ''
+        && request.resource.data.turnCount == 0
+        && request.resource.data.drawOfferBy == ''
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.pendingEndReason == ''
+        && request.resource.data.winner == ''
+        && request.resource.data.endReason == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated()
+        && resource.data.status == 'waiting'
+        && request.resource.data.status == 'active'
+        && isValidBoardRoom(request.resource.data)
+        && validBoardJoin(resource.data, request.resource.data);
+
+      allow update: if isAuthenticated()
+        && resource.data.status == 'active'
+        && request.resource.data.status in ['active', 'pending_outcome']
+        && isValidBoardRoom(request.resource.data)
+        && validBoardMove(roomCode, resource.data, request.resource.data);
+
+      allow update: if isAuthenticated()
+        && resource.data.status == 'pending_outcome'
+        && request.resource.data.status == 'completed'
+        && request.resource.data.endReason in ['win', 'draw']
+        && isValidBoardRoom(request.resource.data)
+        && validBoardConfirm(resource.data, request.resource.data);
+
+      allow update: if isAuthenticated()
+        && resource.data.status in ['active', 'pending_outcome']
+        && request.resource.data.status == 'completed'
+        && request.resource.data.winner == 'void'
+        && request.resource.data.endReason == 'disputed'
+        && isValidBoardRoom(request.resource.data)
+        && validBoardDispute(resource.data, request.resource.data);
+
+      allow update: if isAuthenticated()
+        && resource.data.status == 'active'
+        && isValidBoardRoom(request.resource.data)
+        && validBoardDrawAction(resource.data, request.resource.data);
+
+      allow update: if isAuthenticated()
+        && resource.data.status in ['active', 'pending_outcome']
+        && request.resource.data.status == 'completed'
+        && request.resource.data.endReason == 'resignation'
+        && isValidBoardRoom(request.resource.data)
+        && validBoardResign(resource.data, request.resource.data);
+
+      allow delete: if isAuthenticated()
+        && resource.data.status == 'waiting'
+        && resource.data.hostId == request.auth.uid
+        && resource.data.guestId == '';
+
+      match /moves/{turnIndex} {
+        allow get, list: if isAuthenticated()
+          && exists(boardRoomPath(roomCode))
+          && isBoardParticipant(get(boardRoomPath(roomCode)).data);
+
+        allow create: if isAuthenticated()
+          && isValidBoardMoveDoc(request.resource.data)
+          && exists(boardRoomPath(roomCode))
+          && get(boardRoomPath(roomCode)).data.status == 'active'
+          && isBoardParticipant(get(boardRoomPath(roomCode)).data)
+          && isBoardActiveTurn(get(boardRoomPath(roomCode)).data)
+          && turnIndex == string(get(boardRoomPath(roomCode)).data.turnCount)
+          && request.resource.data.turnIndex == get(boardRoomPath(roomCode)).data.turnCount
+          && request.resource.data.playerId == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && getAfter(boardRoomPath(roomCode)).data.turnCount == get(boardRoomPath(roomCode)).data.turnCount + 1
+          && getAfter(boardRoomPath(roomCode)).data.boardState == request.resource.data.stateAfter;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Battleship Rooms (SHA-256 commit-reveal 10x10)
+    // -------------------------------------------------------------------------
+    function bsRoomPath(roomCode) {
+      return /databases/$(database)/documents/battleshipRooms/$(roomCode);
+    }
+
+    function isBsParticipant(data) {
+      return request.auth.uid in [data.hostId, data.guestId];
+    }
+
+    function isBsCommitHexOrEmpty(val) {
+      return val is string && (val == '' || val.matches('^[0-9a-f]{64}$'));
+    }
+
+    function isBsGrid(val) {
+      return val is string && val.matches('^[012]{100}$');
+    }
+
+    function isValidBsRoom(data) {
+      return hasRequiredFields(data, [
+          'roomCode', 'status', 'phase', 'hostId', 'hostName', 'guestId', 'guestName',
+          'p1Id', 'p2Id', 'hostSidePref', 'turn', 'p1Commit', 'p2Commit', 'p1Reveal', 'p2Reveal',
+          'p1Grid', 'p2Grid', 'p1Hits', 'p2Hits', 'pendingRow', 'pendingCol', 'lastMoveBy', 'turnCount',
+          'pendingClaimBy', 'pendingWinner', 'winner', 'endReason', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'roomCode', 'status', 'phase', 'hostId', 'hostName', 'guestId', 'guestName',
+          'p1Id', 'p2Id', 'hostSidePref', 'turn', 'p1Commit', 'p2Commit', 'p1Reveal', 'p2Reveal',
+          'p1Grid', 'p2Grid', 'p1Hits', 'p2Hits', 'pendingRow', 'pendingCol', 'lastMoveBy', 'turnCount',
+          'pendingClaimBy', 'pendingWinner', 'winner', 'endReason', 'createdAt', 'updatedAt'
+        ])
+        && isValidRoomCode(data.roomCode)
+        && data.status in ['waiting', 'setup', 'active', 'reveal', 'completed']
+        && data.phase in ['setup', 'fire', 'reply', 'reveal', 'done']
+        && isValidUidOrEmpty(data.hostId) && data.hostId.size() >= 1
+        && isValidNickname(data.hostName, 1)
+        && isValidUidOrEmpty(data.guestId)
+        && isValidNickname(data.guestName, 0)
+        && isValidUidOrEmpty(data.p1Id)
+        && isValidUidOrEmpty(data.p2Id)
+        && data.hostSidePref in ['p1', 'p2', 'random']
+        && data.turn in ['p1', 'p2']
+        && isBsCommitHexOrEmpty(data.p1Commit)
+        && isBsCommitHexOrEmpty(data.p2Commit)
+        && data.p1Reveal is string && data.p1Reveal.size() <= 512
+        && data.p2Reveal is string && data.p2Reveal.size() <= 512
+        && isBsGrid(data.p1Grid)
+        && isBsGrid(data.p2Grid)
+        && data.p1Hits is int && data.p1Hits >= 0 && data.p1Hits <= 17
+        && data.p2Hits is int && data.p2Hits >= 0 && data.p2Hits <= 17
+        && data.pendingRow is int && data.pendingRow >= -1 && data.pendingRow <= 9
+        && data.pendingCol is int && data.pendingCol >= -1 && data.pendingCol <= 9
+        && isValidUidOrEmpty(data.lastMoveBy)
+        && data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 200
+        && isValidUidOrEmpty(data.pendingClaimBy)
+        && isValidUidOrEmpty(data.pendingWinner)
+        && isValidUidOrEmpty(data.winner)
+        && data.endReason in ['', 'sunk_all', 'resignation', 'disputed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBsShot(data) {
+      return hasRequiredFields(data, ['turnIndex', 'shooterId', 'defenderId', 'row', 'col', 'hit', 'sunkShip', 'createdAt'])
+        && hasOnlyAllowedFields(data, ['turnIndex', 'shooterId', 'defenderId', 'row', 'col', 'hit', 'sunkShip', 'createdAt'])
+        && data.turnIndex is int && data.turnIndex >= 0 && data.turnIndex <= 199
+        && isValidUidOrEmpty(data.shooterId) && data.shooterId.size() >= 1
+        && isValidUidOrEmpty(data.defenderId) && data.defenderId.size() >= 1
+        && data.row is int && data.row >= 0 && data.row <= 9
+        && data.col is int && data.col >= 0 && data.col <= 9
+        && data.hit is bool
+        && data.sunkShip in ['', 'carrier', 'battleship', 'cruiser', 'submarine', 'destroyer']
+        && data.createdAt is timestamp;
+    }
+
+    function validBsUnfired(grid, row, col) {
+      let idx = row * 10 + col;
+      return grid is string && grid.size() == 100
+        && row is int && row >= 0 && row <= 9
+        && col is int && col <= 9 && col >= 0
+        && grid[idx:idx + 1] == '0';
+    }
+
+    function validBsCellDelta(prevGrid, nextGrid, row, col, ch) {
+      let idx = row * 10 + col;
+      return prevGrid is string && prevGrid.size() == 100
+        && nextGrid is string && nextGrid.size() == 100
+        && row is int && row >= 0 && row <= 9
+        && col is int && col >= 0 && col <= 9
+        && prevGrid[idx:idx + 1] == '0'
+        && nextGrid[idx:idx + 1] == ch
+        && prevGrid[0:idx] == nextGrid[0:idx]
+        && prevGrid[idx + 1:100] == nextGrid[idx + 1:100];
+    }
+
+    function validBsCommit(prev, next) {
+      let p1First = request.auth.uid == prev.p1Id
+        && prev.p1Commit == '' && next.p1Commit.size() == 64
+        && prev.p2Commit == ''
+        && next.status == 'setup' && next.phase == 'setup'
+        && next.diff(prev).affectedKeys().hasOnly(['p1Commit', 'updatedAt']);
+      let p1Second = request.auth.uid == prev.p1Id
+        && prev.p1Commit == '' && next.p1Commit.size() == 64
+        && prev.p2Commit.size() == 64
+        && next.status == 'active' && next.phase == 'fire' && next.turn == 'p1'
+        && next.diff(prev).affectedKeys().hasOnly(['p1Commit', 'status', 'phase', 'turn', 'updatedAt']);
+      let p2First = request.auth.uid == prev.p2Id
+        && prev.p2Commit == '' && next.p2Commit.size() == 64
+        && prev.p1Commit == ''
+        && next.status == 'setup' && next.phase == 'setup'
+        && next.diff(prev).affectedKeys().hasOnly(['p2Commit', 'updatedAt']);
+      let p2Second = request.auth.uid == prev.p2Id
+        && prev.p2Commit == '' && next.p2Commit.size() == 64
+        && prev.p1Commit.size() == 64
+        && next.status == 'active' && next.phase == 'fire' && next.turn == 'p1'
+        && next.diff(prev).affectedKeys().hasOnly(['p2Commit', 'status', 'phase', 'turn', 'updatedAt']);
+      return isBsParticipant(prev)
+        && next.updatedAt == request.time
+        && (p1First || p1Second || p2First || p2Second);
+    }
+
+    function validBsFire(prev, next) {
+      let isShooter = (prev.turn == 'p1' && request.auth.uid == prev.p1Id
+          && validBsUnfired(prev.p1Grid, next.pendingRow, next.pendingCol))
+        || (prev.turn == 'p2' && request.auth.uid == prev.p2Id
+          && validBsUnfired(prev.p2Grid, next.pendingRow, next.pendingCol));
+      return isBsParticipant(prev)
+        && isShooter
+        && next.phase == 'reply'
+        && next.lastMoveBy == request.auth.uid
+        && next.updatedAt == request.time
+        && next.diff(prev).affectedKeys().hasOnly([
+          'pendingRow', 'pendingCol', 'phase', 'lastMoveBy', 'updatedAt'
+        ]);
+    }
+
+    function validBsReplyDelta(prev, next, shooterIsP1) {
+      let p1Ok = shooterIsP1
+        && next.p2Grid == prev.p2Grid && next.p2Hits == prev.p2Hits
+        && ((next.p1Hits == prev.p1Hits
+            && validBsCellDelta(prev.p1Grid, next.p1Grid, prev.pendingRow, prev.pendingCol, '1'))
+          || (next.p1Hits == prev.p1Hits + 1 && next.p1Hits <= 17
+            && validBsCellDelta(prev.p1Grid, next.p1Grid, prev.pendingRow, prev.pendingCol, '2')));
+      let p2Ok = !shooterIsP1
+        && next.p1Grid == prev.p1Grid && next.p1Hits == prev.p1Hits
+        && ((next.p2Hits == prev.p2Hits
+            && validBsCellDelta(prev.p2Grid, next.p2Grid, prev.pendingRow, prev.pendingCol, '1'))
+          || (next.p2Hits == prev.p2Hits + 1 && next.p2Hits <= 17
+            && validBsCellDelta(prev.p2Grid, next.p2Grid, prev.pendingRow, prev.pendingCol, '2')));
+      return p1Ok || p2Ok;
+    }
+
+    function validBsReplyTransition(prev, next, shooterIsP1) {
+      let winOk = (shooterIsP1 && next.p1Hits == 17 && next.status == 'reveal' && next.phase == 'reveal'
+          && next.pendingClaimBy == prev.p1Id && next.pendingWinner == prev.p1Id && next.turn == prev.turn
+          && next.diff(prev).affectedKeys().hasOnly([
+            'pendingRow', 'pendingCol', 'lastMoveBy', 'turnCount', 'p1Grid', 'p1Hits',
+            'status', 'phase', 'pendingClaimBy', 'pendingWinner', 'updatedAt'
+          ]))
+        || (!shooterIsP1 && next.p2Hits == 17 && next.status == 'reveal' && next.phase == 'reveal'
+          && next.pendingClaimBy == prev.p2Id && next.pendingWinner == prev.p2Id && next.turn == prev.turn
+          && next.diff(prev).affectedKeys().hasOnly([
+            'pendingRow', 'pendingCol', 'lastMoveBy', 'turnCount', 'p2Grid', 'p2Hits',
+            'status', 'phase', 'pendingClaimBy', 'pendingWinner', 'updatedAt'
+          ]));
+      let contOk = (shooterIsP1 && next.p1Hits < 17 && next.status == 'active' && next.phase == 'fire'
+          && next.turn == 'p2'
+          && next.diff(prev).affectedKeys().hasOnly([
+            'pendingRow', 'pendingCol', 'lastMoveBy', 'turnCount', 'p1Grid', 'p1Hits',
+            'phase', 'turn', 'updatedAt'
+          ]))
+        || (!shooterIsP1 && next.p2Hits < 17 && next.status == 'active' && next.phase == 'fire'
+          && next.turn == 'p1'
+          && next.diff(prev).affectedKeys().hasOnly([
+            'pendingRow', 'pendingCol', 'lastMoveBy', 'turnCount', 'p2Grid', 'p2Hits',
+            'phase', 'turn', 'updatedAt'
+          ]));
+      return winOk || contOk;
+    }
+
+    function validBsReply(roomCode, prev, next) {
+      let shotPath = /databases/$(database)/documents/battleshipRooms/$(roomCode)/shots/$(string(prev.turnCount));
+      let shooterIsP1 = prev.turn == 'p1';
+      let isDefender = (shooterIsP1 && request.auth.uid == prev.p2Id)
+        || (!shooterIsP1 && request.auth.uid == prev.p1Id);
+      let shotHit = (shooterIsP1 && next.p1Hits == prev.p1Hits + 1)
+        || (!shooterIsP1 && next.p2Hits == prev.p2Hits + 1);
+      return isBsParticipant(prev)
+        && isDefender
+        && prev.pendingRow >= 0 && prev.pendingCol >= 0
+        && next.pendingRow == -1 && next.pendingCol == -1
+        && next.lastMoveBy == request.auth.uid
+        && next.turnCount == prev.turnCount + 1
+        && next.updatedAt == request.time
+        && validBsReplyDelta(prev, next, shooterIsP1)
+        && validBsReplyTransition(prev, next, shooterIsP1)
+        && existsAfter(shotPath)
+        && getAfter(shotPath).data.defenderId == request.auth.uid
+        && getAfter(shotPath).data.hit == shotHit
+        && getAfter(shotPath).data.row == prev.pendingRow
+        && getAfter(shotPath).data.col == prev.pendingCol;
+    }
+
+    match /battleshipRooms/{roomCode} {
+      allow get: if isAuthenticated()
+        && isValidRoomCode(roomCode)
+        && (resource == null || resource.data.status == 'waiting' || isBsParticipant(resource.data));
+
+      allow list: if isAuthenticated()
+        && (resource.data.hostId == request.auth.uid || resource.data.guestId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && isValidRoomCode(roomCode)
+        && isValidBsRoom(request.resource.data)
+        && request.resource.data.roomCode == roomCode
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.phase == 'setup'
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.guestId == ''
+        && request.resource.data.guestName == ''
+        && request.resource.data.p1Id == ''
+        && request.resource.data.p2Id == ''
+        && request.resource.data.turn == 'p1'
+        && request.resource.data.p1Commit == ''
+        && request.resource.data.p2Commit == ''
+        && request.resource.data.p1Reveal == ''
+        && request.resource.data.p2Reveal == ''
+        && request.resource.data.p1Grid.matches('^0{100}$')
+        && request.resource.data.p2Grid.matches('^0{100}$')
+        && request.resource.data.p1Hits == 0
+        && request.resource.data.p2Hits == 0
+        && request.resource.data.pendingRow == -1
+        && request.resource.data.pendingCol == -1
+        && request.resource.data.lastMoveBy == ''
+        && request.resource.data.turnCount == 0
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.winner == ''
+        && request.resource.data.endReason == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Join waiting -> setup
+      allow update: if isAuthenticated()
+        && resource.data.status == 'waiting'
+        && request.resource.data.status == 'setup'
+        && request.resource.data.phase == 'setup'
+        && isValidBsRoom(request.resource.data)
+        && validBoardJoin(resource.data, request.resource.data);
+
+      // Commit SHA-256 fleet hash (setup -> setup or setup -> active)
+      allow update: if isAuthenticated()
+        && resource.data.status == 'setup'
+        && resource.data.phase == 'setup'
+        && isValidBsRoom(request.resource.data)
+        && validBsCommit(resource.data, request.resource.data);
+
+      // Fire shot (active/fire -> active/reply)
+      allow update: if isAuthenticated()
+        && resource.data.status == 'active'
+        && resource.data.phase == 'fire'
+        && request.resource.data.status == 'active'
+        && isValidBsRoom(request.resource.data)
+        && validBsFire(resource.data, request.resource.data);
+
+      // Reply to shot (active/reply -> active/fire or reveal/reveal)
+      allow update: if isAuthenticated()
+        && resource.data.status == 'active'
+        && resource.data.phase == 'reply'
+        && isValidBsRoom(request.resource.data)
+        && validBsReply(roomCode, resource.data, request.resource.data);
+
+      // Submit fleet reveal (reveal/reveal)
+      allow update: if isAuthenticated()
+        && resource.data.status == 'reveal'
+        && request.resource.data.status == 'reveal'
+        && isValidBsRoom(request.resource.data)
+        && isBsParticipant(resource.data)
+        && request.resource.data.updatedAt == request.time
+        && ((request.auth.uid == resource.data.p1Id
+            && resource.data.p1Reveal == ''
+            && request.resource.data.p1Reveal.size() >= 10
+            && request.resource.data.p1Reveal.matches('^\\{.+\\}$')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p1Reveal', 'updatedAt']))
+          || (request.auth.uid == resource.data.p2Id
+            && resource.data.p2Reveal == ''
+            && request.resource.data.p2Reveal.size() >= 10
+            && request.resource.data.p2Reveal.matches('^\\{.+\\}$')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p2Reveal', 'updatedAt'])));
+
+      // Confirm outcome (reveal -> completed, non-winner only after both reveals)
+      allow update: if isAuthenticated()
+        && resource.data.status == 'reveal'
+        && request.resource.data.status == 'completed'
+        && request.resource.data.phase == 'done'
+        && request.resource.data.endReason == 'sunk_all'
+        && isValidBsRoom(request.resource.data)
+        && isBsParticipant(resource.data)
+        && resource.data.p1Reveal.size() >= 10
+        && resource.data.p2Reveal.size() >= 10
+        && resource.data.pendingWinner in [resource.data.p1Id, resource.data.p2Id]
+        && request.auth.uid != resource.data.pendingWinner
+        && request.resource.data.winner == resource.data.pendingWinner
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'phase', 'winner', 'endReason', 'pendingClaimBy', 'pendingWinner', 'updatedAt'
+        ]);
+
+      // Dispute/void (reveal: both revealed or 20s stall; setup/active: 120s abandoned stall)
+      allow update: if isAuthenticated()
+        && request.resource.data.status == 'completed'
+        && request.resource.data.phase == 'done'
+        && request.resource.data.winner == 'void'
+        && request.resource.data.endReason == 'disputed'
+        && isValidBsRoom(request.resource.data)
+        && isBsParticipant(resource.data)
+        && ((resource.data.status == 'reveal'
+            && ((resource.data.p1Reveal.size() >= 10 && resource.data.p2Reveal.size() >= 10)
+              || request.time.toMillis() >= resource.data.updatedAt.toMillis() + 20000))
+          || (resource.data.status in ['setup', 'active']
+            && request.time.toMillis() >= resource.data.updatedAt.toMillis() + 120000))
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'phase', 'winner', 'endReason', 'pendingClaimBy', 'pendingWinner', 'updatedAt'
+        ]);
+
+      // Resign (setup/active/reveal -> completed)
+      allow update: if isAuthenticated()
+        && resource.data.status in ['setup', 'active', 'reveal']
+        && request.resource.data.status == 'completed'
+        && request.resource.data.phase == 'done'
+        && request.resource.data.endReason == 'resignation'
+        && isValidBsRoom(request.resource.data)
+        && isBsParticipant(resource.data)
+        && ((request.auth.uid == resource.data.hostId && request.resource.data.winner == resource.data.guestId)
+          || (request.auth.uid == resource.data.guestId && request.resource.data.winner == resource.data.hostId))
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'phase', 'winner', 'endReason', 'pendingClaimBy', 'pendingWinner', 'updatedAt'
+        ]);
+
+      allow delete: if isAuthenticated()
+        && resource.data.status == 'waiting'
+        && resource.data.hostId == request.auth.uid
+        && resource.data.guestId == '';
+
+      match /shots/{turnIndex} {
+        allow get, list: if isAuthenticated()
+          && exists(bsRoomPath(roomCode))
+          && isBsParticipant(get(bsRoomPath(roomCode)).data);
+
+        allow create: if isAuthenticated()
+          && isValidBsShot(request.resource.data)
+          && exists(bsRoomPath(roomCode))
+          && get(bsRoomPath(roomCode)).data.status == 'active'
+          && get(bsRoomPath(roomCode)).data.phase == 'reply'
+          && isBsParticipant(get(bsRoomPath(roomCode)).data)
+          && ((get(bsRoomPath(roomCode)).data.turn == 'p1'
+              && request.auth.uid == get(bsRoomPath(roomCode)).data.p2Id
+              && request.resource.data.shooterId == get(bsRoomPath(roomCode)).data.p1Id)
+            || (get(bsRoomPath(roomCode)).data.turn == 'p2'
+              && request.auth.uid == get(bsRoomPath(roomCode)).data.p1Id
+              && request.resource.data.shooterId == get(bsRoomPath(roomCode)).data.p2Id))
+          && request.resource.data.defenderId == request.auth.uid
+          && turnIndex == string(get(bsRoomPath(roomCode)).data.turnCount)
+          && request.resource.data.turnIndex == get(bsRoomPath(roomCode)).data.turnCount
+          && request.resource.data.row == get(bsRoomPath(roomCode)).data.pendingRow
+          && request.resource.data.col == get(bsRoomPath(roomCode)).data.pendingCol
+          && request.resource.data.createdAt == request.time
+          && getAfter(bsRoomPath(roomCode)).data.turnCount == get(bsRoomPath(roomCode)).data.turnCount + 1;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Race Rooms (hexic, gemswap 120s mirrored-seed score race)
+    // -------------------------------------------------------------------------
+    function raceRoomPath(roomCode) {
+      return /databases/$(database)/documents/raceRooms/$(roomCode);
+    }
+
+    function racePlayerPath(roomCode, uid) {
+      return /databases/$(database)/documents/raceRooms/$(roomCode)/players/$(uid);
+    }
+
+    function raceMovePath(roomCode, uid, moveIndex) {
+      return /databases/$(database)/documents/raceRooms/$(roomCode)/moves/$(uid + '_' + string(moveIndex));
+    }
+
+    function isRaceParticipant(data) {
+      return request.auth.uid in [data.hostId, data.guestId];
+    }
+
+    function isValidRaceRoom(data) {
+      return hasRequiredFields(data, [
+          'roomCode', 'gameType', 'difficulty', 'status', 'seed',
+          'hostId', 'hostName', 'guestId', 'guestName',
+          'pendingClaimBy', 'pendingWinner', 'pendingEndReason',
+          'winnerId', 'endReason', 'createdAt', 'startedAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'roomCode', 'gameType', 'difficulty', 'status', 'seed',
+          'hostId', 'hostName', 'guestId', 'guestName',
+          'pendingClaimBy', 'pendingWinner', 'pendingEndReason',
+          'winnerId', 'endReason', 'createdAt', 'startedAt', 'updatedAt'
+        ])
+        && isValidRoomCode(data.roomCode)
+        && data.gameType in ['hexic', 'gemswap']
+        && data.difficulty in ['easy', 'normal', 'hard']
+        && data.status in ['waiting', 'playing', 'pending_outcome', 'completed']
+        && data.seed is int && data.seed >= 1 && data.seed <= 2147483647
+        && isValidUidOrEmpty(data.hostId) && data.hostId.size() >= 1
+        && isValidNickname(data.hostName, 1)
+        && isValidUidOrEmpty(data.guestId)
+        && isValidNickname(data.guestName, 0)
+        && isValidUidOrEmpty(data.pendingClaimBy)
+        && isValidUidOrEmpty(data.pendingWinner)
+        && data.pendingEndReason in ['', 'timeout']
+        && isValidUidOrEmpty(data.winnerId)
+        && data.endReason in ['', 'timeout', 'resignation', 'disputed']
+        && data.createdAt is timestamp
+        && data.startedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRacePlayer(data) {
+      return hasRequiredFields(data, ['uid', 'displayName', 'score', 'moves', 'maxCombo', 'lastMoveAt', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['uid', 'displayName', 'score', 'moves', 'maxCombo', 'lastMoveAt', 'updatedAt'])
+        && isValidUidOrEmpty(data.uid) && data.uid.size() >= 1
+        && isValidNickname(data.displayName, 1)
+        && data.score is int && data.score >= 0 && data.score <= 500000
+        && data.moves is int && data.moves >= 0 && data.moves <= 300
+        && data.maxCombo is int && data.maxCombo >= 0 && data.maxCombo <= 50
+        && data.lastMoveAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRaceMove(data) {
+      return hasRequiredFields(data, ['uid', 'moveIndex', 'payload', 'createdAt'])
+        && hasOnlyAllowedFields(data, ['uid', 'moveIndex', 'payload', 'createdAt'])
+        && isValidUidOrEmpty(data.uid) && data.uid.size() >= 1
+        && data.moveIndex is int && data.moveIndex >= 1 && data.moveIndex <= 300
+        && data.payload is string && data.payload.size() >= 1 && data.payload.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function validRaceTimeoutWinner(roomCode, prev, winnerId) {
+      let hostScore = get(racePlayerPath(roomCode, prev.hostId)).data.score;
+      let guestScore = get(racePlayerPath(roomCode, prev.guestId)).data.score;
+      return (hostScore == guestScore && winnerId == 'draw')
+        || (hostScore > guestScore && winnerId == prev.hostId)
+        || (guestScore > hostScore && winnerId == prev.guestId);
+    }
+
+    match /raceRooms/{roomCode} {
+      allow get: if isAuthenticated()
+        && isValidRoomCode(roomCode)
+        && (resource == null || resource.data.status == 'waiting' || isRaceParticipant(resource.data));
+
+      allow list: if isAuthenticated()
+        && (resource.data.hostId == request.auth.uid || resource.data.guestId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && isValidRoomCode(roomCode)
+        && isValidRaceRoom(request.resource.data)
+        && request.resource.data.roomCode == roomCode
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.guestId == ''
+        && request.resource.data.guestName == ''
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.pendingEndReason == ''
+        && request.resource.data.winnerId == ''
+        && request.resource.data.endReason == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.startedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && !exists(racePlayerPath(roomCode, request.auth.uid))
+        && existsAfter(racePlayerPath(roomCode, request.auth.uid));
+
+      // Join waiting -> playing
+      allow update: if isAuthenticated()
+        && resource.data.status == 'waiting'
+        && request.resource.data.status == 'playing'
+        && isValidRaceRoom(request.resource.data)
+        && resource.data.guestId == ''
+        && request.auth.uid != resource.data.hostId
+        && request.resource.data.guestId == request.auth.uid
+        && isValidNickname(request.resource.data.guestName, 1)
+        && request.resource.data.startedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && !exists(racePlayerPath(roomCode, request.auth.uid))
+        && existsAfter(racePlayerPath(roomCode, request.auth.uid))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'guestId', 'guestName', 'startedAt', 'updatedAt'
+        ]);
+
+      // Server-clock timeout claim (playing -> pending_outcome after 120s)
+      allow update: if isAuthenticated()
+        && resource.data.status == 'playing'
+        && request.resource.data.status == 'pending_outcome'
+        && isValidRaceRoom(request.resource.data)
+        && isRaceParticipant(resource.data)
+        && request.time.toMillis() >= resource.data.startedAt.toMillis() + 120000
+        && exists(racePlayerPath(roomCode, resource.data.hostId))
+        && exists(racePlayerPath(roomCode, resource.data.guestId))
+        && request.resource.data.pendingClaimBy == request.auth.uid
+        && request.resource.data.pendingEndReason == 'timeout'
+        && validRaceTimeoutWinner(roomCode, resource.data, request.resource.data.pendingWinner)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+        ]);
+
+      // Confirm timeout outcome (non-claimant only)
+      allow update: if isAuthenticated()
+        && resource.data.status == 'pending_outcome'
+        && request.resource.data.status == 'completed'
+        && request.resource.data.endReason == 'timeout'
+        && isValidRaceRoom(request.resource.data)
+        && isRaceParticipant(resource.data)
+        && resource.data.pendingClaimBy in [resource.data.hostId, resource.data.guestId]
+        && resource.data.pendingClaimBy != request.auth.uid
+        && request.resource.data.winnerId == resource.data.pendingWinner
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.pendingEndReason == ''
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'winnerId', 'endReason', 'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+        ]);
+
+      // Reject or 15s grace void (pending_outcome -> completed/void/disputed)
+      allow update: if isAuthenticated()
+        && resource.data.status == 'pending_outcome'
+        && request.resource.data.status == 'completed'
+        && request.resource.data.winnerId == 'void'
+        && request.resource.data.endReason == 'disputed'
+        && isValidRaceRoom(request.resource.data)
+        && isRaceParticipant(resource.data)
+        && (resource.data.pendingClaimBy != request.auth.uid
+          || request.time.toMillis() >= resource.data.updatedAt.toMillis() + 15000)
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.pendingEndReason == ''
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'winnerId', 'endReason', 'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+        ]);
+
+      // Resign (playing or pending_outcome -> completed)
+      allow update: if isAuthenticated()
+        && resource.data.status in ['playing', 'pending_outcome']
+        && request.resource.data.status == 'completed'
+        && request.resource.data.endReason == 'resignation'
+        && isValidRaceRoom(request.resource.data)
+        && isRaceParticipant(resource.data)
+        && ((request.auth.uid == resource.data.hostId && request.resource.data.winnerId == resource.data.guestId)
+          || (request.auth.uid == resource.data.guestId && request.resource.data.winnerId == resource.data.hostId))
+        && request.resource.data.pendingClaimBy == ''
+        && request.resource.data.pendingWinner == ''
+        && request.resource.data.pendingEndReason == ''
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'winnerId', 'endReason', 'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
+        ]);
+
+      allow delete: if isAuthenticated()
+        && resource.data.status == 'waiting'
+        && resource.data.hostId == request.auth.uid
+        && resource.data.guestId == ''
+        && exists(racePlayerPath(roomCode, request.auth.uid))
+        && !existsAfter(racePlayerPath(roomCode, request.auth.uid));
+
+      match /players/{uid} {
+        allow get, list: if isAuthenticated()
+          && exists(raceRoomPath(roomCode))
+          && isRaceParticipant(get(raceRoomPath(roomCode)).data);
+
+        allow create: if isOwner(uid)
+          && isValidRacePlayer(request.resource.data)
+          && request.resource.data.uid == uid
+          && request.resource.data.score == 0
+          && request.resource.data.moves == 0
+          && request.resource.data.maxCombo == 0
+          && request.resource.data.lastMoveAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && existsAfter(raceRoomPath(roomCode))
+          && getAfter(raceRoomPath(roomCode)).data.updatedAt == request.time
+          && isRaceParticipant(getAfter(raceRoomPath(roomCode)).data)
+          && ((getAfter(raceRoomPath(roomCode)).data.status == 'waiting'
+              && getAfter(raceRoomPath(roomCode)).data.hostId == uid
+              && request.resource.data.displayName == getAfter(raceRoomPath(roomCode)).data.hostName)
+            || (getAfter(raceRoomPath(roomCode)).data.status == 'playing'
+              && getAfter(raceRoomPath(roomCode)).data.guestId == uid
+              && request.resource.data.displayName == getAfter(raceRoomPath(roomCode)).data.guestName));
+
+        allow update: if isOwner(uid)
+          && isValidRacePlayer(request.resource.data)
+          && exists(raceRoomPath(roomCode))
+          && isRaceParticipant(get(raceRoomPath(roomCode)).data)
+          && get(raceRoomPath(roomCode)).data.status == 'playing'
+          && request.time.toMillis() < get(raceRoomPath(roomCode)).data.startedAt.toMillis() + 120000
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.displayName == resource.data.displayName
+          && request.resource.data.moves == resource.data.moves + 1
+          && request.resource.data.moves <= 300
+          && request.resource.data.score >= resource.data.score
+          && request.resource.data.score <= resource.data.score + 25000
+          && request.resource.data.score <= 500000
+          && request.resource.data.maxCombo >= resource.data.maxCombo
+          && request.resource.data.maxCombo <= 50
+          && request.time.toMillis() >= resource.data.lastMoveAt.toMillis() + 150
+          && request.resource.data.lastMoveAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && existsAfter(raceMovePath(roomCode, uid, request.resource.data.moves))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'score', 'moves', 'maxCombo', 'lastMoveAt', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(uid)
+          && exists(raceRoomPath(roomCode))
+          && get(raceRoomPath(roomCode)).data.status == 'waiting'
+          && get(raceRoomPath(roomCode)).data.hostId == request.auth.uid
+          && get(raceRoomPath(roomCode)).data.guestId == ''
+          && !existsAfter(raceRoomPath(roomCode));
+      }
+
+      match /moves/{moveId} {
+        allow get, list: if isAuthenticated()
+          && exists(raceRoomPath(roomCode))
+          && isRaceParticipant(get(raceRoomPath(roomCode)).data);
+
+        allow create: if isAuthenticated()
+          && isValidRaceMove(request.resource.data)
+          && exists(raceRoomPath(roomCode))
+          && get(raceRoomPath(roomCode)).data.status == 'playing'
+          && request.time.toMillis() < get(raceRoomPath(roomCode)).data.startedAt.toMillis() + 120000
+          && isRaceParticipant(get(raceRoomPath(roomCode)).data)
+          && request.resource.data.uid == request.auth.uid
+          && exists(racePlayerPath(roomCode, request.auth.uid))
+          && request.resource.data.moveIndex == get(racePlayerPath(roomCode, request.auth.uid)).data.moves + 1
+          && moveId == request.auth.uid + '_' + string(request.resource.data.moveIndex)
+          && getAfter(racePlayerPath(roomCode, request.auth.uid)).data.moves == request.resource.data.moveIndex
+          && request.resource.data.createdAt == request.time;
 
         allow update, delete: if false;
       }

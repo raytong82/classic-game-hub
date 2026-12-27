@@ -227,3 +227,21 @@ type ServerMsg =
 - **雙人對戰可用道具視覺回饋**：
   - 新增純 UI（零 Firebase 匯入）的 `LlkDisruptToolbar.tsx`：3 格連擊充能進度、發動提示膠囊 (`⚡ 可發動 ×N` / `READY ×N`)、冰凍／重列雙按鈕發光外框與斜向微光掃過、解鎖彈跳動畫、冷卻中狀態與 `10/10` 上限狀態。
   - `PowerUpDock.tsx` 升級發光／微光／綠點狀態提示並新增 `versusMode` 模式；五子棋與黑白棋之本機雙人 `建議`/`悔棋`、線上讓手與和棋提議橫幅亦統一套用 `data-tool-ready` 與 `@media (prefers-reduced-motion: reduce)` 無障礙靜態回饋。
+
+---
+
+## 12. `v0.6.0` MSN 經典遊戲擴充與全 13 款雙人連線紀錄（2026-12-27）
+
+- **遊戲總數擴充至 19 款（10 款 MSN 經典、5 款微軟經典、13 款雙人遊戲皆支援本機／線上 2P）**：
+  - 新增 7 款完整可玩遊戲：**西洋跳棋 (Checkers)**、**四子棋 (Four in a Row)**、**井字過三關／無限過三關 (Tic Tac Toe Classic & Infinity)**、**奇雞連連 (Gobblet Gobblers)**、**西洋雙陸棋 (Backgammon)**、**海戰棋 (Battleship)**、**蜂巢寶石 (Hexic)**。
+  - 升級 **寶石對對碰 (Gem Swap / Bejeweled)**：保留特效升級並新增 **本機 20 步共享棋盤雙人對決** 與 **線上 120 秒同種子競速**。
+  - 大廳新增 **`MSN 經典`** 分類分頁與可跨分類組合的獨立 **`只看雙人對戰` / `2P Only`** 切換開關。
+- **新增 3 組共用 Firestore 集合（總計 8 大房間集合，沿用零扣費 `classic-game-hub-7fa8f` Spark 專案）**：
+  - **`boardRooms` + `/moves/{turnIndex}`**：共用服務 `boardRoomService.ts` 支援西洋跳棋、四子棋、井字／無限過三關、奇雞連連與西洋雙陸棋（確定性 `deriveBackgammonDice` 擲骰重播）；加入 `isValidInitialBoardState` 鎖定 5 款遊戲初始盤面、`createdAt` 奇偶公平隨機先後手、跨遊戲加房防護與非奇雞連連禁止宣稱對方獲勝。
+  - **`battleshipRooms` + `/shots/{turnIndex}`**：採用 **SHA-256 雜湊承諾＋終局公開驗證**（`runTransaction` 防止雙邊同時鎖定競態、`localStorage` `cgh_v1_bs_secret_<roomCode>` 防重整遺失、`sunkShip` 列舉約束、單格網格變化驗證、900ms 射擊紀錄重試、非勝方確認、20 秒公開逾時與 120 秒棄局作廢）。
+  - **`raceRooms` + `/players/{uid}` + `/moves/{uid}_{moveIndex}`**：共用服務 `raceRoomService.ts` 支援蜂巢寶石與寶石對對碰 120 秒同種子競速（`syncBusyRef`＋170ms 用戶端冷卻＋RNG 狀態回滾防競態、150ms 伺服器冷卻、房主即時／房客 3 秒備援逾時結算與 15 秒棄置作廢）。
+- **獨立安全審查（R6→R7）與發布**：
+  - `firebase-rules-auditor` R6 (`2/5`) → R7 (**`4/5`，0 Critical / 0 Major / 0 Moderate**，僅 5 項 Minor 建議)；並將 `validBsReply` 的 12 個 `let` 拆分為輔助函式以符合 Firestore 單函式 10 個 `let` 上限（語意完全相同，`154,475` bytes）。
+  - 已發布並驗證啟用 ruleset：**`projects/classic-game-hub-7fa8f/rulesets/87dff8de-f508-407a-b1b1-0a6f1458fb35`**（`2026-12-27T10:49:44.846016Z`）。
+- **Prototype 限制聲明**：在 Spark 純前端無 Admin SDK 的架構下，`llkRooms`、`memoryRooms`、`mineFlagsRooms`、西洋雙陸棋（`boardRooms`）與 `raceRooms`（蜂巢寶石／寶石對對碰）會將 `seed` 提供給同房玩家以供本機重建與驗證棋盤／骰點，**僅適合親友休閒同樂**。若未來開放公開配對或排名賽，請將種子、海戰棋驗證與權威仲裁遷移至 Cloud Functions 或 Cloudflare Durable Objects。
+

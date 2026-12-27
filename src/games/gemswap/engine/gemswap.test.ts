@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { createSeededRng } from '../../../platform/rng';
 import {
+  GEM_CONFIGS,
   applySwapAndResolveOnce,
   createGemBoard,
   findBestSwapHint,
   findMatchRuns,
+  replayGemSwapMoves,
   resolveCascadeStep,
+  shuffleGemBoard,
   type GemBoard,
 } from './gemswap';
 
@@ -89,4 +93,52 @@ describe('gemswap engine', () => {
     const bad = applySwapAndResolveOnce(board, { r: 3, c: 0 }, { r: 3, c: 1 }, 6);
     expect(bad).toBeNull();
   });
+
+  it('replays a seeded move log deterministically and rejects bad swaps', () => {
+    const seed = 20261227;
+    const cfg = GEM_CONFIGS.normal;
+    const rng = createSeededRng(seed);
+    let board = createGemBoard(cfg.size, cfg.gemCount, rng);
+
+    const moves: Array<{ moveIndex: number; payload: string }> = [];
+    let expectedScore = 0;
+
+    for (let i = 1; i <= 4; i++) {
+      const pair = findBestSwapHint(board);
+      expect(pair).not.toBeNull();
+      if (!pair) break;
+      const [a, b] = pair;
+      const first = applySwapAndResolveOnce(board, a, b, cfg.gemCount, rng);
+      expect(first).not.toBeNull();
+      board = first!.board;
+      expectedScore += first!.scoreDelta;
+      let combo = 1;
+      let more = first!.hasMoreMatches;
+      while (more) {
+        combo += 1;
+        const step = resolveCascadeStep(board, cfg.gemCount, combo, undefined, rng);
+        if (step.clearedCount === 0) break;
+        board = step.board;
+        expectedScore += step.scoreDelta;
+        more = step.hasMoreMatches;
+      }
+      if (!findBestSwapHint(board)) {
+        board = shuffleGemBoard(board, cfg.gemCount, rng);
+      }
+      moves.push({ moveIndex: i, payload: `${a.r},${a.c},${b.r},${b.c}` });
+    }
+
+    const replay = replayGemSwapMoves({ difficulty: 'normal', seed, moves });
+    expect(replay.valid).toBe(true);
+    expect(replay.score).toBe(expectedScore);
+    expect(replay.score).toBeGreaterThan(0);
+
+    const bad = replayGemSwapMoves({
+      difficulty: 'normal',
+      seed,
+      moves: [{ moveIndex: 1, payload: '0,0,7,7' }],
+    });
+    expect(bad.valid).toBe(false);
+  });
 });
+

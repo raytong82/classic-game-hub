@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Play, Trophy, Award, Sparkles, Clock, WifiOff } from 'lucide-react';
+import { Play, Trophy, Award, Sparkles, Clock, WifiOff, Users } from 'lucide-react';
 import { pickText, t } from '../platform/i18n';
 import type { GameCategory, GameManifest, Language, UpcomingGamePreview } from '../platform/types';
 import { UpcomingIcon } from './AppHeader';
@@ -11,7 +11,7 @@ interface GameHubViewProps {
   onLaunchGame: (game: GameManifest) => void;
 }
 
-type FilterId = 'all' | 'windows' | GameCategory;
+type FilterId = 'all' | 'msn' | 'windows' | GameCategory;
 
 export function GameHubView({
   language,
@@ -20,9 +20,11 @@ export function GameHubView({
   onLaunchGame,
 }: GameHubViewProps) {
   const [filter, setFilter] = useState<FilterId>('all');
+  const [twoPlayerOnly, setTwoPlayerOnly] = useState<boolean>(false);
 
   const filters: Array<{ id: FilterId; label: string }> = [
     { id: 'all', label: t('filterAll', language) },
+    { id: 'msn', label: t('filterMsn', language) },
     { id: 'windows', label: t('filterWindows', language) },
     { id: 'puzzle', label: t('filterPuzzle', language) },
     { id: 'board', label: t('filterBoard', language) },
@@ -30,13 +32,24 @@ export function GameHubView({
     { id: 'card', label: t('filterCard', language) },
   ];
 
-  const visibleGames =
+  const categoryGames =
     filter === 'all'
       ? games
-      : filter === 'windows'
-        ? games.filter((g) => g.windowsClassic === true)
-        : games.filter((g) => g.category === filter);
-  const featuredGame = filter === 'all' || filter === 'puzzle' ? visibleGames.find((g) => g.id === 'lianliankan') : undefined;
+      : filter === 'msn'
+        ? games.filter((g) => g.msnClassic === true)
+        : filter === 'windows'
+          ? games.filter((g) => g.windowsClassic === true)
+          : games.filter((g) => g.category === filter);
+
+  const categoryTwoPlayerCount = categoryGames.filter((g) => g.twoPlayer === true).length;
+  const visibleGames = twoPlayerOnly
+    ? categoryGames.filter((g) => g.twoPlayer === true)
+    : categoryGames;
+
+  const featuredGame =
+    filter === 'all' || filter === 'puzzle'
+      ? visibleGames.find((g) => g.id === 'lianliankan')
+      : undefined;
   const gridGames = featuredGame ? visibleGames.filter((g) => g.id !== featuredGame.id) : visibleGames;
 
   const renderStatPill = (game: GameManifest) => {
@@ -96,14 +109,59 @@ export function GameHubView({
 
       {/* Playable Games Section */}
       <section className="mt-7 sm:mt-9" aria-labelledby="playable-games-heading">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h2 id="playable-games-heading" className="text-lg font-extrabold text-slate-800 sm:text-xl">
-              {t('featuredSection', language)}
-            </h2>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-              {visibleGames.length} {language === 'zhTW' ? '款' : 'Live'}
-            </span>
+        <div className="mb-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <h2 id="playable-games-heading" className="text-lg font-extrabold text-slate-800 sm:text-xl">
+                {t('featuredSection', language)}
+              </h2>
+              <span
+                data-testid="lobby-visible-count"
+                className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800"
+              >
+                {visibleGames.length} {language === 'zhTW' ? '款' : 'Live'}
+              </span>
+            </div>
+
+            {/* Independent 2P Only Quick-Filter Toggle Switch */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={twoPlayerOnly}
+              data-testid="lobby-2p-toggle"
+              onClick={() => setTwoPlayerOnly((prev) => !prev)}
+              className={[
+                'inline-flex items-center gap-2 rounded-full border-2 px-3 py-1.5 text-xs font-extrabold transition sm:text-sm',
+                twoPlayerOnly
+                  ? 'border-emerald-500 bg-emerald-600 text-white shadow-md ring-2 ring-emerald-200'
+                  : 'border-slate-200 bg-white/95 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60',
+              ].join(' ')}
+            >
+              <Users className="h-4 w-4 shrink-0" />
+              <span>{t('filterTwoPlayerOnly', language)}</span>
+              <span
+                className={[
+                  'rounded-full px-1.5 py-0.5 text-[11px] font-black leading-none tabular-nums',
+                  twoPlayerOnly ? 'bg-white/25 text-white' : 'bg-emerald-100 text-emerald-800',
+                ].join(' ')}
+              >
+                {categoryTwoPlayerCount}
+              </span>
+              <span
+                aria-hidden="true"
+                className={[
+                  'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors',
+                  twoPlayerOnly ? 'bg-emerald-300' : 'bg-slate-200',
+                ].join(' ')}
+              >
+                <span
+                  className={[
+                    'h-4 w-4 rounded-full bg-white shadow transition-transform',
+                    twoPlayerOnly ? 'translate-x-4' : 'translate-x-0',
+                  ].join(' ')}
+                />
+              </span>
+            </button>
           </div>
 
           {/* Category Filter Tabs */}
@@ -119,7 +177,9 @@ export function GameHubView({
                   onClick={() => setFilter(item.id)}
                   className={`rounded-full px-3 py-1 text-xs font-extrabold transition sm:text-sm ${
                     active
-                      ? 'bg-sky-600 text-white shadow-sm'
+                      ? item.id === 'msn'
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'bg-sky-600 text-white shadow-sm'
                       : 'bg-white/90 text-slate-600 ring-1 ring-slate-200 hover:bg-sky-50 hover:text-sky-700'
                   }`}
                 >
@@ -130,9 +190,44 @@ export function GameHubView({
           </div>
         </div>
 
+        {/* Empty State Recovery */}
+        {visibleGames.length === 0 ? (
+          <div
+            data-testid="lobby-empty-state"
+            className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-slate-300 bg-white/90 p-8 text-center shadow-sm"
+          >
+            <Users className="h-9 w-9 text-slate-400" />
+            <p className="max-w-md text-sm font-bold text-slate-600">
+              {t('filterEmptyTwoPlayer', language)}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFilter('all')}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-emerald-500"
+              >
+                {t('filterResetToAll2P', language)}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTwoPlayerOnly(false);
+                  setFilter('all');
+                }}
+                className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-extrabold text-slate-700 hover:bg-slate-200"
+              >
+                {t('filterTurnOff2P', language)}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {/* Featured Lianliankan Banner Card */}
         {featuredGame ? (
-          <article className="group mb-5 grid overflow-hidden rounded-3xl border-2 border-sky-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-xl md:grid-cols-[300px_1fr]">
+          <article
+            data-testid={`game-card-${featuredGame.id}`}
+            className="group mb-5 grid overflow-hidden rounded-3xl border-2 border-sky-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-xl md:grid-cols-[300px_1fr]"
+          >
             <button
               type="button"
               onClick={() => onLaunchGame(featuredGame)}
@@ -214,15 +309,22 @@ export function GameHubView({
             return (
               <article
                 key={game.id}
+                data-testid={`game-card-${game.id}`}
                 className="group flex flex-col overflow-hidden rounded-3xl border-2 border-slate-200/90 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-lg"
               >
                 <button
                   type="button"
                   onClick={() => onLaunchGame(game)}
                   aria-label={`${t('playNow', language)} ${pickText(game.title, language)}`}
-                  className="flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-sky-50/70 p-4 transition group-hover:brightness-[1.02]"
+                  className="relative flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-sky-50/70 p-4 transition group-hover:brightness-[1.02]"
                 >
                   <Thumbnail className="h-32 w-full max-w-[200px] drop-shadow-sm transition duration-300 group-hover:scale-105" />
+                  {game.twoPlayer && twoPlayerOnly ? (
+                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
+                      <Users className="h-3 w-3" />
+                      2P
+                    </span>
+                  ) : null}
                 </button>
 
                 <div className="flex flex-1 flex-col justify-between p-4 pt-3">
@@ -231,7 +333,13 @@ export function GameHubView({
                       {game.tags.slice(0, 2).map((tag) => (
                         <span
                           key={tag.en}
-                          className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600"
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            tag.en === 'Online 2P'
+                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                              : tag.en === 'MSN Classic'
+                                ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200'
+                                : 'bg-slate-100 text-slate-600'
+                          }`}
                         >
                           {pickText(tag, language)}
                         </span>

@@ -1,3 +1,5 @@
+import { createSeededRng } from '../../../platform/rng';
+
 export type GemDifficulty = 'easy' | 'normal' | 'hard';
 export type GemSpecial = 'normal' | 'row' | 'col' | 'rainbow';
 
@@ -458,3 +460,73 @@ export function applySwapAndResolveOnce(
 
   return resolveCascadeStep(swapped, gemCount, 1, b, rng);
 }
+
+/**
+ * Deterministic replay verifier for Online 2P Gem Swap 120s Seeded Race.
+ * Move payload format: "r1,c1,r2,c2".
+ */
+export function replayGemSwapMoves(params: {
+  difficulty: GemDifficulty;
+  seed: number;
+  moves: Array<{ moveIndex: number; payload: string }>;
+}): { valid: boolean; score: number; maxCombo: number; reason?: string } {
+  const cfg = GEM_CONFIGS[params.difficulty];
+  if (!cfg) return { valid: false, score: 0, maxCombo: 0, reason: 'bad_difficulty' };
+  const rng = createSeededRng(params.seed);
+  let board = createGemBoard(cfg.size, cfg.gemCount, rng);
+
+  const sorted = [...params.moves].sort((a, b) => a.moveIndex - b.moveIndex);
+  let score = 0;
+  let maxCombo = 0;
+
+  for (let i = 0; i < sorted.length; i++) {
+    const mv = sorted[i];
+    if (!mv || mv.moveIndex !== i + 1) {
+      return { valid: false, score: 0, maxCombo: 0, reason: 'move_index_gap' };
+    }
+    const rawParts = mv.payload.split(',');
+    const parts = rawParts.map(Number);
+    if (
+      rawParts.length !== 4 ||
+      rawParts.some((s) => s === '') ||
+      parts.some((n) => !Number.isInteger(n) || n < 0 || n >= cfg.size)
+    ) {
+      return { valid: false, score: 0, maxCombo: 0, reason: 'bad_payload' };
+    }
+    const a: GemPos = { r: parts[0], c: parts[1] };
+    const b: GemPos = { r: parts[2], c: parts[3] };
+    if (!isAdjacent(a, b)) {
+      return { valid: false, score: 0, maxCombo: 0, reason: 'not_adjacent' };
+    }
+
+    const first = applySwapAndResolveOnce(board, a, b, cfg.gemCount, rng);
+    if (!first) {
+      return { valid: false, score: 0, maxCombo: 0, reason: 'invalid_swap' };
+    }
+
+    board = first.board;
+    score += first.scoreDelta;
+    let combo = 1;
+    if (combo > maxCombo) maxCombo = combo;
+
+    let hasMore = first.hasMoreMatches;
+    let safety = 0;
+    while (hasMore && safety < 40) {
+      safety += 1;
+      combo += 1;
+      const step = resolveCascadeStep(board, cfg.gemCount, combo, undefined, rng);
+      if (step.clearedCount === 0) break;
+      board = step.board;
+      score += step.scoreDelta;
+      if (combo > maxCombo) maxCombo = combo;
+      hasMore = step.hasMoreMatches;
+    }
+
+    if (!findBestSwapHint(board)) {
+      board = shuffleGemBoard(board, cfg.gemCount, rng);
+    }
+  }
+
+  return { valid: true, score, maxCombo };
+}
+

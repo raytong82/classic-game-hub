@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import confetti from 'canvas-confetti';
 import {
@@ -11,6 +11,9 @@ import {
   Shuffle,
   Sparkles,
   Trophy,
+  User,
+  Users,
+  Wifi,
 } from 'lucide-react';
 import {
   playAutoShuffle,
@@ -41,7 +44,9 @@ import {
 import { GEM_VISUALS, renderGemIcon } from './icons/gemIcons';
 import { readGemRecords, updateGemRecord, type GemRecords } from './storage/records';
 
+const GemSwapOnlineView = lazy(() => import('./online/GemSwapOnlineView'));
 const REDUCED_FX_KEY = 'cgh_v1_gemswap_reduced_fx';
+const DUEL_TOTAL_MOVES = 20;
 
 interface ParticleFx {
   id: string;
@@ -82,8 +87,11 @@ function readInitialReducedFx(): boolean {
   return false;
 }
 
-export function GemSwapGame({ language, muted }: GameShellProps) {
+export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
+  const [mode, setMode] = useState<'solo' | 'local2p'>('solo');
+  const [onlineOpen, setOnlineOpen] = useState(false);
+  const [offlineWarn, setOfflineWarn] = useState(false);
   const [difficulty, setDifficulty] = useState<GemDifficulty>('easy');
   const [endless, setEndless] = useState<boolean>(false);
   const [reducedFx, setReducedFx] = useState<boolean>(() => readInitialReducedFx());
@@ -95,10 +103,12 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
   const [selected, setSelected] = useState<GemPos | null>(null);
   const [hintPair, setHintPair] = useState<[GemPos, GemPos] | null>(null);
   const [score, setScore] = useState<number>(0);
+  const [duelScores, setDuelScores] = useState<[number, number]>([0, 0]);
+  const [duelTurn, setDuelTurn] = useState<0 | 1>(0);
   const [movesLeft, setMovesLeft] = useState<number>(GEM_CONFIGS.easy.moves);
   const [shufflesLeft, setShufflesLeft] = useState<number>(GEM_CONFIGS.easy.shuffles);
   const [combo, setCombo] = useState<number>(0);
-  const [phase, setPhase] = useState<'playing' | 'won' | 'lost'>('playing');
+  const [phase, setPhase] = useState<'playing' | 'won' | 'lost' | 'duel_done'>('playing');
   const [toast, setToast] = useState<string | null>(null);
   const [records, setRecords] = useState<GemRecords>(() => readGemRecords());
 
@@ -247,16 +257,25 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
   );
 
   const resetGame = useCallback(
-    (nextDiff: GemDifficulty = difficulty, nextEndless: boolean = endless) => {
+    (
+      nextDiff: GemDifficulty = difficulty,
+      nextEndless: boolean = endless,
+      nextMode: 'solo' | 'local2p' = mode,
+    ) => {
       clearTimers();
       const c = GEM_CONFIGS[nextDiff];
+      setOnlineOpen(false);
+      setOfflineWarn(false);
+      setMode(nextMode);
       setDifficulty(nextDiff);
-      setEndless(nextEndless);
+      setEndless(nextMode === 'local2p' ? false : nextEndless);
       setBoard(createGemBoard(c.size, c.gemCount));
       setSelected(null);
       setHintPair(null);
       setScore(0);
-      setMovesLeft(c.moves);
+      setDuelScores([0, 0]);
+      setDuelTurn(0);
+      setMovesLeft(nextMode === 'local2p' ? DUEL_TOTAL_MOVES : c.moves);
       setShufflesLeft(c.shuffles);
       setCombo(0);
       setPhase('playing');
@@ -269,7 +288,7 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
       setInvalidKeys(new Set());
       setDroppedUids(new Set());
     },
-    [clearTimers, difficulty, endless],
+    [clearTimers, difficulty, endless, mode],
   );
 
   const runCascadeLoop = useCallback(
@@ -279,6 +298,7 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
       currentCombo: number,
       currentMaxCombo: number,
       remainingMoves: number,
+      activeDuelPlayer: 0 | 1 | null,
     ) => {
       cascadeTimerRef.current = window.setTimeout(() => {
         const nextCombo = currentCombo + 1;
@@ -293,6 +313,19 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
           setBoard(finalBoard);
           setCombo(0);
           busyRef.current = false;
+
+          if (activeDuelPlayer !== null) {
+            if (remainingMoves <= 0) {
+              setPhase('duel_done');
+              playStageClear(muted);
+              try {
+                void confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+              } catch {}
+            } else {
+              setDuelTurn(activeDuelPlayer === 0 ? 1 : 0);
+            }
+            return;
+          }
 
           if (!endless && currentScore >= cfg.targetScore) {
             setPhase('won');
@@ -314,13 +347,21 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
         const totalScore = currentScore + step.scoreDelta;
         const nextMax = Math.max(currentMaxCombo, nextCombo);
         setBoard(step.board);
-        setScore(totalScore);
+        if (activeDuelPlayer !== null) {
+          setDuelScores((prev) =>
+            activeDuelPlayer === 0
+              ? [prev[0] + step.scoreDelta, prev[1]]
+              : [prev[0], prev[1] + step.scoreDelta],
+          );
+        } else {
+          setScore(totalScore);
+        }
         setCombo(nextCombo);
         playMatch(nextCombo, muted);
         triggerStepFx(step, nextCombo);
 
         if (step.hasMoreMatches) {
-          runCascadeLoop(step.board, totalScore, nextCombo, nextMax, remainingMoves);
+          runCascadeLoop(step.board, totalScore, nextCombo, nextMax, remainingMoves, activeDuelPlayer);
         } else {
           let finalBoard = step.board;
           if (!findBestSwapHint(finalBoard)) {
@@ -330,6 +371,19 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
           }
           setBoard(finalBoard);
           busyRef.current = false;
+
+          if (activeDuelPlayer !== null) {
+            if (remainingMoves <= 0) {
+              setPhase('duel_done');
+              playStageClear(muted);
+              try {
+                void confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+              } catch {}
+            } else {
+              setDuelTurn(activeDuelPlayer === 0 ? 1 : 0);
+            }
+            return;
+          }
 
           if (!endless && totalScore >= cfg.targetScore) {
             setPhase('won');
@@ -369,19 +423,29 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
       }
 
       busyRef.current = true;
+      const activeDuelPlayer: 0 | 1 | null = mode === 'local2p' ? duelTurn : null;
       const nextScore = score + res.scoreDelta;
-      const nextMoves = endless ? movesLeft : Math.max(0, movesLeft - 1);
+      const nextMoves =
+        activeDuelPlayer !== null || !endless ? Math.max(0, movesLeft - 1) : movesLeft;
 
       setBoard(res.board);
-      setScore(nextScore);
+      if (activeDuelPlayer !== null) {
+        setDuelScores((prev) =>
+          activeDuelPlayer === 0
+            ? [prev[0] + res.scoreDelta, prev[1]]
+            : [prev[0], prev[1] + res.scoreDelta],
+        );
+      } else {
+        setScore(nextScore);
+      }
       setMovesLeft(nextMoves);
       setCombo(1);
       playMatch(1, muted);
       triggerStepFx(res, 1);
 
-      runCascadeLoop(res.board, nextScore, 1, 1, nextMoves);
+      runCascadeLoop(res.board, nextScore, 1, 1, nextMoves, activeDuelPlayer);
     },
-    [phase, board, cfg.gemCount, muted, showToast, zh, score, endless, movesLeft, triggerStepFx, runCascadeLoop],
+    [phase, board, cfg.gemCount, muted, showToast, zh, mode, duelTurn, score, endless, movesLeft, triggerStepFx, runCascadeLoop],
   );
 
   const handleCellClick = (r: number, c: number) => {
@@ -453,117 +517,223 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
       <section className="rounded-2xl border border-violet-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {(['easy', 'normal', 'hard'] as GemDifficulty[]).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => resetGame(d, endless)}
-                className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
-                  difficulty === d
-                    ? 'bg-violet-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {diffLabel(d)}
-              </button>
-            ))}
             <button
               type="button"
-              onClick={() => resetGame(difficulty, !endless)}
-              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
-                endless
-                  ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
-                  : 'border-slate-200 bg-slate-50 text-slate-600'
+              onClick={() => resetGame(difficulty, endless, 'solo')}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+                !onlineOpen && mode === 'solo'
+                  ? 'border-violet-600 bg-violet-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
-              <InfinityIcon className="h-3.5 w-3.5" />
-              {zh ? '無盡' : 'Endless'}
+              <User className="h-3.5 w-3.5" />
+              {zh ? '單人模式' : 'Solo'}
             </button>
             <button
               type="button"
-              onClick={toggleReducedFx}
-              data-testid="gem-fx-toggle"
-              aria-pressed={!reducedFx}
-              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
-                reducedFx
-                  ? 'border-slate-300 bg-slate-100 text-slate-600'
-                  : 'border-amber-300 bg-amber-50 text-amber-900'
+              data-testid="gem-mode-local2p"
+              onClick={() => resetGame(difficulty, false, 'local2p')}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+                !onlineOpen && mode === 'local2p'
+                  ? 'border-violet-600 bg-violet-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              {reducedFx ? (zh ? '精簡特效' : 'Reduced FX') : zh ? '炫彩特效' : 'Full FX'}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
-            <Trophy className="h-4 w-4 text-amber-500" />
-            <span>{records[difficulty].bestScore}</span>
-          </div>
-        </div>
-
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-black sm:text-sm">
-            <span className="rounded-lg bg-violet-50 px-2.5 py-1 text-violet-900">
-              {zh ? '分數' : 'Score'}: <span data-testid="gem-score">{score}</span>
-            </span>
-            {!endless ? (
-              <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-sky-800">
-                {zh ? '步數' : 'Moves'}: <span data-testid="gem-moves">{movesLeft}</span>
-              </span>
-            ) : null}
-            {combo > 1 ? (
-              <span className="inline-flex animate-pulse items-center gap-0.5 rounded-lg bg-amber-100 px-2 py-1 text-orange-700">
-                <Flame className="h-3.5 w-3.5" />×{combo}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleHint}
-              disabled={phase !== 'playing'}
-              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 disabled:opacity-45"
-            >
-              <Lightbulb className="h-3.5 w-3.5" />
-              {zh ? '提示' : 'Hint'}
+              <Users className="h-3.5 w-3.5" />
+              {zh ? '本機雙人' : 'Local 2P'}
             </button>
             <button
               type="button"
-              onClick={handleShuffle}
-              disabled={phase !== 'playing' || shufflesLeft <= 0}
-              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 hover:bg-sky-100 disabled:opacity-45"
+              onClick={() => {
+                if (!isOnline) {
+                  setOfflineWarn(true);
+                  return;
+                }
+                setOfflineWarn(false);
+                setOnlineOpen(true);
+              }}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+                onlineOpen
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
+              }`}
             >
-              <Shuffle className="h-3.5 w-3.5" />
-              {zh ? '洗牌' : 'Shuffle'} ({shufflesLeft})
-            </button>
-            <button
-              type="button"
-              onClick={() => resetGame()}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {zh ? '重開' : 'Restart'}
+              <Wifi className="h-3.5 w-3.5" />
+              {zh ? '線上雙人' : 'Online 2P'}
             </button>
           </div>
-        </div>
-
-        {!endless ? (
-          <div className="mt-2 flex items-center gap-2 text-[11px] font-bold text-slate-500">
-            <span>{zh ? `目標 ${cfg.targetScore}` : `Goal ${cfg.targetScore}`}</span>
-            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-[width] duration-200"
-                style={{ width: `${progressPct}%` }}
-              />
+          {!onlineOpen ? (
+            <div className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
+              <Trophy className="h-4 w-4 text-amber-500" />
+              <span>{records[difficulty].bestScore}</span>
             </div>
-            <span>{progressPct}%</span>
+          ) : null}
+        </div>
+
+        {offlineWarn ? (
+          <div className="mb-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+            {zh
+              ? '目前為離線模式，線上雙人競速需要網路；單人與本機雙人可離線遊玩。'
+              : 'Offline mode — Online 2P race needs internet (Solo & Local 2P remain offline).'}
           </div>
+        ) : null}
+
+        {!onlineOpen ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['easy', 'normal', 'hard'] as GemDifficulty[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => resetGame(d, endless, mode)}
+                    className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
+                      difficulty === d
+                        ? 'bg-violet-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {diffLabel(d)}
+                  </button>
+                ))}
+                {mode === 'solo' ? (
+                  <button
+                    type="button"
+                    onClick={() => resetGame(difficulty, !endless, 'solo')}
+                    className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
+                      endless
+                        ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
+                        : 'border-slate-200 bg-slate-50 text-slate-600'
+                    }`}
+                  >
+                    <InfinityIcon className="h-3.5 w-3.5" />
+                    {zh ? '無盡' : 'Endless'}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={toggleReducedFx}
+                  data-testid="gem-fx-toggle"
+                  aria-pressed={!reducedFx}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
+                    reducedFx
+                      ? 'border-slate-300 bg-slate-100 text-slate-600'
+                      : 'border-amber-300 bg-amber-50 text-amber-900'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {reducedFx ? (zh ? '精簡特效' : 'Reduced FX') : zh ? '炫彩特效' : 'Full FX'}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-black sm:text-sm">
+                {mode === 'local2p' ? (
+                  <>
+                    <span
+                      data-testid="gem-duel-p1"
+                      className={`rounded-lg px-2.5 py-1 ${
+                        duelTurn === 0 && phase === 'playing'
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-rose-50 text-rose-800'
+                      }`}
+                    >
+                      P1: {duelScores[0]}
+                    </span>
+                    <span
+                      data-testid="gem-duel-p2"
+                      className={`rounded-lg px-2.5 py-1 ${
+                        duelTurn === 1 && phase === 'playing'
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-sky-50 text-sky-800'
+                      }`}
+                    >
+                      P2: {duelScores[1]}
+                    </span>
+                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700">
+                      {zh ? '剩餘' : 'Left'}: <span data-testid="gem-moves">{movesLeft}</span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="rounded-lg bg-violet-50 px-2.5 py-1 text-violet-900">
+                      {zh ? '分數' : 'Score'}: <span data-testid="gem-score">{score}</span>
+                    </span>
+                    {!endless ? (
+                      <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-sky-800">
+                        {zh ? '步數' : 'Moves'}: <span data-testid="gem-moves">{movesLeft}</span>
+                      </span>
+                    ) : null}
+                  </>
+                )}
+                {combo > 1 ? (
+                  <span className="inline-flex animate-pulse items-center gap-0.5 rounded-lg bg-amber-100 px-2 py-1 text-orange-700">
+                    <Flame className="h-3.5 w-3.5" />×{combo}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleHint}
+                  disabled={phase !== 'playing'}
+                  className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 disabled:opacity-45"
+                >
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  {zh ? '提示' : 'Hint'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShuffle}
+                  disabled={phase !== 'playing' || shufflesLeft <= 0}
+                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 hover:bg-sky-100 disabled:opacity-45"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  {zh ? '洗牌' : 'Shuffle'} ({shufflesLeft})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetGame()}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {zh ? '重開' : 'Restart'}
+                </button>
+              </div>
+            </div>
+
+            {mode === 'solo' && !endless ? (
+              <div className="mt-2 flex items-center gap-2 text-[11px] font-bold text-slate-500">
+                <span>{zh ? `目標 ${cfg.targetScore}` : `Goal ${cfg.targetScore}`}</span>
+                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-[width] duration-200"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <span>{progressPct}%</span>
+              </div>
+            ) : null}
+          </>
         ) : null}
       </section>
 
+      {onlineOpen ? (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-violet-200 bg-white p-8 text-center text-sm font-bold text-violet-700">
+              {zh ? '載入線上競速模組中…' : 'Loading Online 2P Race…'}
+            </div>
+          }
+        >
+          <GemSwapOnlineView language={language} muted={muted} />
+        </Suspense>
+      ) : (
+      <>
       {/* Gem Board with Arcade FX Layer */}
       <div className="relative mx-auto w-full max-w-[460px]">
         <div
@@ -719,15 +889,21 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
       {phase !== 'playing' ? (
         <div
           className={`flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 px-5 py-3 shadow-sm ${
-            phase === 'won'
+            phase === 'won' || phase === 'duel_done'
               ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
               : 'border-rose-300 bg-rose-50 text-rose-950'
           }`}
         >
           <span className="text-base font-black">
-            {phase === 'won'
-              ? zh ? `達成目標！總分 ${score}` : `Goal reached! Score ${score}`
-              : zh ? `步數用完！總分 ${score}` : `Out of moves! Score ${score}`}
+            {phase === 'duel_done'
+              ? duelScores[0] === duelScores[1]
+                ? zh ? `平手！(${duelScores[0]} : ${duelScores[1]})` : `Draw! (${duelScores[0]} : ${duelScores[1]})`
+                : duelScores[0] > duelScores[1]
+                  ? zh ? `玩家 1 獲勝！(${duelScores[0]} : ${duelScores[1]})` : `P1 Wins! (${duelScores[0]} : ${duelScores[1]})`
+                  : zh ? `玩家 2 獲勝！(${duelScores[1]} : ${duelScores[0]})` : `P2 Wins! (${duelScores[1]} : ${duelScores[0]})`
+              : phase === 'won'
+                ? zh ? `達成目標！總分 ${score}` : `Goal reached! Score ${score}`
+                : zh ? `步數用完！總分 ${score}` : `Out of moves! Score ${score}`}
           </span>
           <button
             type="button"
@@ -739,10 +915,16 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
         </div>
       ) : (
         <p className="text-center text-xs text-slate-500">
-          {zh
-            ? '點擊或滑動相鄰寶石交換。4 連消產生雷射光束，5 連消或 T/L 型產生彩虹閃電炸彈！'
-            : 'Tap or swipe adjacent gems. Match 4 for laser beams, 5 or T/L for rainbow lightning!'}
+          {mode === 'local2p'
+            ? zh
+              ? '本機雙人輪流交換！共 20 步（每人 10 回），連鎖分數全歸當回合玩家。'
+              : 'Local 2P shared board! 20 total moves (10 each); cascades count for the active player.'
+            : zh
+              ? '點擊或滑動相鄰寶石交換。4 連消產生雷射光束，5 連消或 T/L 型產生彩虹閃電炸彈！'
+              : 'Tap or swipe adjacent gems. Match 4 for laser beams, 5 or T/L for rainbow lightning!'}
         </p>
+      )}
+      </>
       )}
     </main>
   );

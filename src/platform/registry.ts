@@ -1,14 +1,26 @@
 import { lazy } from 'react';
+import { BackgammonThumbnail } from '../games/backgammon/BackgammonThumbnail';
+import { getBgSummary } from '../games/backgammon/storage/records';
+import { BattleshipThumbnail } from '../games/battleship/BattleshipThumbnail';
+import { getBsSummary } from '../games/battleship/storage/records';
+import { CheckersThumbnail } from '../games/checkers/CheckersThumbnail';
+import { getCheckersSummary } from '../games/checkers/storage/records';
+import { Connect4Thumbnail } from '../games/connect4/Connect4Thumbnail';
+import { getConnect4Summary } from '../games/connect4/storage/records';
 import { FreeCellThumbnail } from '../games/freecell/FreeCellThumbnail';
 import { getFreeCellSummary } from '../games/freecell/storage/records';
 import { Game2048Thumbnail } from '../games/game2048/Game2048Thumbnail';
 import { get2048Summary } from '../games/game2048/storage/records';
 import { GemSwapThumbnail } from '../games/gemswap/GemSwapThumbnail';
 import { getGemSwapSummary } from '../games/gemswap/storage/records';
+import { GobbletThumbnail } from '../games/gobblet/GobbletThumbnail';
+import { getGobbletSummary } from '../games/gobblet/storage/records';
 import { GomokuThumbnail } from '../games/gomoku/GomokuThumbnail';
 import { getGomokuSummary } from '../games/gomoku/storage/records';
 import { HeartsThumbnail } from '../games/hearts/HeartsThumbnail';
 import { getHeartsSummary } from '../games/hearts/storage/records';
+import { HexicThumbnail } from '../games/hexic/HexicThumbnail';
+import { getHexicSummary } from '../games/hexic/storage/records';
 import { LianliankanThumbnail } from '../games/lianliankan/LianliankanThumbnail';
 import { getLianliankanSummary } from '../games/lianliankan/storage/records';
 import { MemoryThumbnail } from '../games/memory/MemoryThumbnail';
@@ -23,6 +35,8 @@ import { SpiderThumbnail } from '../games/spider/SpiderThumbnail';
 import { getSpiderSummary } from '../games/spider/storage/records';
 import { SudokuThumbnail } from '../games/sudoku/SudokuThumbnail';
 import { getSudokuSummary } from '../games/sudoku/storage/records';
+import { TicTacToeThumbnail } from '../games/tictactoe/TicTacToeThumbnail';
+import { getTttSummary } from '../games/tictactoe/storage/records';
 import type { GameManifest, UpcomingGamePreview } from './types';
 
 const LianliankanGame = lazy(() =>
@@ -33,6 +47,27 @@ const GomokuGame = lazy(() =>
 );
 const OthelloGame = lazy(() =>
   import('../games/othello/OthelloGame').then((m) => ({ default: m.OthelloGame })),
+);
+const CheckersGame = lazy(() =>
+  import('../games/checkers/CheckersGame').then((m) => ({ default: m.CheckersGame })),
+);
+const Connect4Game = lazy(() =>
+  import('../games/connect4/Connect4Game').then((m) => ({ default: m.Connect4Game })),
+);
+const TicTacToeGame = lazy(() =>
+  import('../games/tictactoe/TicTacToeGame').then((m) => ({ default: m.TicTacToeGame })),
+);
+const GobbletGame = lazy(() =>
+  import('../games/gobblet/GobbletGame').then((m) => ({ default: m.GobbletGame })),
+);
+const BackgammonGame = lazy(() =>
+  import('../games/backgammon/BackgammonGame').then((m) => ({ default: m.BackgammonGame })),
+);
+const BattleshipGame = lazy(() =>
+  import('../games/battleship/BattleshipGame').then((m) => ({ default: m.BattleshipGame })),
+);
+const HexicGame = lazy(() =>
+  import('../games/hexic/HexicGame').then((m) => ({ default: m.HexicGame })),
 );
 const MemoryGame = lazy(() =>
   import('../games/memory/MemoryGame').then((m) => ({ default: m.MemoryGame })),
@@ -73,6 +108,7 @@ export const GAME_REGISTRY: GameManifest[] = [
       en: 'Inspired by QQ Lianliankan! Play offline with 3 difficulties, Relaxed mode & 60 icons; go online for Mode A mirrored-seed race with Freeze & Shuffle items.',
     },
     category: 'puzzle',
+    twoPlayer: true,
     tags: [
       { zhTW: '線上雙人', en: 'Online 2P' },
       { zhTW: '益智消除', en: 'Puzzle' },
@@ -91,10 +127,11 @@ export const GAME_REGISTRY: GameManifest[] = [
     title: { zhTW: '經典五子棋', en: 'Gomoku' },
     subtitle: { zhTW: '15×15 人機 / 本機雙人 / 線上對戰', en: '15×15 AI / Local 2P / Online 2P' },
     description: {
-      zhTW: '三段聰明 AI、本機雙人與全新 Firebase 免費版「6 碼房號線上雙人對弈」，支援自動勝負驗證、提議和棋與認輸。',
-      en: '3 AI levels, Local 2P, and new zero-billing Firebase 6-char room Online 2P with outcome verification, draw offers, and resign.',
+      zhTW: '三段聰明 AI、本機雙人與 Firebase 免費版「6 碼房號線上雙人對弈」，支援自動勝負驗證、提議和棋與認輸。',
+      en: '3 AI levels, Local 2P, and zero-billing Firebase 6-char room Online 2P with outcome verification, draw offers, and resign.',
     },
     category: 'board',
+    twoPlayer: true,
     tags: [
       { zhTW: '線上雙人', en: 'Online 2P' },
       { zhTW: 'AI 對戰', en: 'Smart AI' },
@@ -110,15 +147,17 @@ export const GAME_REGISTRY: GameManifest[] = [
     id: 'othello',
     route: '/games/othello',
     title: { zhTW: '黑白棋 (Othello)', en: 'Othello / Reversi' },
-    subtitle: { zhTW: '8×8 AI / 本機雙人 / 線上對戰', en: '8×8 AI / Local 2P / Online 2P' },
+    subtitle: { zhTW: 'MSN 經典 · 8×8 AI / 本機 / 線上對戰', en: 'MSN Classic · 8×8 AI / Local / Online 2P' },
     description: {
       zhTW: '經典黑白棋！支援三段 AI、本機雙人與 Firebase 免費版「6 碼房號線上雙人對弈」，含自動讓手、和棋提議、認輸與勝負驗證。',
       en: 'Classic 8×8 Reversi with 3 AI levels, Local 2P, and Firebase Spark 6-char room Online 2P with auto-pass, draw offers, resign, and replay verification.',
     },
     category: 'board',
+    msnClassic: true,
+    twoPlayer: true,
     tags: [
       { zhTW: '線上雙人', en: 'Online 2P' },
-      { zhTW: 'AI 對戰', en: 'Smart AI' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
       { zhTW: '本機雙人', en: 'Local 2P' },
     ],
     status: 'playable',
@@ -126,6 +165,166 @@ export const GAME_REGISTRY: GameManifest[] = [
     Thumbnail: OthelloThumbnail,
     Component: OthelloGame,
     getSummary: getOthelloSummary,
+  },
+  {
+    id: 'checkers',
+    route: '/games/checkers',
+    title: { zhTW: '西洋跳棋', en: 'Checkers' },
+    subtitle: { zhTW: 'MSN 經典 · 強制吃子與連跳封王', en: 'MSN Classic · Forced Jumps & Kings' },
+    description: {
+      zhTW: '8×8 經典西洋跳棋！支援強制吃子、多重連跳、封王回頭跳與 40 回無吃子和局，含三段 AI、本機雙人與線上雙人對弈。',
+      en: 'Classic 8×8 Checkers with mandatory captures, multi-jump chains, king promotion, and 40-quiet-turn draw across AI, Local 2P, and Online 2P.',
+    },
+    category: 'board',
+    msnClassic: true,
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#b45309',
+    Thumbnail: CheckersThumbnail,
+    Component: CheckersGame,
+    getSummary: getCheckersSummary,
+  },
+  {
+    id: 'connect4',
+    route: '/games/connect4',
+    title: { zhTW: '四子棋', en: 'Four in a Row' },
+    subtitle: { zhTW: 'MSN 經典 · 7×6 重力投子對戰', en: 'MSN Classic · 7×6 Gravity Drop' },
+    description: {
+      zhTW: '懷舊 MSN 四子棋！率先連成橫、直或斜向 4 顆即獲勝，支援三段聰明 AI、建議提示、悔棋、本機雙人與線上雙人。',
+      en: 'Nostalgic MSN Four in a Row! Drop discs to connect 4 in a row with 3 AI levels, Hint, Undo, Local 2P, and Online 2P.',
+    },
+    category: 'board',
+    msnClassic: true,
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#2563eb',
+    Thumbnail: Connect4Thumbnail,
+    Component: Connect4Game,
+    getSummary: getConnect4Summary,
+  },
+  {
+    id: 'tictactoe',
+    route: '/games/tictactoe',
+    title: { zhTW: '井字過三關／無限過三關', en: 'Tic Tac Toe Classic & Infinity' },
+    subtitle: { zhTW: 'MSN 經典 · 雙規則切換與先進先出消除', en: 'MSN Classic · Classic & Infinity FIFO' },
+    description: {
+      zhTW: '經典 3×3 井字棋外加超熱門「無限過三關」：每人最多保留 3 枚棋子，落第 4 枚時最早的舊棋會自動閃爍消失，絕不和局！',
+      en: 'Classic 3×3 Tic Tac Toe plus Infinity mode: max 3 marks per player — placing your 4th removes the oldest mark so games never draw!',
+    },
+    category: 'board',
+    msnClassic: true,
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
+      { zhTW: '雙規則', en: '2 Variants' },
+    ],
+    status: 'playable',
+    accentColor: '#0284c7',
+    Thumbnail: TicTacToeThumbnail,
+    Component: TicTacToeGame,
+    getSummary: getTttSummary,
+  },
+  {
+    id: 'gobblet',
+    route: '/games/gobblet',
+    title: { zhTW: '奇雞連連', en: 'Gobblet Gobblers' },
+    subtitle: { zhTW: '3×3 套娃疊棋 · 吃掉小雞或移子逆轉', en: '3×3 Nesting Duel · Cover & Move' },
+    description: {
+      zhTW: '人氣桌遊「奇雞連連」！大中小三種雞棋子可覆蓋對手或移位（揭露對手連線時判對方獲勝），支援 AI、本機雙人與線上雙人。',
+      en: 'Beloved stacking tic-tac-toe duel! Nest larger pieces over smaller ones or move placed pieces (uncover-win priority enforced) in AI, Local 2P & Online 2P.',
+    },
+    category: 'board',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'AI 對戰', en: 'Smart AI' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#ea580c',
+    Thumbnail: GobbletThumbnail,
+    Component: GobbletGame,
+    getSummary: getGobbletSummary,
+  },
+  {
+    id: 'backgammon',
+    route: '/games/backgammon',
+    title: { zhTW: '西洋雙陸棋', en: 'Backgammon' },
+    subtitle: { zhTW: 'MSN 經典 · 24 點木質棋盤與種子擲骰', en: 'MSN Classic · 24-Point Seeded Dice' },
+    description: {
+      zhTW: '經典西洋雙陸棋！24 點暖木棋盤、吃子進 Bar、豹子四步與終局收子（Bearing Off），線上雙人採用同種子確定性擲骰與全程重播驗證。',
+      en: 'Classic 24-point Backgammon with bar hits, doubles, bearing off, AI, Local 2P, and Online 2P using deterministic seeded dice replay.',
+    },
+    category: 'board',
+    msnClassic: true,
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
+      { zhTW: '骰子策略', en: 'Dice Board' },
+    ],
+    status: 'playable',
+    accentColor: '#92400e',
+    Thumbnail: BackgammonThumbnail,
+    Component: BackgammonGame,
+    getSummary: getBgSummary,
+  },
+  {
+    id: 'battleship',
+    route: '/games/battleship',
+    title: { zhTW: '海戰棋', en: 'Battleship' },
+    subtitle: { zhTW: 'MSN 經典 · 10×10 艦隊與雜湊承諾防作弊', en: 'MSN Classic · SHA-256 Commit-Reveal' },
+    description: {
+      zhTW: '經典 10×10 海戰棋！支援本機雙人輪流隱私部署與 Hunt/Target 智慧 AI；線上雙人採用 SHA-256 雜湊承諾＋終局公開驗證，杜絕改船或謊報命中。',
+      en: 'Classic 10×10 Battleship with pass-and-play privacy handoff, Hunt/Target AI, and Online 2P verified by SHA-256 fleet commit-reveal.',
+    },
+    category: 'board',
+    msnClassic: true,
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#0369a1',
+    Thumbnail: BattleshipThumbnail,
+    Component: BattleshipGame,
+    getSummary: getBsSummary,
+  },
+  {
+    id: 'hexic',
+    route: '/games/hexic',
+    title: { zhTW: '蜂巢寶石', en: 'Hexic' },
+    subtitle: { zhTW: 'MSN 經典 · 六角旋轉三消與星寶石花環', en: 'MSN Classic · Hex Rotate & Star Rings' },
+    description: {
+      zhTW: '經典 MSN 蜂巢寶石！點擊三顆寶石交界白點並順／逆時針旋轉凑出同色三角形，湊滿 6 連花環誕生星寶石！支援單人、本機 15 回合與線上 120 秒競速。',
+      en: 'Classic MSN Hexic! Rotate gem triads CW/CCW to form triangles and 6-ring star flowers across Solo, Local 2P duel, and Online 2P 120s Seeded Race.',
+    },
+    category: 'puzzle',
+    msnClassic: true,
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
+      { zhTW: '旋轉三消', en: 'Hex Match' },
+    ],
+    status: 'playable',
+    accentColor: '#4338ca',
+    Thumbnail: HexicThumbnail,
+    Component: HexicGame,
+    getSummary: getHexicSummary,
   },
   {
     id: 'memory',
@@ -137,6 +336,7 @@ export const GAME_REGISTRY: GameManifest[] = [
       en: 'Reuses 60 bold flat SVG icons! Includes Solo Start Peek plus turn-based Local 2P and Online 2P (match = bonus turn!).',
     },
     category: 'card',
+    twoPlayer: true,
     tags: [
       { zhTW: '線上雙人', en: 'Online 2P' },
       { zhTW: '本機雙人', en: 'Local 2P' },
@@ -152,17 +352,19 @@ export const GAME_REGISTRY: GameManifest[] = [
     id: 'minesweeper',
     route: '/games/minesweeper',
     title: { zhTW: '經典掃雷', en: 'Minesweeper' },
-    subtitle: { zhTW: '微軟經典 · 雙人搶旗本機／線上對戰', en: 'Windows Classic · Flags Local/Online 2P' },
+    subtitle: { zhTW: '微軟 & MSN 經典 · 雙人搶旗本機／線上對戰', en: 'Windows & MSN · Flags Local/Online 2P' },
     description: {
       zhTW: '經典單機（9×9 / 12×12 / 16×16、安全首擊與防爆撤銷），另新增 MSN 經典「雙人掃雷搶旗」（本機與線上 2P，先搶到 10／26 雷獲勝！）。',
       en: 'Classic Solo Minesweeper (9×9, 12×12, 16×16 with 1x Shield) plus MSN-style Minesweeper Flags (Local & Online 2P — first to 10/26 mines wins!).',
     },
     category: 'board',
     windowsClassic: true,
+    msnClassic: true,
+    twoPlayer: true,
     tags: [
       { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
       { zhTW: '微軟經典', en: 'Windows' },
-      { zhTW: '雙人搶旗', en: 'Flags 2P' },
     ],
     status: 'playable',
     accentColor: '#475569',
@@ -174,16 +376,17 @@ export const GAME_REGISTRY: GameManifest[] = [
     id: 'solitaire',
     route: '/games/solitaire',
     title: { zhTW: '新接龍 (Klondike)', en: 'Klondike Solitaire' },
-    subtitle: { zhTW: '微軟經典 · 抽 1／抽 3 與自動收牌', en: 'Windows Classic · Draw 1/3 & Auto-Complete' },
+    subtitle: { zhTW: '微軟 & MSN 經典 · 抽 1／抽 3 與自動收牌', en: 'Windows & MSN · Draw 1/3 & Auto-Complete' },
     description: {
       zhTW: '經典 Windows 新接龍！支援抽 1 張／抽 3 張、四色花色切換、點一下智慧移牌、提示、悔步與自動收牌慶祝。',
       en: 'Classic Windows Solitaire with Draw 1/Draw 3, 4-color deck, smart single-tap moves, Auto-Complete, Undo, and Hint.',
     },
     category: 'card',
     windowsClassic: true,
+    msnClassic: true,
     tags: [
       { zhTW: '微軟經典', en: 'Windows' },
-      { zhTW: '紙牌接龍', en: 'Card' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
       { zhTW: '自動收牌', en: 'Auto-Finish' },
     ],
     status: 'playable',
@@ -282,17 +485,19 @@ export const GAME_REGISTRY: GameManifest[] = [
   {
     id: 'gemswap',
     route: '/games/gemswap',
-    title: { zhTW: '寶石對對碰', en: 'Gem Swap' },
-    subtitle: { zhTW: '連鎖三消 · 粒子爆破與雷射彩虹閃電', en: 'Match-3 Cascades · FX Overhaul' },
+    title: { zhTW: '寶石對對碰', en: 'Gem Swap / Bejeweled' },
+    subtitle: { zhTW: 'MSN 經典 · 連鎖特效與雙人 120 秒競速', en: 'MSN Classic · FX & 2P 120s Race' },
     description: {
-      zhTW: '全新特效升級！色系爆破粒子、飄浮分數與微震動、4 連消雷射光束、5 連消彩虹閃電與紙花慶祝，附精簡特效開關。',
-      en: 'Upgraded FX! Radial bursts, floating combo popups, micro-shake, 4-match laser sweeps, rainbow lightning, confetti, and Reduced FX toggle.',
+      zhTW: '炫彩特效升級！支援單人無盡、本機 20 步雙人共享棋盤對決，以及線上 120 秒同種子競速（雷射光束、彩虹閃電與精簡特效切換）。',
+      en: 'FX overhaul plus 2P! Play Solo/Endless, Local 2P 20-move shared duel, or Online 2P 120s Seeded Race with lasers and rainbow lightning.',
     },
     category: 'arcade',
+    msnClassic: true,
+    twoPlayer: true,
     tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
       { zhTW: '連鎖特效', en: 'FX Overhaul' },
-      { zhTW: '無盡模式', en: 'Endless' },
-      { zhTW: '提示洗牌', en: 'Hint/Shuffle' },
     ],
     status: 'playable',
     accentColor: '#7c3aed',
@@ -333,11 +538,11 @@ export const UPCOMING_GAMES: UpcomingGamePreview[] = [
     iconName: 'grid',
   },
   {
-    id: 'upcoming-wave2-2p',
-    title: { zhTW: '第二波線上雙人對戰', en: 'Wave 2 Online 2P' },
+    id: 'upcoming-wave3-races',
+    title: { zhTW: '接龍／數獨雙人競速', en: 'Sudoku & FreeCell Races' },
     subtitle: {
-      zhTW: '規劃中：空當接龍／數獨競速與寶石對對碰雙人對戰',
-      en: 'Planned: FreeCell / Sudoku races & Gem Swap 2P',
+      zhTW: '規劃中：同種子限時競速排行',
+      en: 'Planned: Seeded timed puzzle races',
     },
     category: 'puzzle',
     accentColor: '#7c3aed',
