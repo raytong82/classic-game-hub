@@ -125,7 +125,10 @@ export function replayLlkClears(params: {
     if (totalShuffles > maxAllowedShuffles) {
       return { valid: false, reason: 'excess_shuffles', bombCount, totalShuffles, maxTheoreticalScore };
     }
-    if (receivedShuffleAttackTimesMs && typeof c.createdAtMs === 'number') {
+    if (receivedShuffleAttackTimesMs) {
+      if (typeof c.createdAtMs !== 'number' || !Number.isFinite(c.createdAtMs)) {
+        return { valid: false, reason: 'missing_timestamp', bombCount, totalShuffles, maxTheoreticalScore };
+      }
       const attacksArrivedByClear = receivedShuffleAttackTimesMs.filter((t) => t <= c.createdAtMs!).length;
       if (totalShuffles > 2 + attacksArrivedByClear) {
         return { valid: false, reason: 'excess_shuffles_timing', bombCount, totalShuffles, maxTheoreticalScore };

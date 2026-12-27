@@ -404,4 +404,37 @@ describe('onlineReplay', () => {
     });
     expect(onTime.valid).toBe(true);
   });
+
+  it('rejects clears missing or non-finite createdAtMs when shuffle attack timestamps are supplied', () => {
+    const seed = 515151;
+    const sim = simulateEasyGame({
+      seed,
+      shiftMode: 'none',
+      iconPack: 'classic',
+    });
+
+    const missingTs = replayLlkClears({
+      difficulty: 'easy',
+      shiftMode: 'none',
+      seed,
+      totalPairs: 24,
+      clears: sim.clears.map((c, i) => (i === 0 ? c : { ...c, createdAtMs: i * 1000 })),
+      receivedShuffleAttacks: 0,
+      receivedShuffleAttackTimesMs: [],
+    });
+    expect(missingTs.valid).toBe(false);
+    expect(missingTs.reason).toBe('missing_timestamp');
+
+    const nanTs = replayLlkClears({
+      difficulty: 'easy',
+      shiftMode: 'none',
+      seed,
+      totalPairs: 24,
+      clears: sim.clears.map((c, i) => ({ ...c, createdAtMs: i === 2 ? Number.NaN : (i + 1) * 1000 })),
+      receivedShuffleAttacks: 0,
+      receivedShuffleAttackTimesMs: [],
+    });
+    expect(nanTs.valid).toBe(false);
+    expect(nanTs.reason).toBe('missing_timestamp');
+  });
 });

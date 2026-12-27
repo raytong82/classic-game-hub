@@ -25,7 +25,7 @@ An offline-ready modular PWA game hub featuring **12 classic games** (including 
 
 ## Full Offline PWA / 完整離線與安裝方式
 
-- **自動預快取**：透過 `vite-plugin-pwa` (Workbox) 預快取所有 **48 個建置資產（1295.93 KiB）**，包含所有 12 款遊戲與 5 個線上對戰延遲載入 chunks。
+- **自動預快取**：透過 `vite-plugin-pwa` (Workbox) 預快取所有 **48 個建置資產（1314.33 KiB）**，包含所有 12 款遊戲與 5 個線上對戰延遲載入 chunks。
 - **零負擔延遲載入**：Firebase Auth / Firestore SDK 僅在使用者開啟「線上雙人」時載入（主打包 `index-*.js` `306.80 kB` 不含任何 Firebase 程式碼）。
 - **離線狀態提示**：頂部導覽列自動顯示 `可離線` (`Offline Ready`) 或 `離線模式` (`Offline`)。
 - **加入主畫面當 App**：
@@ -35,18 +35,18 @@ An offline-ready modular PWA game hub featuring **12 classic games** (including 
 
 ---
 
-## Online 2-Player Multiplayer / 線上雙人對戰（`v0.5.0` 第一波擴充已上線）
+## Online 2-Player Multiplayer / 線上雙人對戰（`v0.5.1` 已上線）
 
 詳見完整技術報告：[docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md)
 - **零扣費 Firebase Spark 專案**：`classic-game-hub-7fa8f`（`billingEnabled: false`，`$0` 方案），Firestore Native `(default)` 位於 `asia-east2`（香港，`freeTier: true`）。
-- **已上線 5 款線上雙人遊戲（全部共用 6 碼 CSPRNG 房號／`?room=` 邀請連結與終止式 `void`/`disputed` 異常爭議處理）**：
-  - **連連看線上雙人競速（模式 A）**：同種子公平開盤、連擊充能丟出冰凍／重列干擾、`bombsUsed`（`0..1`）與 `shufflesBefore`（`0..12`）記錄、`onlineReplay.ts` 確定性全盤重播驗證（含時間戳記排序與雙方 180 秒逾時前綴驗證）。
-  - **五子棋線上雙人對弈**：黑／白／隨機先手、單子原子寫入 `/moves`、`pending_outcome` 雙邊驗證（駁回終止為 `void`/`disputed`）、提議和棋與認輸。
-  - **黑白棋線上雙人對弈**：8×8 交替落子與自動讓手（`+20/-19` 翻子上限）、`/moves` 即時重播驗證、和棋提議、認輸與 `pending_outcome` 雙邊驗證。
+- **已上線 5 款線上雙人遊戲（全部共用 6 碼 CSPRNG 房號／`?room=` 邀請連結、終止式 `void`/`disputed` 異常爭議處理，以及可用道具動態光暈／微光／提示圓點視覺效果，並支援 `prefers-reduced-motion`）**：
+  - **連連看線上雙人競速（模式 A）**：同種子公平開盤、連擊充能進度格與發動特效 (`LlkDisruptToolbar`) 丟出冰凍／重列干擾、`PowerUpDock` `versusMode` 可用狀態發光、`bombsUsed`（`0..1`）與 `shufflesBefore`（`0..12`）記錄、`onlineReplay.ts` 確定性全盤重播驗證（含強制時間戳記與 `fetchLlkPlayers` 伺服器權威讀檔驗證、8 秒本機連擊裕度與雙方 180 秒逾時前綴驗證）。
+  - **五子棋線上雙人對弈**：黑／白／隨機先手、單子原子寫入 `/moves`（滿 225 子強制進入 `pending_outcome`）、`pending_outcome` 雙邊驗證（駁回終止為 `void`/`disputed`）、提議和棋與認輸（本機雙人與和棋橫幅皆含可用工具提示特效）。
+  - **黑白棋線上雙人對弈**：8×8 交替落子與自動讓手（`+20/-19` 翻子上限）、`/moves` 即時重播驗證、和棋提議、認輸與 `pending_outcome` 雙邊驗證（讓手按鈕、和棋橫幅與本機雙人提示／悔棋皆含可用特效）。
   - **記憶翻翻樂雙人（本機＋線上 2P）**：共用 60 款高對比 SVG、配對成功連翻獎勵、`matchedMask` 零讀取一致性檢查與 `/turns` 完整重播驗證。
   - **掃雷搶旗雙人（本機＋線上 2P）**：MSN 經典規則，快戰 `10×10`（19 雷先搶 10）／經典 `16×16`（51 雷先搶 26）、踩雷 +1 分連踩、`revealedMask` 零讀取檢查與 `/moves` 安全展開重播驗證。
 - **帳號與隱私**：僅於線上模式使用 Firebase Auth **Google Sign-In** 驗證 UID（暱稱寫入 Firestore，不寫入 Email，主控台錯誤日誌亦已移除 Email）；單機與本機雙人遊戲完全免登入、可離線遊玩。
-- **安全規則（Prototype 聲明）**：[firestore.rules](firestore.rules) 經獨立 `firebase-rules-auditor` v0.5.0 R4 審查評分 **4/5**（0 Critical / 0 Major / 0 Moderate，僅 Minor 項目）並已發布至 `(default)`（ruleset `b27a7f07-ce67-42c8-8a71-4130cfdc0b92`）。在無 Admin SDK 後端的 Spark 純前端架構下，連連看、記憶翻翻樂與掃雷搶旗會將 `seed` 暴露給同房玩家以供本機重繪與重播驗證，**僅適合親友休閒同樂**；若未來開放公開配對或排名賽，須將種子與仲裁邏輯移至可信後端。
+- **安全規則（Prototype 聲明）**：[firestore.rules](firestore.rules) 經獨立 `firebase-rules-auditor` v0.5.1 R5 審查評分 **4/5**（0 Critical / 0 Major / 0 Moderate，僅 Minor 項目）並已發布至 `(default)`（ruleset `72e90dda-adc0-4e39-9de8-04598ad817f0`）。在無 Admin SDK 後端的 Spark 純前端架構下，連連看、記憶翻翻樂與掃雷搶旗會將 `seed` 暴露給同房玩家以供本機重繪與重播驗證，**僅適合親友休閒同樂**；若未來開放公開配對或排名賽，須將種子與仲裁邏輯移至可信後端。
 
 ---
 

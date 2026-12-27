@@ -211,3 +211,19 @@ type ServerMsg =
   - `firebase-rules-auditor` 四輪審查：R1 (`3/5`) → R2 (`3/5`) → R3 (`3/5`) → **R4 (`4/5`，0 Critical / 0 Major / 0 Moderate，僅 Minor 項目)**。
   - 已發布並驗證啟用 ruleset：`projects/classic-game-hub-7fa8f/rulesets/b27a7f07-ce67-42c8-8a71-4130cfdc0b92`（`2026-12-27T05:31:10.384990Z`）。
 - **Prototype 限制聲明**：在 Spark 純前端無 Admin SDK 的架構下，`llkRooms`、`memoryRooms` 與 `mineFlagsRooms` 需將 `seed` 提供給同房玩家以利本機重建與驗證棋盤，且雙方皆具備作廢爭議權（不會竊取勝局）。**僅適合親友休閒同樂**；未來若需公開配對或排名競賽，請將種子與權威仲裁遷移至 Cloud Functions 或 Cloudflare Durable Objects。
+
+---
+
+## 11. `v0.5.1` 審查補強與雙人可用道具視覺回饋（2026-12-27）
+
+- **R4 建議補強項目完成**：
+  - `src/platform/online/llkService.ts` 新增 `fetchLlkPlayers(roomCode)`；`LianliankanOnlineView.tsx` 的 `verifyPendingOutcome` 與 `handleClaimTimeout` 改直接向伺服器讀取權威玩家文件（與 `/clears`、`/attacks` 平行載入），並加入未完成伺服器時間戳重試、缺漏攻擊時間戳 fail-closed（`Number.POSITIVE_INFINITY`）、`!==` 筆數不一致重試與 `busy` 防連點鎖。
+  - `firestore.rules`（`validLlkClearProgressDelta`）於 `viaBomb == true` 分支補上 10 秒連擊連續上限；前端 `serverComboStale` 門檻收緊至 `8000ms`（預留 2 秒網路 RTT 與重試緩衝），過期使用炸彈同步將本機 `combo` 歸零。
+  - `src/games/lianliankan/engine/onlineReplay.ts` 於傳入 `receivedShuffleAttackTimesMs` 時強制要求每筆清除具備有限數值 `createdAtMs`（否則回傳 `missing_timestamp`），並新增單元測試。
+  - `firestore.rules`（`validGomokuMove`）限制棋盤滿 225 子時不得留在 `active`，強制轉入 `pending_outcome`。
+- **獨立安全審查（R5）與發布**：
+  - `firebase-rules-auditor` R5 審查評分：**`4/5`（0 Critical / 0 Major / 0 Moderate，零迴歸）**。
+  - 已發布並驗證啟用 ruleset：`projects/classic-game-hub-7fa8f/rulesets/72e90dda-adc0-4e39-9de8-04598ad817f0`（`2026-12-27T09:55:12.533997Z`）。
+- **雙人對戰可用道具視覺回饋**：
+  - 新增純 UI（零 Firebase 匯入）的 `LlkDisruptToolbar.tsx`：3 格連擊充能進度、發動提示膠囊 (`⚡ 可發動 ×N` / `READY ×N`)、冰凍／重列雙按鈕發光外框與斜向微光掃過、解鎖彈跳動畫、冷卻中狀態與 `10/10` 上限狀態。
+  - `PowerUpDock.tsx` 升級發光／微光／綠點狀態提示並新增 `versusMode` 模式；五子棋與黑白棋之本機雙人 `建議`/`悔棋`、線上讓手與和棋提議橫幅亦統一套用 `data-tool-ready` 與 `@media (prefers-reduced-motion: reduce)` 無障礙靜態回饋。

@@ -46,6 +46,7 @@ Before implementing any change:
 8. **Bilingual Parity**: Every user-facing string supports both `zhTW` (default) and `en`.
 9. **On-Device Privacy, Zero Billing & Audited Rules**: All offline scores stay in browser `localStorage` (`cgh_v1_*`). All 5 online 2P modes (`lianliankan`, `gomoku`, `othello`, `memory`, `minesweeper` Flags) use **only** the unbilled Spark project `classic-game-hub-7fa8f` (`billingEnabled: false`, `asia-east2`), terminate disputes strictly in `completed`/`void`/`disputed`, and are casual friend-play prototypes (`seed` is intentionally participant-visible on `llkRooms`, `memoryRooms`, `mineFlagsRooms`). Never touch billed projects (e.g., `project-for-ray`), never write or log user emails, and always re-audit `firestore.rules` with `firebase-rules-auditor` (score `>= 4/5`) before releasing via `gcloud alpha firebase security-rules release`.
 10. **Mobile Overflow Guard**: Keep `document.documentElement.scrollWidth <= window.innerWidth` at `390px`. Wide boards/tables (`16×16` Minesweeper, 8-column FreeCell, 10-column Spider) must use `max-w-full overflow-x-auto`.
+11. **2P Usable-Tool Visual Cues**: Keep `LlkDisruptToolbar.tsx` and `PowerUpDock.tsx` Firebase-free (type-only imports allowed) so they remain safe in solo/offline bundles. Tool animations (`.tool-ready-*`, `.tool-ready-sheen-layer`, `.animate-tool-unlock` in `src/index.css`) must include `@media (prefers-reduced-motion: reduce)` static fallbacks and toggle `data-tool-ready="true" | "false"`.
 
 ## Common Commands
 - `npm run dev` — Start Vite dev server

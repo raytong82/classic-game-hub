@@ -45,7 +45,7 @@ classic-game-hub/
 │   ├── platform/                  # registry, i18n, audio, storage, cards/, online/ (Firebase), offline PWA hook, types
 │   ├── test/                      # Vitest setup + virtual:pwa-register mock
 │   └── games/
-│       ├── lianliankan/           # QQ-style Lianliankan + seeded RNG + onlineReplay.ts + 60 SVGs + online/
+│       ├── lianliankan/           # QQ-style Lianliankan + seeded RNG + onlineReplay.ts + LlkDisruptToolbar + 60 SVGs + online/
 │       ├── gomoku/                # 15×15 Gomoku (AI + Local 2P + online/ 2P)
 │       ├── othello/               # 8×8 Othello / Reversi (AI + Local 2P + online/ 2P)
 │       ├── memory/                # Memory Flip (Solo + Local 2P + online/ 2P, 60 SVGs)
@@ -60,7 +60,7 @@ classic-game-hub/
 ├── .firebaserc                    # Binds unbilled Spark project classic-game-hub-7fa8f
 ├── firebase-applet-config.json    # Firebase Web App SDK config (public client identifiers)
 ├── firebase-blueprint.json        # Firestore collections & schema blueprint (5 rooms + subcollections)
-├── firestore.rules                # Audited Firestore Security Rules (v0.5.0 R4: 4/5)
+├── firestore.rules                # Audited Firestore Security Rules (v0.5.1 R5: 4/5)
 ├── AGENTS.md                      # AI agent rules & invariants
 ├── CONTRIBUTING.md                # This guide
 ├── PROGRESS.md                    # Milestone tracker & roadmap

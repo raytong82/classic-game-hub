@@ -193,6 +193,7 @@ service cloud.firestore {
           && validSingleStonePlacement(prev.boardFlat, next.boardFlat, next.lastMoveRow, next.lastMoveCol, '2'));
       let stateValid =
         (next.status == 'active'
+          && next.moveCount < 225
           && next.diff(prev).affectedKeys().hasOnly([
             'turn', 'boardFlat', 'lastMoveRow', 'lastMoveCol', 'moveCount', 'drawOfferBy', 'updatedAt'
           ]))
@@ -470,6 +471,7 @@ service cloud.firestore {
       return (viaBomb == true
           && next.bombsUsed == prev.bombsUsed + 1
           && (next.combo == prev.combo || next.combo == 0)
+          && (next.combo == 0 || request.time.toMillis() <= prev.lastClearAt.toMillis() + 10000)
           && next.maxCombo == prev.maxCombo
           && isValidLlkBombScoreDelta(difficulty, prev.score, next.score))
         || (viaBomb == false

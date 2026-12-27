@@ -644,27 +644,44 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                 {needsPass ? (
                   <button
                     type="button"
+                    data-tool-ready={!(liveVerifyPending || busy) ? 'true' : 'false'}
                     disabled={liveVerifyPending || busy}
                     onClick={() => {
                       void submitOthelloPass(user, room).catch((err) => {
                         setErrorMsg(err instanceof Error ? err.message : String(err));
                       });
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-2.5 py-1 font-extrabold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                    className={[
+                      'relative inline-flex items-center gap-1 rounded-xl border-2 border-amber-600 bg-amber-500 px-2.5 py-1 font-extrabold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45',
+                      !(liveVerifyPending || busy) ? 'tool-ready-amber' : '',
+                    ].join(' ')}
                   >
-                    <SkipForward className="h-3.5 w-3.5" />
-                    {zh ? '讓手' : 'Pass'}
+                    {!(liveVerifyPending || busy) ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                        />
+                        <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5" aria-hidden="true">
+                          <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-ping" />
+                          <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-500" />
+                        </span>
+                      </>
+                    ) : null}
+                    <SkipForward className="relative h-3.5 w-3.5" />
+                    <span className="relative">{zh ? '讓手' : 'Pass'}</span>
                   </button>
                 ) : null}
                 {room.status === 'active' && room.drawOfferBy === '' ? (
                   <button
                     type="button"
+                    data-tool-ready="true"
                     onClick={() => {
                       void offerOthelloDraw(user, room.roomCode).catch((err) => {
                         setErrorMsg(err instanceof Error ? err.message : String(err));
                       });
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900 hover:bg-amber-200"
+                    className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900 transition hover:bg-amber-200"
                   >
                     <Handshake className="h-3.5 w-3.5" />
                     {zh ? '提議和棋' : 'Offer Draw'}
@@ -713,19 +730,30 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
           </section>
 
           {room.status === 'active' && room.drawOfferBy !== '' && room.drawOfferBy !== user.uid ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-extrabold text-amber-950">
-              <span>{zh ? '對手提議和棋，是否同意？' : 'Opponent offered a draw.'}</span>
+            <div className="tool-ready-amber flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-2 text-xs font-extrabold text-amber-950">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80 motion-safe:animate-ping" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+                </span>
+                {zh ? '對手提議和棋，是否同意？' : 'Opponent offered a draw.'}
+              </span>
               <div className="flex gap-1.5">
                 <button
                   type="button"
+                  data-tool-ready="true"
                   onClick={() => {
                     void acceptOthelloDraw(room.roomCode).catch((err) => {
                       setErrorMsg(err instanceof Error ? err.message : String(err));
                     });
                   }}
-                  className="rounded-xl bg-emerald-600 px-3 py-1 text-white"
+                  className="relative inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1 font-black text-white shadow-sm transition hover:bg-emerald-500"
                 >
-                  {zh ? '同意和棋' : 'Accept'}
+                  <span
+                    aria-hidden="true"
+                    className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                  />
+                  <span className="relative">{zh ? '同意和棋' : 'Accept'}</span>
                 </button>
                 <button
                   type="button"
@@ -734,7 +762,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                       setErrorMsg(err instanceof Error ? err.message : String(err));
                     });
                   }}
-                  className="rounded-xl bg-slate-200 px-3 py-1 text-slate-700"
+                  className="rounded-xl bg-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-300"
                 >
                   {zh ? '拒絕' : 'Decline'}
                 </button>

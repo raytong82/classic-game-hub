@@ -343,6 +343,19 @@ export async function voidLlkTimeoutRoom(roomCode: string): Promise<void> {
   }
 }
 
+export async function fetchLlkPlayers(roomCode: string): Promise<Record<string, LlkPlayerDoc>> {
+  try {
+    const snap = await getDocs(collection(db, 'llkRooms', roomCode, 'players'));
+    const map: Record<string, LlkPlayerDoc> = {};
+    snap.forEach((docSnap) => {
+      map[docSnap.id] = docSnap.data() as LlkPlayerDoc;
+    });
+    return map;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, `llkRooms/${roomCode}/players`);
+  }
+}
+
 export async function fetchLlkClears(roomCode: string): Promise<LlkClearDoc[]> {
   try {
     const snap = await getDocs(collection(db, 'llkRooms', roomCode, 'clears'));

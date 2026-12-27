@@ -338,21 +338,59 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                 </button>
                 <button
                   type="button"
+                  data-testid="othello-tool-hint"
+                  data-tool-ready={!(gameOver || isAiThinking) ? 'true' : 'false'}
                   onClick={handleHint}
                   disabled={gameOver || isAiThinking}
-                  className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 disabled:opacity-45"
+                  className={[
+                    'relative inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale-[40%]',
+                    mode === 'local2p' && !gameOver && !isAiThinking
+                      ? 'tool-ready-amber ring-1 ring-amber-300/80'
+                      : '',
+                  ].join(' ')}
                 >
-                  <Lightbulb className="h-3.5 w-3.5" />
-                  {zh ? '建議' : 'Hint'}
+                  {mode === 'local2p' && !gameOver && !isAiThinking ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                      />
+                      <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5" aria-hidden="true">
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-ping" />
+                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-500" />
+                      </span>
+                    </>
+                  ) : null}
+                  <Lightbulb className="relative h-3.5 w-3.5" />
+                  <span className="relative">{zh ? '建議' : 'Hint'}</span>
                 </button>
                 <button
                   type="button"
+                  data-testid="othello-tool-undo"
+                  data-tool-ready={history.length > 0 ? 'true' : 'false'}
                   onClick={handleUndo}
                   disabled={history.length === 0}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 disabled:opacity-45"
+                  className={[
+                    'relative inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale-[40%]',
+                    mode === 'local2p' && history.length > 0
+                      ? 'tool-ready-sky border-sky-300 bg-sky-50 text-sky-900 ring-1 ring-sky-300/80 hover:bg-sky-100'
+                      : '',
+                  ].join(' ')}
                 >
-                  <Undo2 className="h-3.5 w-3.5" />
-                  {zh ? '悔棋' : 'Undo'}
+                  {mode === 'local2p' && history.length > 0 ? (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+                      />
+                      <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5" aria-hidden="true">
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-ping" />
+                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-500" />
+                      </span>
+                    </>
+                  ) : null}
+                  <Undo2 className="relative h-3.5 w-3.5" />
+                  <span className="relative">{zh ? '悔棋' : 'Undo'}</span>
                 </button>
                 <button
                   type="button"
