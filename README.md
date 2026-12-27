@@ -1,15 +1,15 @@
 # 經典小遊戲大廳 | Classic Game Hub
 
-收錄 **12 款經典小遊戲**（含 **5 款微軟視窗經典**）、支援 **完整離線 PWA（飛航模式也能隨時重整遊玩）** 的模組化網頁遊戲平台。介面預設繁體中文（附即時 `繁中 / EN` 切換），電腦與手機觸控皆可流暢遊玩，免登入、所有紀錄保存於本機瀏覽器。
+收錄 **12 款經典小遊戲**（含 **5 款微軟視窗經典**）、支援 **完整離線 PWA（飛航模式也能隨時重整遊玩）** 的模組化網頁遊戲平台。單機遊玩免登入、紀錄全存本機；**連連看** 與 **五子棋** 另支援可選的 **Firebase Spark（\$0 免綁卡）線上雙人對戰**。介面預設繁體中文（附即時 `繁中 / EN` 切換），電腦與手機觸控皆可流暢遊玩。
 
-An offline-ready modular PWA game hub featuring **12 classic games** (including **5 Windows classics**) built with React 19, TypeScript, Vite, Tailwind CSS, and Workbox Service Worker.
+An offline-ready modular PWA game hub featuring **12 classic games** (including **5 Windows classics**) plus optional **zero-billing Firebase Spark online 2-player rooms** for **Lianliankan** and **Gomoku**.
 
 ---
 
 ## 12 Classic Games / 已上線經典遊戲
 
-1. **QQ 風格連連看 (Classic Lianliankan)** — 經典兩轉折＋外框繞行消除、簡單／普通／困難、7 種 QQ 移位規則、無計時休閒模式、指南針提示 (`H`)、重列 (`S`)、炸彈 (`B`)、無解自動重排、確定性 `createSeededRng` 種子支援、3 套共 60 個高對比扁平 SVG 圖庫。
-2. **經典五子棋 (Gomoku)** — `15×15` 棋盤、三段 AI 難度、執黑／執白、本機雙人對弈、悔棋與落子建議。
+1. **QQ 風格連連看 (Classic Lianliankan)** — 經典兩轉折＋外框繞行消除、簡單／普通／困難、7 種 QQ 移位規則、無計時休閒模式、指南針提示 (`H`)、重列 (`S`)、炸彈 (`B`)、無解自動重排、確定性 `createSeededRng` 種子支援、3 套共 60 個高對比扁平 SVG 圖庫，**支援線上雙人同種子競速＋干擾道具（模式 A）**。
+2. **經典五子棋 (Gomoku)** — `15×15` 棋盤、三段 AI 難度、執黑／執白、本機雙人對弈、悔棋、落子建議，**支援線上雙人即時對弈**。
 3. **黑白棋 (Othello / Reversi)** — `8×8` 棋盤、簡單／普通／困難（depth-3 Alpha-Beta）AI 與本機雙人對弈、執黑／執白、合法落子點提示、自動讓手、悔棋與提示。
 4. **記憶翻翻樂 (Memory Flip)** — 沿用 60 款高對比圖庫、`3×4` / `4×4` / `4×6`、開局速記、配對提示與星級評分。
 5. **經典掃雷 (Minesweeper)** `[微軟經典]` — `9×9` / `12×12` / `16×16`、保證首擊 3×3 安全、挖開／插旗切換、數字雙開、安全格提示與 1 次防爆撤銷。
@@ -25,7 +25,8 @@ An offline-ready modular PWA game hub featuring **12 classic games** (including 
 
 ## Full Offline PWA / 完整離線與安裝方式
 
-- **自動預快取**：透過 `vite-plugin-pwa` (Workbox) 預快取所有 **37 個建置資產（690.04 KiB）**，包含所有 12 款遊戲的延遲載入 chunks 與共用撲克牌模組。
+- **自動預快取**：透過 `vite-plugin-pwa` (Workbox) 預快取所有 **42 個建置資產（1207.70 KiB）**，包含所有 12 款遊戲與線上對戰延遲載入 chunks。
+- **零負擔延遲載入**：Firebase Auth / Firestore SDK 僅在使用者開啟「線上雙人」時載入（主打包 `index-*.js` 不含任何 Firebase 程式碼）。
 - **離線狀態提示**：頂部導覽列自動顯示 `可離線` (`Offline Ready`) 或 `離線模式` (`Offline`)。
 - **加入主畫面當 App**：
   - **Chrome / Edge / Android**：點擊頂部 `安裝 App` 按鈕或瀏覽器安裝圖示。
@@ -34,11 +35,15 @@ An offline-ready modular PWA game hub featuring **12 classic games** (including 
 
 ---
 
-## Online 2-Player Multiplayer / 線上雙人對戰研究與免卡方案
+## Online 2-Player Multiplayer / 線上雙人對戰（`v0.4.0` 已上線）
 
 詳見完整技術報告：[docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md)
-- 已選定 **免信用卡、零扣費風險** 的 **Firebase Cloud Firestore（Spark 永久免費方案）**。
-- 待使用者於 [Firebase Console](https://console.firebase.google.com/?utm_source=antigravity) 建立不綁定帳單的全新 Spark 專案並提供 Project ID 後，即可接入連連看（模式 A 同種子競速）與五子棋線上雙人對戰。
+- **零扣費 Firebase Spark 專案**：`classic-game-hub-7fa8f`（`billingEnabled: false`，`$0` 方案），Firestore Native `(default)` 位於 `asia-east2`（香港，`freeTier: true`）。
+- **已上線功能**：
+  - **連連看線上雙人競速（模式 A）**：6 碼房號／邀請連結（`?room=`）、同種子公平開盤、連擊充能丟出冰凍／重列干擾、`/clears` 消除紀錄、`pending_outcome` 雙邊驗證與 180 秒伺服器時鐘逾時結算。
+  - **五子棋線上雙人對弈**：6 碼房號／邀請連結、黑／白／隨機先手、交替落子與 `/moves` 紀錄、`pending_outcome` 雙邊勝負驗證、提議和棋與認輸。
+- **帳號與隱私**：僅於線上模式使用 Firebase Auth **Google Sign-In** 驗證 UID（暱稱寫入 Firestore，不寫入 Email）；單機遊戲完全免登入、可離線遊玩。
+- **安全規則（Prototype）**：[firestore.rules](firestore.rules) 經獨立 `firebase-rules-auditor` R3 審查評分 **4/5**（僅 Minor 建議、無 Critical/Major）並已發布至 `(default)`；若未來開放大規模公開排名賽，建議將勝負仲裁移至可信後端。
 
 ---
 

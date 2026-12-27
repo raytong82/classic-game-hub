@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Lightbulb, RotateCcw, Undo2, Users, Bot, Trophy } from 'lucide-react';
+import { Lightbulb, RotateCcw, Undo2, Users, Bot, Trophy, Wifi } from 'lucide-react';
 import {
   playGameOver,
   playHint,
@@ -8,6 +8,7 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 import {
   BOARD_SIZE,
@@ -29,6 +30,10 @@ import {
   type GomokuRecords,
 } from './storage/records';
 
+const GomokuOnlineView = lazy(() =>
+  import('./online/GomokuOnlineView').then((m) => ({ default: m.GomokuOnlineView })),
+);
+
 interface MoveEntry {
   r: number;
   c: number;
@@ -37,9 +42,13 @@ interface MoveEntry {
 
 const STAR_POINTS = new Set(['3,3', '3,11', '7,7', '11,3', '11,11']);
 
-export function GomokuGame({ language, muted }: GameShellProps) {
+export function GomokuGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
   const [mode, setMode] = useState<GomokuMode>('ai');
+  const [onlineOpen, setOnlineOpen] = useState<boolean>(
+    () => Boolean(readRoomCodeFromUrl()) && isOnline,
+  );
+  const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
   const [difficulty, setDifficulty] = useState<GomokuDifficulty>('normal');
   const [playerSide, setPlayerSide] = useState<Stone>(1); // 1 = Black first
 
@@ -52,7 +61,7 @@ export function GomokuGame({ language, muted }: GameShellProps) {
   const aiTimerRef = useRef<number | null>(null);
 
   const aiStone: Stone = playerSide === 1 ? 2 : 1;
-  const isAiThinking = mode === 'ai' && !winResult && turn === aiStone;
+  const isAiThinking = !onlineOpen && mode === 'ai' && !winResult && turn === aiStone;
 
   const clearAiTimer = useCallback(() => {
     if (aiTimerRef.current !== null) {
@@ -199,9 +208,13 @@ export function GomokuGame({ language, muted }: GameShellProps) {
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => resetGame('ai', difficulty, playerSide)}
+              onClick={() => {
+                setOnlineOpen(false);
+                setOfflineWarn(false);
+                resetGame('ai', difficulty, playerSide);
+              }}
               className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
-                mode === 'ai'
+                !onlineOpen && mode === 'ai'
                   ? 'border-sky-500 bg-sky-500 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
               }`}
@@ -211,9 +224,13 @@ export function GomokuGame({ language, muted }: GameShellProps) {
             </button>
             <button
               type="button"
-              onClick={() => resetGame('local2p', difficulty, playerSide)}
+              onClick={() => {
+                setOnlineOpen(false);
+                setOfflineWarn(false);
+                resetGame('local2p', difficulty, playerSide);
+              }}
               className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
-                mode === 'local2p'
+                !onlineOpen && mode === 'local2p'
                   ? 'border-sky-500 bg-sky-500 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
               }`}
@@ -221,8 +238,31 @@ export function GomokuGame({ language, muted }: GameShellProps) {
               <Users className="h-3.5 w-3.5" />
               {zh ? '本機雙人' : 'Local 2P'}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                unlockAudio();
+                if (!isOnline) {
+                  setOfflineWarn(true);
+                  return;
+                }
+                clearAiTimer();
+                setOfflineWarn(false);
+                setOnlineOpen(true);
+              }}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+                onlineOpen
+                  ? 'border-emerald-500 bg-emerald-600 text-white'
+                  : isOnline
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-400'
+                    : 'border-slate-200 bg-slate-100 text-slate-400'
+              }`}
+            >
+              <Wifi className="h-3.5 w-3.5" />
+              {zh ? '線上雙人' : 'Online 2P'}
+            </button>
 
-            {mode === 'ai' && (
+            {!onlineOpen && mode === 'ai' && (
               <>
                 <span className="mx-0.5 text-slate-300">|</span>
                 {(['easy', 'normal', 'hard'] as GomokuDifficulty[]).map((d) => (
@@ -263,145 +303,169 @@ export function GomokuGame({ language, muted }: GameShellProps) {
           </div>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-          <div className="flex items-center gap-2">
-            <span
-              className={`h-4 w-4 rounded-full border-2 shadow-sm ${
-                turn === 1 ? 'border-slate-900 bg-slate-800' : 'border-slate-400 bg-white'
-              }`}
-            />
-            <span className="text-sm font-black text-slate-800" data-testid="gomoku-status">
-              {statusText}
-            </span>
-            <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
-              {zh ? `第 ${history.length} 手` : `Move ${history.length}`}
-            </span>
+        {offlineWarn ? (
+          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+            {zh
+              ? '目前為離線模式，線上雙人對戰需要網際網路連線（單機 AI 與本機雙人可離線遊玩）。'
+              : 'You are offline. Online 2P requires internet (vs AI and Local 2P remain fully offline).'}
           </div>
+        ) : null}
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleHint}
-              disabled={Boolean(winResult) || isAiThinking}
-              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 transition hover:bg-amber-100 disabled:opacity-45"
-            >
-              <Lightbulb className="h-3.5 w-3.5" />
-              {zh ? '建議' : 'Hint'}
-            </button>
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={history.length === 0}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 disabled:opacity-45"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              {zh ? '悔棋' : 'Undo'}
-            </button>
-            <button
-              type="button"
-              onClick={() => resetGame()}
-              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 transition hover:bg-sky-100"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {zh ? '重開' : 'Restart'}
-            </button>
+        {!onlineOpen ? (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+            <div className="flex items-center gap-2">
+              <span
+                className={`h-4 w-4 rounded-full border-2 shadow-sm ${
+                  turn === 1 ? 'border-slate-900 bg-slate-800' : 'border-slate-400 bg-white'
+                }`}
+              />
+              <span className="text-sm font-black text-slate-800" data-testid="gomoku-status">
+                {statusText}
+              </span>
+              <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
+                {zh ? `第 ${history.length} 手` : `Move ${history.length}`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleHint}
+                disabled={Boolean(winResult) || isAiThinking}
+                className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 transition hover:bg-amber-100 disabled:opacity-45"
+              >
+                <Lightbulb className="h-3.5 w-3.5" />
+                {zh ? '建議' : 'Hint'}
+              </button>
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={history.length === 0}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 disabled:opacity-45"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                {zh ? '悔棋' : 'Undo'}
+              </button>
+              <button
+                type="button"
+                onClick={() => resetGame()}
+                className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 transition hover:bg-sky-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                {zh ? '重開' : 'Restart'}
+              </button>
+            </div>
           </div>
-        </div>
+        ) : null}
       </section>
 
-      {/* 15x15 Wood Board */}
-      <div className="flex w-full justify-center">
-        <div className="w-full max-w-[560px] rounded-3xl border-4 border-amber-800/40 bg-gradient-to-br from-amber-200 via-amber-300/90 to-amber-400/80 p-2 shadow-xl sm:p-3.5">
-          <div
-            className="grid aspect-square w-full"
-            style={{ gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))` }}
-            role="grid"
-            aria-label={zh ? '五子棋棋盤' : 'Gomoku board'}
-          >
-            {board.map((row, r) =>
-              row.map((cell, c) => {
-                const key = `${r},${c}`;
-                const isLast = lastMove !== null && lastMove.r === r && lastMove.c === c;
-                const isWin = winningSet.has(key);
-                const isHint = hintPos !== null && hintPos.r === r && hintPos.c === c;
-                const isStar = STAR_POINTS.has(key);
+      {onlineOpen ? (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-sky-200 bg-white p-8 text-center text-sm font-bold text-sky-700 shadow-sm">
+              {zh ? '載入線上對戰模組中…' : 'Loading Online 2P…'}
+            </div>
+          }
+        >
+          <GomokuOnlineView language={language} muted={muted} />
+        </Suspense>
+      ) : (
+        <>
+          {/* 15x15 Wood Board */}
+          <div className="flex w-full justify-center">
+            <div className="w-full max-w-[560px] rounded-3xl border-4 border-amber-800/40 bg-gradient-to-br from-amber-200 via-amber-300/90 to-amber-400/80 p-2 shadow-xl sm:p-3.5">
+              <div
+                className="grid aspect-square w-full"
+                style={{ gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))` }}
+                role="grid"
+                aria-label={zh ? '五子棋棋盤' : 'Gomoku board'}
+              >
+                {board.map((row, r) =>
+                  row.map((cell, c) => {
+                    const key = `${r},${c}`;
+                    const isLast = lastMove !== null && lastMove.r === r && lastMove.c === c;
+                    const isWin = winningSet.has(key);
+                    const isHint = hintPos !== null && hintPos.r === r && hintPos.c === c;
+                    const isStar = STAR_POINTS.has(key);
 
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    data-testid={`gomoku-cell-${r}-${c}`}
-                    data-stone={cell}
-                    onClick={() => handleCellClick(r, c)}
-                    aria-label={`${zh ? '位置' : 'Cell'} (${r + 1}, ${c + 1})`}
-                    className="relative flex aspect-square items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-                  >
-                    {/* Grid crosshair lines */}
-                    <span
-                      className="pointer-events-none absolute top-1/2 h-[1.5px] -translate-y-1/2 bg-amber-900/65"
-                      style={{
-                        left: c === 0 ? '50%' : '0',
-                        right: c === BOARD_SIZE - 1 ? '50%' : '0',
-                      }}
-                    />
-                    <span
-                      className="pointer-events-none absolute left-1/2 w-[1.5px] -translate-x-1/2 bg-amber-900/65"
-                      style={{
-                        top: r === 0 ? '50%' : '0',
-                        bottom: r === BOARD_SIZE - 1 ? '50%' : '0',
-                      }}
-                    />
-
-                    {/* Star point */}
-                    {isStar && cell === 0 ? (
-                      <span className="pointer-events-none h-1.5 w-1.5 rounded-full bg-amber-950/80 sm:h-2 sm:w-2" />
-                    ) : null}
-
-                    {/* Hint ring */}
-                    {isHint && cell === 0 ? (
-                      <span className="pointer-events-none absolute h-[74%] w-[74%] animate-ping rounded-full border-2 border-emerald-600 bg-emerald-400/35" />
-                    ) : null}
-                    {isHint && cell === 0 ? (
-                      <span className="pointer-events-none absolute h-[58%] w-[58%] rounded-full border-2 border-emerald-700 bg-emerald-300/60" />
-                    ) : null}
-
-                    {/* Stone */}
-                    {cell !== 0 ? (
-                      <span
-                        className={[
-                          'relative z-10 flex h-[86%] w-[86%] items-center justify-center rounded-full shadow-md transition-transform',
-                          cell === 1
-                            ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
-                            : 'border border-slate-400 bg-gradient-to-br from-white via-slate-50 to-slate-300',
-                          isWin ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-amber-200' : '',
-                        ].join(' ')}
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        data-testid={`gomoku-cell-${r}-${c}`}
+                        data-stone={cell}
+                        onClick={() => handleCellClick(r, c)}
+                        aria-label={`${zh ? '位置' : 'Cell'} (${r + 1}, ${c + 1})`}
+                        className="relative flex aspect-square items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                       >
-                        {isLast ? (
-                          <span className="h-2 w-2 rounded-full bg-rose-500 shadow-sm sm:h-2.5 sm:w-2.5" />
-                        ) : null}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              }),
-            )}
-          </div>
-        </div>
-      </div>
+                        {/* Grid crosshair lines */}
+                        <span
+                          className="pointer-events-none absolute top-1/2 h-[1.5px] -translate-y-1/2 bg-amber-900/65"
+                          style={{
+                            left: c === 0 ? '50%' : '0',
+                            right: c === BOARD_SIZE - 1 ? '50%' : '0',
+                          }}
+                        />
+                        <span
+                          className="pointer-events-none absolute left-1/2 w-[1.5px] -translate-x-1/2 bg-amber-900/65"
+                          style={{
+                            top: r === 0 ? '50%' : '0',
+                            bottom: r === BOARD_SIZE - 1 ? '50%' : '0',
+                          }}
+                        />
 
-      {/* Win banner */}
-      {winResult ? (
-        <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-          <span className="text-base font-black text-amber-950">{statusText}</span>
-          <button
-            type="button"
-            onClick={() => resetGame()}
-            className="rounded-xl border-b-2 border-sky-700 bg-sky-500 px-4 py-1.5 text-sm font-extrabold text-white hover:bg-sky-400"
-          >
-            {zh ? '再戰一局' : 'Play Again'}
-          </button>
-        </div>
-      ) : null}
+                        {/* Star point */}
+                        {isStar && cell === 0 ? (
+                          <span className="pointer-events-none h-1.5 w-1.5 rounded-full bg-amber-950/80 sm:h-2 sm:w-2" />
+                        ) : null}
+
+                        {/* Hint ring */}
+                        {isHint && cell === 0 ? (
+                          <span className="pointer-events-none absolute h-[74%] w-[74%] animate-ping rounded-full border-2 border-emerald-600 bg-emerald-400/35" />
+                        ) : null}
+                        {isHint && cell === 0 ? (
+                          <span className="pointer-events-none absolute h-[58%] w-[58%] rounded-full border-2 border-emerald-700 bg-emerald-300/60" />
+                        ) : null}
+
+                        {/* Stone */}
+                        {cell !== 0 ? (
+                          <span
+                            className={[
+                              'relative z-10 flex h-[86%] w-[86%] items-center justify-center rounded-full shadow-md transition-transform',
+                              cell === 1
+                                ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
+                                : 'border border-slate-400 bg-gradient-to-br from-white via-slate-50 to-slate-300',
+                              isWin ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-amber-200' : '',
+                            ].join(' ')}
+                          >
+                            {isLast ? (
+                              <span className="h-2 w-2 rounded-full bg-rose-500 shadow-sm sm:h-2.5 sm:w-2.5" />
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  }),
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Win banner */}
+          {winResult ? (
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
+              <span className="text-base font-black text-amber-950">{statusText}</span>
+              <button
+                type="button"
+                onClick={() => resetGame()}
+                className="rounded-xl border-b-2 border-sky-700 bg-sky-500 px-4 py-1.5 text-sm font-extrabold text-white hover:bg-sky-400"
+              >
+                {zh ? '再戰一局' : 'Play Again'}
+              </button>
+            </div>
+          ) : null}
+        </>
+      )}
     </main>
   );
 }

@@ -23,8 +23,8 @@ const MESSAGES = {
   heroBadge: { zhTW: '100% 離線可玩 PWA · 12 款經典遊戲', en: '100% Offline-Ready PWA · 12 Classic Games' },
   heroTitle: { zhTW: '隨時開啟一局，重溫經典樂趣', en: 'Jump In Anytime, Relive Classic Fun' },
   heroSubtitle: {
-    zhTW: '收錄 QQ 風格連連看、五子棋、黑白棋、記憶翻翻樂、2048、寶石對對碰（特效升級）、數獨，以及掃雷／新接龍／空當接龍／蜘蛛紙牌／紅心大戰 5 款微軟經典！完整離線 PWA，免登入即可遊玩。',
-    en: 'Featuring QQ Lianliankan, Gomoku, Othello, Memory Flip, 2048, Gem Swap (FX overhaul), Sudoku, plus 5 Windows classics: Minesweeper, Klondike, FreeCell, Spider, and Hearts! 100% offline PWA.',
+    zhTW: '收錄 QQ 風格連連看與五子棋（皆支援免綁卡線上雙人對戰！）、黑白棋、記憶翻翻樂、2048、寶石對對碰（特效升級）、數獨，以及掃雷／新接龍／空當接龍／蜘蛛紙牌／紅心大戰 5 款微軟經典！單機 100% 離線 PWA。',
+    en: 'Featuring QQ Lianliankan & Gomoku (with zero-billing Online 2P rooms!), Othello, Memory Flip, 2048, Gem Swap (FX overhaul), Sudoku, plus 5 Windows classics! 100% offline-ready PWA.',
   },
   featuredSection: { zhTW: '全部經典遊戲', en: 'Playable Games' },
   filterAll: { zhTW: '全部', en: 'All' },
@@ -35,8 +35,8 @@ const MESSAGES = {
   filterCard: { zhTW: '記憶紙牌', en: 'Card' },
   upcomingSection: { zhTW: '未來擴充與研究', en: 'Roadmap & Research' },
   upcomingHint: {
-    zhTW: '所有 12 款遊戲均已預快取至本機離線遊玩。連連看與五子棋線上雙人對戰已選定免綁卡 Firebase Spark 方案（見 docs/MULTIPLAYER_FEASIBILITY.md）。',
-    en: 'All 12 games are precached for offline play. Online 2P uses zero-billing Firebase Spark once a Project ID is provided (docs/MULTIPLAYER_FEASIBILITY.md).',
+    zhTW: '所有 12 款遊戲單機均已預快取至本機離線遊玩。連連看與五子棋線上雙人對戰已上線（Firebase Spark 免綁卡方案）。',
+    en: 'All 12 games are precached for offline solo play. Online 2P rooms for Lianliankan & Gomoku are live on Firebase Spark (zero billing).',
   },
   playNow: { zhTW: '立即開始', en: 'Play Now' },
   comingSoon: { zhTW: '規劃中', en: 'Planned' },

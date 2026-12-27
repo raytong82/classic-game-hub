@@ -42,11 +42,11 @@ classic-game-hub/
 ├── public/                        # favicon.svg, pwa-192x192.png, pwa-512x512.png, apple-touch-icon.png
 ├── src/
 │   ├── components/                # Shared shell UI (AppHeader, GameHubView)
-│   ├── platform/                  # registry, i18n, audio, storage, cards/, offline PWA hook, types
+│   ├── platform/                  # registry, i18n, audio, storage, cards/, online/ (Firebase), offline PWA hook, types
 │   ├── test/                      # Vitest setup + virtual:pwa-register mock
 │   └── games/
-│       ├── lianliankan/           # QQ-style Lianliankan + seeded RNG + 60 shared flat SVG icons
-│       ├── gomoku/                # 15×15 Gomoku (AI + Local 2P)
+│       ├── lianliankan/           # QQ-style Lianliankan + seeded RNG + 60 SVGs + online/ (Mode A race)
+│       ├── gomoku/                # 15×15 Gomoku (AI + Local 2P + online/ 2P)
 │       ├── othello/               # 8×8 Othello / Reversi (Easy/Normal/Hard alpha-beta AI + 2P)
 │       ├── memory/                # Memory Flip (reuses flat SVG packs)
 │       ├── minesweeper/           # Windows Classic: Minesweeper (9×9, 12×12, 16×16)
@@ -57,6 +57,10 @@ classic-game-hub/
 │       ├── game2048/              # 2048 (3×3, 4×4, 5×5)
 │       ├── gemswap/               # Match-3 Gem Swap with FX overhaul & Reduced FX toggle
 │       └── sudoku/                # Unique-solution 9×9 Sudoku with Notes
+├── .firebaserc                    # Binds unbilled Spark project classic-game-hub-7fa8f
+├── firebase-applet-config.json    # Firebase Web App SDK config (public client identifiers)
+├── firebase-blueprint.json        # Firestore collections & schema blueprint
+├── firestore.rules                # Audited Firestore Security Rules (R3: 4/5)
 ├── AGENTS.md                      # AI agent rules & invariants
 ├── CONTRIBUTING.md                # This guide
 ├── PROGRESS.md                    # Milestone tracker & roadmap
@@ -66,7 +70,8 @@ classic-game-hub/
 ## 3. Coding, Icon & PWA Standards
 
 - **Strict TypeScript**: Keep `strict: true`, `noUnusedLocals`, and `noUnusedParameters` clean.
-- **Offline-First Rule**: Do not introduce external CDN URLs or require network APIs for core gameplay. All new JS/CSS/icon chunks must be precached by `vite-plugin-pwa`.
+- **Offline-First & Lazy Online Rule**: Do not introduce external CDN URLs or require network APIs for core gameplay. Keep Firebase imports strictly inside `src/platform/online/` and lazy `*OnlineView.tsx` chunks. All new JS/CSS/icon chunks must be precached by `vite-plugin-pwa`.
+- **Firebase Rules Hygiene**: Keep `firebase-blueprint.json` and `firestore.rules` in lockstep with client services. Do not deploy rule changes without an independent audit scoring `>= 4/5`. Never commit secrets or attach billing to the Spark project.
 - **Pure Engine Modules**: Put game logic inside `src/games/<id>/engine/` with zero React dependencies and Vitest tests.
 - **Bilingual UI**: Always provide both Traditional Chinese (`zhTW`) and English (`en`) strings.
 - **SVG Icon Rules**: Pure flat vector primitives, **zero `<defs>` IDs**, crisp bold silhouettes legible on mobile.

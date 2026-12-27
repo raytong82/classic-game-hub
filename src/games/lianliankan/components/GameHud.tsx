@@ -7,6 +7,7 @@ import {
   Clock,
   Flame,
   Palette,
+  Wifi,
 } from 'lucide-react';
 import { t } from '../../../platform/i18n';
 import type { Language } from '../../../platform/types';
@@ -29,9 +30,11 @@ interface GameHudProps {
   maxTime: number;
   elapsedSeconds: number;
   paused: boolean;
+  isOnline?: boolean;
   onTogglePause: () => void;
   onOpenSetup: () => void;
   onOpenRecords: () => void;
+  onOpenOnline?: () => void;
   onRestart: () => void;
   onChangeIconPack: (pack: IconPackId) => void;
 }
@@ -59,9 +62,11 @@ export function GameHud({
   maxTime,
   elapsedSeconds,
   paused,
+  isOnline = true,
   onTogglePause,
   onOpenSetup,
   onOpenRecords,
+  onOpenOnline,
   onRestart,
   onChangeIconPack,
 }: GameHudProps) {
@@ -117,6 +122,21 @@ export function GameHud({
               ))}
             </select>
           </label>
+
+          {onOpenOnline ? (
+            <button
+              type="button"
+              onClick={onOpenOnline}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-extrabold transition active:scale-95 ${
+                isOnline
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                  : 'border-slate-200 bg-slate-100 text-slate-400'
+              }`}
+            >
+              <Wifi className="h-3.5 w-3.5" />
+              <span>{language === 'zhTW' ? '線上雙人' : 'Online 2P'}</span>
+            </button>
+          ) : null}
 
           <button
             type="button"

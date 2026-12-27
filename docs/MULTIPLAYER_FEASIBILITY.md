@@ -174,3 +174,24 @@ type ServerMsg =
 1. 前往 [Firebase Console](https://console.firebase.google.com/?utm_source=antigravity)，點擊 **建立 Firebase 專案（Create a project）**。
 2. 輸入專案名稱（例如 `classic-game-hub-free`），可關閉 Google Analytics，**過程中完全不綁定任何帳單帳戶或信用卡**（確認方案顯示為 **Spark** `$0/月`）。
 3. 進入專案設定複製 **Project ID** 回傳給我，下一輪即可一鍵完成 Firestore 資料庫、Security Rules 稽核部署、連連看與五子棋線上對戰房號大廳！
+
+---
+
+## 9. `v0.4.0` 正式接入與安全審查紀錄（2026-12-27）
+
+> **已完成零扣費 Firebase Spark 上線**：所有功能皆使用免綁卡專案 **`classic-game-hub-7fa8f`**（`billingEnabled: false`），原有計費專案 `project-for-ray` 完全未觸碰。
+
+- **雲端資源**：
+  - Project ID：`classic-game-hub-7fa8f`（`.firebaserc` 已綁定）
+  - Firestore Native `(default)`：`asia-east2`（香港）、`STANDARD`、`freeTier: true`、`REALTIME_UPDATES_MODE_ENABLED`
+  - Web App ID：`1:393117603283:web:738d4ca4308fe176d9cb26`（設定檔 `firebase-applet-config.json`）
+  - Firebase Auth：**Google Sign-In**（`signInWithPopup`），授權網域：`classic-game-hub-7fa8f.firebaseapp.com`、`classic-game-hub-7fa8f.web.app`、`localhost`、`classic-game-hub.vercel.app`
+- **套件與離線隔離**：
+  - 鎖定 `firebase@^11`（Node 22 零 `EBADENGINE` 警告）。
+  - 所有 Firebase 匯入僅存在於 `src/platform/online/` 與延遲載入的 `*OnlineView.tsx`；主打包 `index-*.js`（`306.48 kB`）**零 Firebase 程式碼**，確保離線單機完全不受影響。
+- **Security Rules 與審查結果**：
+  - `firestore.rules` 經獨立 `firebase-rules-auditor` 三輪審查（R1: 2/5 → R2: 2/5 → **R3: 4/5，0 Critical / 0 Major，僅 Minor 建議**）。
+  - 已發布 ruleset：`projects/classic-game-hub-7fa8f/rulesets/70ea7131-55fd-4a1e-95d3-e7b993cf97e6`（`2026-12-27T01:09:49.968424Z`）。
+  - 主要防護：未登入拒絕存取、零 PII 儲存（僅暱稱）、房間成員限定讀取／列表、原子化開房與刪房（防孤立 `players` 文件）、獨立 `lastClearAt` (+200ms) 與攻擊 `1000ms` 冷卻、精確 `180s` 伺服器時鐘逾時邊界、連擊階梯式分數上限、`pending_outcome` 雙邊勝負驗證與不可竄改的 `/moves`、`/clears`、`/attacks` 日誌。
+  - **Prototype 備註（R3 Minor 項目）**：在無 Admin SDK 後端的 Spark 純前端架構下，連連看 `viaBomb` 上限、逾時結算與種子隨機性無法進行伺服器端完整重播仲裁；目前適合親友休閒對戰，若未來開放大規模公開排名賽，建議改用 Cloud Functions 或 Cloudflare Durable Objects 作為權威仲裁層。
+

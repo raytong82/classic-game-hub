@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "GomokuRoom": {
+      "title": "Gomoku Online Room",
+      "description": "Turn-based 15x15 Gomoku match state between two authenticated players.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
+        "status": { "type": "string", "enum": ["waiting", "active", "pending_outcome", "completed"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 40 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "blackId": { "type": "string", "maxLength": 128 },
+        "whiteId": { "type": "string", "maxLength": 128 },
+        "hostSidePref": { "type": "string", "enum": ["black", "white", "random"] },
+        "turn": { "type": "string", "enum": ["black", "white"] },
+        "boardFlat": { "type": "string", "pattern": "^[012]{225}$", "maxLength": 225 },
+        "lastMoveRow": { "type": "integer", "minimum": -1, "maximum": 14 },
+        "lastMoveCol": { "type": "integer", "minimum": -1, "maximum": 14 },
+        "moveCount": { "type": "integer", "minimum": 0, "maximum": 225 },
+        "drawOfferBy": { "type": "string", "maxLength": 128 },
+        "pendingClaimBy": { "type": "string", "maxLength": 128 },
+        "pendingWinner": { "type": "string", "maxLength": 128 },
+        "pendingEndReason": { "type": "string", "enum": ["", "win", "draw"] },
+        "winner": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "enum": ["", "win", "draw", "resignation"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "status", "hostId", "hostName", "guestId", "guestName",
+        "blackId", "whiteId", "hostSidePref", "turn", "boardFlat",
+        "lastMoveRow", "lastMoveCol", "moveCount", "drawOfferBy",
+        "pendingClaimBy", "pendingWinner", "pendingEndReason",
+        "winner", "endReason", "createdAt", "updatedAt"
+      ]
+    },
+    "GomokuMove": {
+      "title": "Gomoku Move Entry",
+      "description": "Immutable move record paired atomically with a GomokuRoom update.",
+      "type": "object",
+      "properties": {
+        "moveIndex": { "type": "integer", "minimum": 0, "maximum": 224 },
+        "row": { "type": "integer", "minimum": 0, "maximum": 14 },
+        "col": { "type": "integer", "minimum": 0, "maximum": 14 },
+        "stone": { "type": "integer", "enum": [1, 2] },
+        "playerId": { "type": "string", "maxLength": 128 },
+        "boardFlatAfter": { "type": "string", "pattern": "^[012]{225}$", "maxLength": 225 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["moveIndex", "row", "col", "stone", "playerId", "boardFlatAfter", "createdAt"]
+    },
+    "LlkRoom": {
+      "title": "Lianliankan Mode A Online Room",
+      "description": "Mirrored-seed race match metadata shared by two authenticated players with two-party clear confirmation.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
+        "status": { "type": "string", "enum": ["waiting", "playing", "pending_outcome", "completed"] },
+        "difficulty": { "type": "string", "enum": ["easy", "normal", "hard"] },
+        "shiftMode": {
+          "type": "string",
+          "enum": ["none", "down", "left", "up", "right", "split-vertical", "center-horizontal"]
+        },
+        "seed": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "totalPairs": { "type": "integer", "enum": [24, 40, 48] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 40 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "pendingClaimBy": { "type": "string", "maxLength": 128 },
+        "pendingWinner": { "type": "string", "maxLength": 128 },
+        "pendingEndReason": { "type": "string", "enum": ["", "cleared"] },
+        "winnerId": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "enum": ["", "cleared", "resignation", "timeout"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "status", "difficulty", "shiftMode", "seed", "totalPairs",
+        "hostId", "hostName", "guestId", "guestName",
+        "pendingClaimBy", "pendingWinner", "pendingEndReason",
+        "winnerId", "endReason", "createdAt", "startedAt", "updatedAt"
+      ]
+    },
+    "LlkPlayer": {
+      "title": "Lianliankan Player Progress",
+      "description": "Live race progress owned strictly by the matching authenticated player with dedicated clear cooldown.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 40 },
+        "pairsLeft": { "type": "integer", "minimum": 0, "maximum": 48 },
+        "score": { "type": "integer", "minimum": 0, "maximum": 100000 },
+        "combo": { "type": "integer", "minimum": 0, "maximum": 48 },
+        "maxCombo": { "type": "integer", "minimum": 0, "maximum": 48 },
+        "attacksSent": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "finished": { "type": "boolean" },
+        "lastClearAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "displayName", "pairsLeft", "score", "combo",
+        "maxCombo", "attacksSent", "finished", "lastClearAt", "updatedAt"
+      ]
+    },
+    "LlkClear": {
+      "title": "Lianliankan Clear Log Entry",
+      "description": "Immutable append-only matched pair record coupled atomically with pairsLeft - 1.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "clearIndex": { "type": "integer", "minimum": 1, "maximum": 48 },
+        "aRow": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "aCol": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "bRow": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "bCol": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "iconId": { "type": "string", "maxLength": 40 },
+        "viaBomb": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "clearIndex", "aRow", "aCol", "bRow", "bCol", "iconId", "viaBomb", "createdAt"
+      ]
+    },
+    "LlkAttack": {
+      "title": "Lianliankan Disrupt Attack",
+      "description": "Immutable freeze/shuffle attack event coupled with sender attacksSent counter and 3-pair charge rule.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "maxLength": 128 },
+        "toUid": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["freeze", "shuffle"] },
+        "seq": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "kind", "seq", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/gomokuRooms/{roomCode}": {
+      "schema": "GomokuRoom",
+      "description": "Online 2P Gomoku room state"
+    },
+    "/gomokuRooms/{roomCode}/moves/{moveIndex}": {
+      "schema": "GomokuMove",
+      "description": "Append-only move log for a Gomoku room"
+    },
+    "/llkRooms/{roomCode}": {
+      "schema": "LlkRoom",
+      "description": "Online 2P Lianliankan Mode A mirrored-seed race room"
+    },
+    "/llkRooms/{roomCode}/players/{uid}": {
+      "schema": "LlkPlayer",
+      "description": "Per-player live race progress inside a Lianliankan room"
+    },
+    "/llkRooms/{roomCode}/clears/{clearId}": {
+      "schema": "LlkClear",
+      "description": "Append-only matched pair clear log for two-party verification"
+    },
+    "/llkRooms/{roomCode}/attacks/{attackId}": {
+      "schema": "LlkAttack",
+      "description": "Append-only QQ disrupt attack events inside a Lianliankan room"
+    }
+  }
+}

@@ -26,6 +26,7 @@ export type GameCategory = 'puzzle' | 'board' | 'arcade' | 'card';
 export interface GameShellProps {
   language: Language;
   muted: boolean;
+  isOnline?: boolean;
   onToggleMute: () => void;
   onBackToLobby: () => void;
 }

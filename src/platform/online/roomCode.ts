@@ -1,0 +1,77 @@
+import { BOARD_SIZE, type Cell, type GomokuBoard } from '../../games/gomoku/engine/gomoku';
+
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ROOM_CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$/;
+
+export function generateRoomCode(rng: () => number = Math.random): string {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    const idx = Math.floor(rng() * ROOM_CODE_ALPHABET.length) % ROOM_CODE_ALPHABET.length;
+    code += ROOM_CODE_ALPHABET[idx];
+  }
+  return code;
+}
+
+export function normalizeRoomCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+}
+
+export function isValidRoomCode(code: string): boolean {
+  return ROOM_CODE_REGEX.test(code);
+}
+
+export function sanitizeNickname(raw: string | null | undefined, fallback: string = '玩家'): string {
+  const cleaned = (raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 32);
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
+export function encodeGomokuBoard(board: GomokuBoard): string {
+  let out = '';
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = board[r]?.[c] ?? 0;
+      out += cell === 1 ? '1' : cell === 2 ? '2' : '0';
+    }
+  }
+  return out;
+}
+
+export function decodeGomokuBoard(flat: string): GomokuBoard {
+  const board: GomokuBoard = [];
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    const row: Cell[] = [];
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const ch = flat[r * BOARD_SIZE + c];
+      row.push(ch === '1' ? 1 : ch === '2' ? 2 : 0);
+    }
+    board.push(row);
+  }
+  return board;
+}
+
+export function emptyGomokuBoardFlat(): string {
+  return '0'.repeat(BOARD_SIZE * BOARD_SIZE);
+}
+
+export function readRoomCodeFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('room');
+  if (!raw) return null;
+  const normalized = normalizeRoomCode(raw);
+  return isValidRoomCode(normalized) ? normalized : null;
+}
+
+export function buildInviteUrl(gameRoute: string, roomCode: string): string {
+  if (typeof window === 'undefined') return `${gameRoute}?room=${roomCode}`;
+  return `${window.location.origin}${gameRoute}?room=${roomCode}`;
+}
+
+export function generateSeed(): number {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return (buf[0] % 2147483646) + 1;
+  }
+  return Math.floor(Math.random() * 2147483646) + 1;
+}

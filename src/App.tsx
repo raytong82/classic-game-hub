@@ -91,6 +91,7 @@ export default function App() {
             <ActiveComponent
               language={language}
               muted={muted}
+              isOnline={isOnline}
               onToggleMute={handleToggleMute}
               onBackToLobby={() => navigate('/')}
             />

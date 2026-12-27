@@ -35,15 +35,16 @@ Before implementing any change:
 1. **Extensible Hub Registry (`src/platform/registry.ts`)**: All **12** playable games (`lianliankan`, `gomoku`, `othello`, `memory`, `minesweeper`, `solitaire`, `freecell`, `spider`, `hearts`, `game2048`, `gemswap`, `sudoku`) live inside `GAME_REGISTRY` with unique `id` and `route`, loaded via `React.lazy`. Five Windows classics (`minesweeper`, `solitaire`, `freecell`, `spider`, `hearts`) set `windowsClassic: true`. `App.tsx` never imports game components directly.
 2. **100% Offline-Ready PWA (`vite-plugin-pwa`)**:
    - Never add external CDN `<link>` or `<script>` URLs (fonts, icons, scripts) that could break offline mode.
-   - `workbox.globPatterns` must cover `**/*.{js,css,html,svg,png,ico,webmanifest}` and keep `navigateFallbackDenylist: [/^\/__/]` for future Firebase compatibility.
+   - `workbox.globPatterns` must cover `**/*.{js,css,html,svg,png,ico,webmanifest}` and keep `navigateFallbackDenylist: [/^\/__/]` for Firebase Auth/OAuth reserved routes.
+   - Keep Firebase SDK imports strictly inside `src/platform/online/` and lazy-loaded `*OnlineView.tsx` components so `dist/assets/index-*.js` contains zero Firebase code and solo offline mode stays instant.
    - Keep `virtual:pwa-register` aliased to `src/test/pwaRegisterMock.ts` in `vitest.config.ts`.
-3. **Pure Game Engines & Shared Card Deck**: All board generation, AI, solver, and rule logic under `src/games/<id>/engine/` and `src/platform/cards/deck.ts` must remain 100% pure and React-free with unit tests.
+3. **Pure Game Engines & Shared Card Deck**: All board generation, AI, solver, and rule logic under `src/games/<id>/engine/`, `src/platform/cards/deck.ts`, and `src/platform/online/roomCode.ts` must remain 100% pure and React-free with unit tests.
 4. **No Percentage Padding on Tiles**: Never use CSS percentage padding (`p-[8%]`) on grid/positioned tiles because percentages resolve against the containing block width; compute px/rem padding instead.
 5. **Collision-Free Flat SVG Icons & Thumbnails**: Every SVG icon, card face, and lobby thumbnail uses pure flat primitives with **zero `<defs>` IDs**.
 6. **Lianliankan Specifics**: Playable cell `(r, c)` maps to padded `(r + 1, c + 1)`; `shuffleBoard()` constructively avoids deadlocks whenever `>= 2` tiles remain; `createSeededRng(seed)` provides deterministic Mulberry32 generation.
 7. **React StrictMode Safety**: Never trigger audio (`play*`), confetti, or `localStorage` writes inside React `setState` updater callbacks.
 8. **Bilingual Parity**: Every user-facing string supports both `zhTW` (default) and `en`.
-9. **100% On-Device Privacy & Zero Billing**: All offline scores stay in browser `localStorage` (`cgh_v1_*`). Never enable APIs or attach billing to a user's billed GCP project (e.g., `project-for-ray`).
+9. **On-Device Privacy, Zero Billing & Audited Rules**: All offline scores stay in browser `localStorage` (`cgh_v1_*`). Online 2P uses **only** the unbilled Spark project `classic-game-hub-7fa8f` (`billingEnabled: false`, `asia-east2`). Never touch billed projects (e.g., `project-for-ray`), never write user emails to Firestore, and always re-audit `firestore.rules` with `firebase-rules-auditor` (score `>= 4/5`) before releasing via `gcloud alpha firebase security-rules release`.
 10. **Mobile Overflow Guard**: Keep `document.documentElement.scrollWidth <= window.innerWidth` at `390px`. Wide boards/tables (`16×16` Minesweeper, 8-column FreeCell, 10-column Spider) must use `max-w-full overflow-x-auto`.
 
 ## Common Commands

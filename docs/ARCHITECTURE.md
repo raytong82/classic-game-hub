@@ -12,8 +12,8 @@ flowchart TD
   App --> PWA["useOfflinePwa() / Workbox SW"]
   Lobby --> Registry["src/platform/registry.ts (12 Games)"]
   App --> Registry
-  Registry --> G1["Lianliankan (+ seeded RNG + 60 SVGs)"]
-  Registry --> G2["Gomoku (15x15 AI + Local 2P)"]
+  Registry --> G1["Lianliankan (+ seeded RNG + Online 2P)"]
+  Registry --> G2["Gomoku (15x15 AI + Local + Online 2P)"]
   Registry --> G3["Othello (8x8 Alpha-Beta AI + 2P)"]
   Registry --> G4["Memory Flip (reuses 60 SVGs)"]
   Registry --> G5["Minesweeper [Windows]"]
@@ -24,13 +24,16 @@ flowchart TD
   Registry --> G10["2048 (3x3 / 4x4 / 5x5)"]
   Registry --> G11["Gem Swap (FX Overhaul)"]
   Registry --> G12["Sudoku (MRV Unique Generator)"]
+  G1 -. lazy .-> Online["src/platform/online/ (Firebase Auth + Firestore)"]
+  G2 -. lazy .-> Online
 ```
 
 ## 2. Full Offline PWA Caching Layer
 
 - Configured in `vite.config.ts` using `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`).
-- **Precache Scope**: `globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}']` guarantees EVERY lazy-loaded game chunk (**37 entries / 690.04 KiB**) is cached on install/first load.
-- **Navigation Fallback**: `navigateFallback: '/index.html'` with `navigateFallbackDenylist: [/^\/__/]` keeps SPA routes offline-ready while reserving `/__/` for future Firebase integration.
+- **Precache Scope**: `globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}']` guarantees EVERY lazy-loaded game chunk and online view chunk (**42 entries / 1207.70 KiB**) is cached on install/first load.
+- **Lazy Online Isolation**: Firebase SDK (`firebase@^11`) is dynamically isolated inside `OnlineAuthCard-*.js` (`472.19 kB` / `113.60 kB` gzip) and `*OnlineView-*.js`. The main `index-*.js` entry bundle (`306.48 kB` / `93.22 kB` gzip) contains zero Firebase code.
+- **Navigation Fallback**: `navigateFallback: '/index.html'` with `navigateFallbackDenylist: [/^\/__/]` keeps SPA routes offline-ready while reserving `/__/` for Firebase Auth/OAuth reserved paths.
 - **No External Dependencies**: Zero external fonts, CDNs, or third-party scripts exist in `index.html` or `src/`.
 - **Update Hygiene**: `vercel.json` serves `/sw.js` and `/manifest.webmanifest` with `Cache-Control: public, max-age=0, must-revalidate`.
 - **Testing**: `vitest.config.ts` aliases `virtual:pwa-register` to `src/test/pwaRegisterMock.ts`.
@@ -38,6 +41,12 @@ flowchart TD
 ## 3. Shared Modules & Game Engine Overview
 
 Shared playing card infrastructure lives in `src/platform/cards/` (`deck.ts` pure deck/PRNG utilities and `PlayingCard.tsx` flat high-contrast UI with optional 4-color styling and compact stacked strip).
+
+Online room infrastructure lives in `src/platform/online/`:
+- `roomCode.ts` (pure, tested): Room code generation/validation (`^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$`), invite URLs (`?room=`), Gomoku board flat codec, nickname sanitization.
+- `firebaseClient.ts`: Initializes Firebase App, Auth (`signInWithPopup` Google provider with `127.0.0.1` → `localhost` redirect guard), and Firestore Native `(default)` from `firebase-applet-config.json`.
+- `OnlineAuthCard.tsx`: Bilingual Google Sign-In prompt with embedded-preview external browser fallback link.
+- `gomokuService.ts` / `llkService.ts`: Atomic batched room/move/clear/attack writes, collision retries, and two-party `pending_outcome` verification helpers.
 
 Every game under `src/games/<id>/engine/` is pure TypeScript, React-free, and unit-tested:
 - **`lianliankan/engine/`**: Padded `<= 2`-turn pathfinder, constructive deadlock-free shuffle, 7 QQ shift rules, and deterministic Mulberry32 `createSeededRng(seed)`.
@@ -55,7 +64,7 @@ Every game under `src/games/<id>/engine/` is pure TypeScript, React-free, and un
 
 ## 4. Persistence Schema (`localStorage`)
 
-All records stay strictly on-device under prefix `cgh_v1_`:
+All offline records stay strictly on-device under prefix `cgh_v1_`:
 
 | Key | Purpose |
 | --- | --- |
@@ -75,5 +84,11 @@ All records stay strictly on-device under prefix `cgh_v1_`:
 | `cgh_v1_gemswap_reduced_fx` | Persisted Reduced FX / 精簡特效 preference (`boolean`) |
 | `cgh_v1_sudoku_records` | Fastest clear time, wins, played per difficulty |
 
-## 5. Online Multiplayer Plan
-See [MULTIPLAYER_FEASIBILITY.md](MULTIPLAYER_FEASIBILITY.md) for the adopted zero-billing Firebase Spark architecture and 3-step setup guide.
+## 5. Online Multiplayer Architecture (`v0.4.0`)
+
+- **Project**: `classic-game-hub-7fa8f` (`billingEnabled: false`, Spark free tier), Firestore Native `(default)` in `asia-east2` (Hong Kong, `freeTier: true`), Web App ID `1:393117603283:web:738d4ca4308fe176d9cb26`.
+- **Collections** (defined in `firebase-blueprint.json`, protected by `firestore.rules`):
+  - `/gomokuRooms/{roomCode}` + immutable `/moves/{moveIndex}`
+  - `/llkRooms/{roomCode}` + `/players/{uid}` + immutable `/clears/{uid}_{clearIndex}` + immutable `/attacks/{fromUid}_{seq}`
+- **Security Posture**: Independently audited (`firebase-rules-auditor` R3: **4/5**, ruleset `70ea7131-55fd-4a1e-95d3-e7b993cf97e6`). Zero unauthenticated access, zero PII stored in Firestore, atomic room/player creation & cleanup, dedicated `lastClearAt` (+200ms) & attack (1000ms) cooldowns, exact 180s expiry boundaries, combo-scaled score caps, and two-party `pending_outcome` verification.
+- See [MULTIPLAYER_FEASIBILITY.md](MULTIPLAYER_FEASIBILITY.md) for the feasibility study and trade-offs.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
   playAutoShuffle,
@@ -14,7 +14,12 @@ import {
   unlockAudio,
 } from '../../platform/audio';
 import { t } from '../../platform/i18n';
+import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
+
+const LianliankanOnlineView = lazy(() =>
+  import('./online/LianliankanOnlineView').then((m) => ({ default: m.LianliankanOnlineView })),
+);
 import {
   DIFFICULTY_CONFIGS,
   getCampaignShiftMode,
@@ -79,7 +84,7 @@ function cloneInitialItems(difficulty: DifficultyId): ItemCounts {
   return { ...DIFFICULTY_CONFIGS[difficulty].initialItems };
 }
 
-export function LianliankanGame({ language, muted, onBackToLobby }: GameShellProps) {
+export function LianliankanGame({ language, muted, isOnline = true, onBackToLobby }: GameShellProps) {
   const [records, setRecords] = useState<LianliankanRecords>(() => readRecords());
   const [playMode, setPlayMode] = useState<PlayMode>('quick');
   const [difficulty, setDifficulty] = useState<DifficultyId>('easy');
@@ -94,6 +99,9 @@ export function LianliankanGame({ language, muted, onBackToLobby }: GameShellPro
   const [paused, setPaused] = useState<boolean>(false);
   const [setupOpen, setSetupOpen] = useState<boolean>(false);
   const [recordsOpen, setRecordsOpen] = useState<boolean>(false);
+  const [onlineOpen, setOnlineOpen] = useState<boolean>(
+    () => Boolean(readRoomCodeFromUrl()) && isOnline,
+  );
 
   const [score, setScore] = useState<number>(0);
   const [combo, setCombo] = useState<number>(0);
@@ -133,7 +141,7 @@ export function LianliankanGame({ language, muted, onBackToLobby }: GameShellPro
 
   const diffCfg = DIFFICULTY_CONFIGS[difficulty];
   const pairsLeft = Math.floor(countRemainingTiles(board) / 2);
-  const modalsOpen = setupOpen || recordsOpen;
+  const modalsOpen = setupOpen || recordsOpen || onlineOpen;
   const activeTicking = phase === 'playing' && !paused && !modalsOpen;
 
   const clearPendingTimers = useCallback(() => {
@@ -599,11 +607,26 @@ export function LianliankanGame({ language, muted, onBackToLobby }: GameShellPro
         maxTime={diffCfg.baseTimeSeconds}
         elapsedSeconds={elapsedSeconds}
         paused={paused}
+        isOnline={isOnline}
         onTogglePause={handleTogglePause}
         onOpenSetup={() => setSetupOpen(true)}
         onOpenRecords={() => {
           setRecords(readRecords());
           setRecordsOpen(true);
+        }}
+        onOpenOnline={() => {
+          unlockAudio();
+          if (!isOnline) {
+            showToast(
+              language === 'zhTW'
+                ? '目前為離線模式，線上雙人對戰需要網路連線（單機可離線玩）'
+                : 'Offline mode — internet required for Online 2P (solo stays offline)',
+              'warn',
+            );
+            return;
+          }
+          setPaused(true);
+          setOnlineOpen(true);
         }}
         onRestart={handleRestart}
         onChangeIconPack={(pack) => setIconPack(pack)}
@@ -683,6 +706,30 @@ export function LianliankanGame({ language, muted, onBackToLobby }: GameShellPro
           onReset={() => setRecords(clearRecords())}
           onClose={() => setRecordsOpen(false)}
         />
+      ) : null}
+
+      {onlineOpen ? (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-sky-50/90 p-6">
+              <div className="rounded-2xl border border-sky-200 bg-white px-6 py-4 text-sm font-bold text-sky-700 shadow-md">
+                {language === 'zhTW' ? '載入線上對戰模組中…' : 'Loading Online 2P…'}
+              </div>
+            </div>
+          }
+        >
+          <LianliankanOnlineView
+            language={language}
+            muted={muted}
+            iconPack={iconPack}
+            initialDifficulty={difficulty}
+            initialShiftMode={shiftMode}
+            onClose={() => {
+              setOnlineOpen(false);
+              setPaused(false);
+            }}
+          />
+        </Suspense>
       ) : null}
 
       {phase !== 'playing' && !modalsOpen ? (
