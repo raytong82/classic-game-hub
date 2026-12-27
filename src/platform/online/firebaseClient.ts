@@ -28,11 +28,9 @@ export interface FirestoreErrorInfo {
   path: string | null;
   authInfo: {
     userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
     tenantId?: string | null;
-    providerInfo: { providerId?: string | null; email?: string | null }[];
+    providerIds: string[];
   };
 }
 
@@ -48,15 +46,9 @@ export function handleFirestoreError(
     path,
     authInfo: {
       userId: u?.uid,
-      email: u?.email,
-      emailVerified: u?.emailVerified,
       isAnonymous: u?.isAnonymous,
       tenantId: u?.tenantId,
-      providerInfo:
-        u?.providerData?.map((p) => ({
-          providerId: p.providerId,
-          email: p.email,
-        })) ?? [],
+      providerIds: u?.providerData?.map((p) => p.providerId) ?? [],
     },
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));

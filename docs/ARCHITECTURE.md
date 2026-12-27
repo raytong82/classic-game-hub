@@ -14,9 +14,9 @@ flowchart TD
   App --> Registry
   Registry --> G1["Lianliankan (+ seeded RNG + Online 2P)"]
   Registry --> G2["Gomoku (15x15 AI + Local + Online 2P)"]
-  Registry --> G3["Othello (8x8 Alpha-Beta AI + 2P)"]
-  Registry --> G4["Memory Flip (reuses 60 SVGs)"]
-  Registry --> G5["Minesweeper [Windows]"]
+  Registry --> G3["Othello (8x8 AI + Local + Online 2P)"]
+  Registry --> G4["Memory Flip (Solo + Local + Online 2P)"]
+  Registry --> G5["Minesweeper [Windows] (+ Flags Local/Online 2P)"]
   Registry --> G6["Klondike Solitaire [Windows]"]
   Registry --> G7["FreeCell [Windows]"]
   Registry --> G8["Spider Solitaire [Windows]"]
@@ -26,13 +26,16 @@ flowchart TD
   Registry --> G12["Sudoku (MRV Unique Generator)"]
   G1 -. lazy .-> Online["src/platform/online/ (Firebase Auth + Firestore)"]
   G2 -. lazy .-> Online
+  G3 -. lazy .-> Online
+  G4 -. lazy .-> Online
+  G5 -. lazy .-> Online
 ```
 
 ## 2. Full Offline PWA Caching Layer
 
 - Configured in `vite.config.ts` using `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`).
-- **Precache Scope**: `globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}']` guarantees EVERY lazy-loaded game chunk and online view chunk (**42 entries / 1207.70 KiB**) is cached on install/first load.
-- **Lazy Online Isolation**: Firebase SDK (`firebase@^11`) is dynamically isolated inside `OnlineAuthCard-*.js` (`472.19 kB` / `113.60 kB` gzip) and `*OnlineView-*.js`. The main `index-*.js` entry bundle (`306.48 kB` / `93.22 kB` gzip) contains zero Firebase code.
+- **Precache Scope**: `globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}']` guarantees EVERY lazy-loaded game chunk and online view chunk (**48 entries / 1295.93 KiB**) is cached on install/first load.
+- **Lazy Online Isolation**: Firebase SDK (`firebase@^11`) is dynamically isolated inside `OnlineAuthCard-*.js` (`472.08 kB` / `113.58 kB` gzip) and all 5 `*OnlineView-*.js` chunks. The main `index-*.js` entry bundle (`306.80 kB` / `93.16 kB` gzip) contains zero Firebase code.
 - **Navigation Fallback**: `navigateFallback: '/index.html'` with `navigateFallbackDenylist: [/^\/__/]` keeps SPA routes offline-ready while reserving `/__/` for Firebase Auth/OAuth reserved paths.
 - **No External Dependencies**: Zero external fonts, CDNs, or third-party scripts exist in `index.html` or `src/`.
 - **Update Hygiene**: `vercel.json` serves `/sw.js` and `/manifest.webmanifest` with `Cache-Control: public, max-age=0, must-revalidate`.
@@ -43,17 +46,17 @@ flowchart TD
 Shared playing card infrastructure lives in `src/platform/cards/` (`deck.ts` pure deck/PRNG utilities and `PlayingCard.tsx` flat high-contrast UI with optional 4-color styling and compact stacked strip).
 
 Online room infrastructure lives in `src/platform/online/`:
-- `roomCode.ts` (pure, tested): Room code generation/validation (`^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$`), invite URLs (`?room=`), Gomoku board flat codec, nickname sanitization.
-- `firebaseClient.ts`: Initializes Firebase App, Auth (`signInWithPopup` Google provider with `127.0.0.1` → `localhost` redirect guard), and Firestore Native `(default)` from `firebase-applet-config.json`.
+- `roomCode.ts` (pure, tested): CSPRNG 6-char room code generation/validation (`^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$`), invite URLs (`?room=`), Gomoku/Othello board flat codecs, Memory matched-mask helper, nickname sanitization.
+- `firebaseClient.ts`: Initializes Firebase App, Auth (`signInWithPopup` Google provider with `127.0.0.1` → `localhost` redirect guard), and Firestore Native `(default)` from `firebase-applet-config.json`. Console errors omit user email fields.
 - `OnlineAuthCard.tsx`: Bilingual Google Sign-In prompt with embedded-preview external browser fallback link.
-- `gomokuService.ts` / `llkService.ts`: Atomic batched room/move/clear/attack writes, collision retries, and two-party `pending_outcome` verification helpers.
+- `gomokuService.ts`, `llkService.ts`, `othelloService.ts`, `memoryService.ts`, `mineFlagsService.ts`: Atomic batched room/move/turn/clear/attack writes, collision retries, `lastMoveBy` tracking, terminal `dispute*`/`reject*` → `void`/`disputed` helpers, and two-party `pending_outcome` verification helpers.
 
 Every game under `src/games/<id>/engine/` is pure TypeScript, React-free, and unit-tested:
-- **`lianliankan/engine/`**: Padded `<= 2`-turn pathfinder, constructive deadlock-free shuffle, 7 QQ shift rules, and deterministic Mulberry32 `createSeededRng(seed)`.
+- **`lianliankan/engine/`**: Padded `<= 2`-turn pathfinder, constructive deadlock-free shuffle, 7 QQ shift rules, deterministic Mulberry32 `createSeededRng(seed)`, and **`onlineReplay.ts`** (`deriveLlkShuffleRng` + `replayLlkClears` supporting full-clear, partial/zero timeout prefix replay, shuffle timestamp ordering, bomb cap, and score ceiling checks).
 - **`gomoku/engine/gomoku.ts`**: 4-axis pattern evaluator with 3-difficulty AI (depth-2 alpha-beta on Hard).
 - **`othello/engine/othello.ts`**: Legal flip finder, positional/mobility/endgame evaluator, and depth-3 alpha-beta Hard AI.
 - **`memory/engine/memory.ts`**: Balanced pair deck reusing the 60 flat SVG icons, star rating, and hint finder.
-- **`minesweeper/engine/minesweeper.ts`**: 3×3 safe first-click mine placement, BFS flood-fill, chord reveal, flag toggling, and safe hints.
+- **`minesweeper/engine/minesweeper.ts` & `mineFlags.ts`**: Solo 3×3 safe first-click placement + BFS flood-fill + chord reveal; **`mineFlags.ts`** pure seeded MSN-style Flags duel engine (`10×10`/19 mines & `16×16`/51 mines), mask codec, and `replayMineFlagsMoves`.
 - **`solitaire/engine/solitaire.ts`**: Draw 1/Draw 3 stock recycling, alternating-color tableau validation, smart tap move, and auto-complete stepper.
 - **`freecell/engine/freecell.ts`**: Seeded Deal # generator, supermove capacity formula `(1 + emptyFree) * 2^usableEmptyCascades`, and safe foundation auto-collect.
 - **`spider/engine/spider.ts`**: 104-card 1/2/4-suit deal, same-suit movable run checker, empty-column deal guard, and auto K→A run extraction.
@@ -84,11 +87,15 @@ All offline records stay strictly on-device under prefix `cgh_v1_`:
 | `cgh_v1_gemswap_reduced_fx` | Persisted Reduced FX / 精簡特效 preference (`boolean`) |
 | `cgh_v1_sudoku_records` | Fastest clear time, wins, played per difficulty |
 
-## 5. Online Multiplayer Architecture (`v0.4.0`)
+## 5. Online Multiplayer Architecture (`v0.5.0`)
 
 - **Project**: `classic-game-hub-7fa8f` (`billingEnabled: false`, Spark free tier), Firestore Native `(default)` in `asia-east2` (Hong Kong, `freeTier: true`), Web App ID `1:393117603283:web:738d4ca4308fe176d9cb26`.
 - **Collections** (defined in `firebase-blueprint.json`, protected by `firestore.rules`):
   - `/gomokuRooms/{roomCode}` + immutable `/moves/{moveIndex}`
-  - `/llkRooms/{roomCode}` + `/players/{uid}` + immutable `/clears/{uid}_{clearIndex}` + immutable `/attacks/{fromUid}_{seq}`
-- **Security Posture**: Independently audited (`firebase-rules-auditor` R3: **4/5**, ruleset `70ea7131-55fd-4a1e-95d3-e7b993cf97e6`). Zero unauthenticated access, zero PII stored in Firestore, atomic room/player creation & cleanup, dedicated `lastClearAt` (+200ms) & attack (1000ms) cooldowns, exact 180s expiry boundaries, combo-scaled score caps, and two-party `pending_outcome` verification.
+  - `/llkRooms/{roomCode}` + `/players/{uid}` + immutable `/clears/{uid}_{clearIndex}` (with `shufflesBefore`) + immutable `/attacks/{fromUid}_{seq}`
+  - `/othelloRooms/{roomCode}` + immutable `/moves/{turnIndex}` (`lastMoveBy`, `+20/-19` flip bounds)
+  - `/memoryRooms/{roomCode}` + immutable `/turns/{turnIndex}` (`matchedMask`, `lastFlipBy`)
+  - `/mineFlagsRooms/{roomCode}` + immutable `/moves/{moveIndex}` (`revealedMask`, `lastMoveBy`)
+- **Security Posture**: Independently audited (`firebase-rules-auditor` v0.5.0 R4: **4/5**, ruleset `b27a7f07-ce67-42c8-8a71-4130cfdc0b92`). Zero unauthenticated access, zero PII stored or logged, atomic room/log creation, dedicated cooldowns, unified terminal `completed`/`void`/`disputed` rejection & active-dispute flow across all 5 games, `liveVerifyPending` async race guards with primitive effect deps & retries, and two-party `pending_outcome` replay verification (including LLK `'cleared'` and `'timeout'` clear prefixes with `bombsUsed` + 10s combo-continuity ceiling + shuffle timestamp ordering).
+- **Prototype Caveat**: Under Spark client-direct rules with no backend Admin SDK, `llkRooms`, `memoryRooms`, and `mineFlagsRooms` expose `seed` to room participants for local rendering and replay verification. Intended strictly for casual friend play only; move hidden state and authoritative adjudication to Cloud Functions / Durable Objects before broad public or ranked launch.
 - See [MULTIPLAYER_FEASIBILITY.md](MULTIPLAYER_FEASIBILITY.md) for the feasibility study and trade-offs.

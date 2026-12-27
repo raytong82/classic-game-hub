@@ -45,11 +45,11 @@ classic-game-hub/
 │   ├── platform/                  # registry, i18n, audio, storage, cards/, online/ (Firebase), offline PWA hook, types
 │   ├── test/                      # Vitest setup + virtual:pwa-register mock
 │   └── games/
-│       ├── lianliankan/           # QQ-style Lianliankan + seeded RNG + 60 SVGs + online/ (Mode A race)
+│       ├── lianliankan/           # QQ-style Lianliankan + seeded RNG + onlineReplay.ts + 60 SVGs + online/
 │       ├── gomoku/                # 15×15 Gomoku (AI + Local 2P + online/ 2P)
-│       ├── othello/               # 8×8 Othello / Reversi (Easy/Normal/Hard alpha-beta AI + 2P)
-│       ├── memory/                # Memory Flip (reuses flat SVG packs)
-│       ├── minesweeper/           # Windows Classic: Minesweeper (9×9, 12×12, 16×16)
+│       ├── othello/               # 8×8 Othello / Reversi (AI + Local 2P + online/ 2P)
+│       ├── memory/                # Memory Flip (Solo + Local 2P + online/ 2P, 60 SVGs)
+│       ├── minesweeper/           # Windows Classic: Minesweeper + Flags Local/Online 2P (mineFlags.ts)
 │       ├── solitaire/             # Windows Classic: Klondike Solitaire (Draw 1/3, Auto-Complete)
 │       ├── freecell/              # Windows Classic: FreeCell (Deal #, supermove, auto-collect)
 │       ├── spider/                # Windows Classic: Spider Solitaire (1/2/4 suits, 10 columns)
@@ -59,8 +59,8 @@ classic-game-hub/
 │       └── sudoku/                # Unique-solution 9×9 Sudoku with Notes
 ├── .firebaserc                    # Binds unbilled Spark project classic-game-hub-7fa8f
 ├── firebase-applet-config.json    # Firebase Web App SDK config (public client identifiers)
-├── firebase-blueprint.json        # Firestore collections & schema blueprint
-├── firestore.rules                # Audited Firestore Security Rules (R3: 4/5)
+├── firebase-blueprint.json        # Firestore collections & schema blueprint (5 rooms + subcollections)
+├── firestore.rules                # Audited Firestore Security Rules (v0.5.0 R4: 4/5)
 ├── AGENTS.md                      # AI agent rules & invariants
 ├── CONTRIBUTING.md                # This guide
 ├── PROGRESS.md                    # Milestone tracker & roadmap

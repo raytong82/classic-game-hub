@@ -195,3 +195,19 @@ type ServerMsg =
   - 主要防護：未登入拒絕存取、零 PII 儲存（僅暱稱）、房間成員限定讀取／列表、原子化開房與刪房（防孤立 `players` 文件）、獨立 `lastClearAt` (+200ms) 與攻擊 `1000ms` 冷卻、精確 `180s` 伺服器時鐘逾時邊界、連擊階梯式分數上限、`pending_outcome` 雙邊勝負驗證與不可竄改的 `/moves`、`/clears`、`/attacks` 日誌。
   - **Prototype 備註（R3 Minor 項目）**：在無 Admin SDK 後端的 Spark 純前端架構下，連連看 `viaBomb` 上限、逾時結算與種子隨機性無法進行伺服器端完整重播仲裁；目前適合親友休閒對戰，若未來開放大規模公開排名賽，建議改用 Cloud Functions 或 Cloudflare Durable Objects 作為權威仲裁層。
 
+---
+
+## 10. `v0.5.0` 第一波雙人擴充與安全加固紀錄（2026-12-27）
+
+- **新增雙人模式（共用 `classic-game-hub-7fa8f` Spark 零扣費架構）**：
+  - **黑白棋線上雙人**（`othelloRooms` + `/moves`）：支援自動讓手、和棋提議、認輸、`+20/-19` 翻子上下界與 `lastMoveBy` 即時重播驗證。
+  - **記憶翻翻樂本機／線上雙人**（`memoryRooms` + `/turns`）：共用 60 款扁平 SVG、配對成功連翻、`matchedMask` 零讀取一致性檢查與 `/turns` 完整重播驗證。
+  - **掃雷搶旗本機／線上雙人**（`mineFlagsRooms` + `/moves`）：MSN 經典 `10×10`（19 雷先搶 10）／`16×16`（51 雷先搶 26）、踩雷 +1 分連踩、`revealedMask` 零讀取檢查與安全展開重播驗證。
+- **統一安全強化**：
+  - **終止式爭議流程（`void`/`disputed`）**：所有 5 款線上遊戲（含五子棋）於 `pending_outcome` 驗證失敗或主動檢舉異常時，皆終止於 `completed` / `winner: 'void'`（或 `winnerId: 'void'`）/ `endReason: 'disputed'`，杜絕駁回後死鎖與抹除勝局攻擊。
+  - **連連看確定性重播與雙邊逾時驗證**：新增 `src/games/lianliankan/engine/onlineReplay.ts`（`deriveLlkShuffleRng` + `replayLlkClears`，7 項單元測試通過）、`shufflesBefore`（`0..12`）、`bombsUsed`（`0..1`）、10 秒伺服器連擊連續上限（本機 9 秒提前重置）、干擾重列攻擊時間戳排序，並將 180 秒逾時改經 `pending_outcome`（`pendingEndReason: 'timeout'`）重播驗證雙方 `/clears` 前綴（棄置滿 15 秒則作廢）。
+  - **非同步競態與隱私強化**：`OthelloOnlineView` 與 `MineFlagsOnlineView` 加入 `liveVerifyPending` 鎖定、精簡依賴陣列與暫時落後重試；`generateRoomCode` 改用 `crypto.getRandomValues`；`handleFirestoreError` 移除主控台錯誤中的 Email 欄位。
+- **獨立安全審查與發布**：
+  - `firebase-rules-auditor` 四輪審查：R1 (`3/5`) → R2 (`3/5`) → R3 (`3/5`) → **R4 (`4/5`，0 Critical / 0 Major / 0 Moderate，僅 Minor 項目)**。
+  - 已發布並驗證啟用 ruleset：`projects/classic-game-hub-7fa8f/rulesets/b27a7f07-ce67-42c8-8a71-4130cfdc0b92`（`2026-12-27T05:31:10.384990Z`）。
+- **Prototype 限制聲明**：在 Spark 純前端無 Admin SDK 的架構下，`llkRooms`、`memoryRooms` 與 `mineFlagsRooms` 需將 `seed` 提供給同房玩家以利本機重建與驗證棋盤，且雙方皆具備作廢爭議權（不會竊取勝局）。**僅適合親友休閒同樂**；未來若需公開配對或排名競賽，請將種子與權威仲裁遷移至 Cloud Functions 或 Cloudflare Durable Objects。

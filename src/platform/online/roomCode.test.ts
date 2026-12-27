@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyBoard } from '../../games/gomoku/engine/gomoku';
+import { createInitialOthelloBoard } from '../../games/othello/engine/othello';
 import {
+  applyMemoryMaskMatch,
   decodeGomokuBoard,
+  decodeOthelloBoard,
   emptyGomokuBoardFlat,
+  emptyMemoryMask,
   encodeGomokuBoard,
+  encodeOthelloBoard,
   generateRoomCode,
+  initialOthelloBoardFlat,
   isValidRoomCode,
   normalizeRoomCode,
   sanitizeNickname,
@@ -49,5 +55,35 @@ describe('online roomCode & serialization helpers', () => {
     expect(flat[224]).toBe('1');
 
     expect(decodeGomokuBoard(flat)).toEqual(board);
+  });
+
+  it('round-trips 8x8 Othello initial board serialization', () => {
+    const initial = createInitialOthelloBoard();
+    const flat = initialOthelloBoardFlat();
+    expect(flat.length).toBe(64);
+    expect(flat).toBe(encodeOthelloBoard(initial));
+    expect(decodeOthelloBoard(flat)).toEqual(initial);
+    expect(flat[3 * 8 + 3]).toBe('2');
+    expect(flat[3 * 8 + 4]).toBe('1');
+    expect(flat[4 * 8 + 3]).toBe('1');
+    expect(flat[4 * 8 + 4]).toBe('2');
+  });
+
+  it('creates empty Memory masks and splices matched pairs cleanly', () => {
+    expect(emptyMemoryMask('easy')).toBe('0'.repeat(12));
+    expect(emptyMemoryMask('normal')).toBe('0'.repeat(16));
+    expect(emptyMemoryMask('hard')).toBe('0'.repeat(24));
+
+    const start = emptyMemoryMask('easy');
+    const afterP1 = applyMemoryMaskMatch(start, 2, 9, '1');
+    expect(afterP1.length).toBe(12);
+    expect(afterP1[2]).toBe('1');
+    expect(afterP1[9]).toBe('1');
+    expect(afterP1[0]).toBe('0');
+
+    const afterP2 = applyMemoryMaskMatch(afterP1, 0, 11, '2');
+    expect(afterP2[0]).toBe('2');
+    expect(afterP2[11]).toBe('2');
+    expect(afterP2[2]).toBe('1');
   });
 });

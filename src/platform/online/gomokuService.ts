@@ -25,7 +25,7 @@ import {
 
 export type GomokuRoomStatus = 'waiting' | 'active' | 'pending_outcome' | 'completed';
 export type GomokuSidePref = 'black' | 'white' | 'random';
-export type GomokuEndReason = '' | 'win' | 'draw' | 'resignation';
+export type GomokuEndReason = '' | 'win' | 'draw' | 'resignation' | 'disputed';
 
 export interface GomokuRoomDoc {
   roomCode: string;
@@ -244,7 +244,10 @@ export async function confirmGomokuOutcome(
 export async function rejectGomokuOutcome(roomCode: string): Promise<void> {
   try {
     await updateDoc(doc(db, 'gomokuRooms', roomCode), {
-      status: 'active',
+      status: 'completed',
+      winner: 'void',
+      endReason: 'disputed',
+      drawOfferBy: '',
       pendingClaimBy: '',
       pendingWinner: '',
       pendingEndReason: '',

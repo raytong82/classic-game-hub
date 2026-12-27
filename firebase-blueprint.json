@@ -24,7 +24,7 @@
         "pendingWinner": { "type": "string", "maxLength": 128 },
         "pendingEndReason": { "type": "string", "enum": ["", "win", "draw"] },
         "winner": { "type": "string", "maxLength": 128 },
-        "endReason": { "type": "string", "enum": ["", "win", "draw", "resignation"] },
+        "endReason": { "type": "string", "enum": ["", "win", "draw", "resignation", "disputed"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -71,9 +71,9 @@
         "guestName": { "type": "string", "maxLength": 40 },
         "pendingClaimBy": { "type": "string", "maxLength": 128 },
         "pendingWinner": { "type": "string", "maxLength": 128 },
-        "pendingEndReason": { "type": "string", "enum": ["", "cleared"] },
+        "pendingEndReason": { "type": "string", "enum": ["", "cleared", "timeout"] },
         "winnerId": { "type": "string", "maxLength": 128 },
-        "endReason": { "type": "string", "enum": ["", "cleared", "resignation", "timeout"] },
+        "endReason": { "type": "string", "enum": ["", "cleared", "resignation", "timeout", "disputed"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "startedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -96,6 +96,7 @@
         "score": { "type": "integer", "minimum": 0, "maximum": 100000 },
         "combo": { "type": "integer", "minimum": 0, "maximum": 48 },
         "maxCombo": { "type": "integer", "minimum": 0, "maximum": 48 },
+        "bombsUsed": { "type": "integer", "minimum": 0, "maximum": 1 },
         "attacksSent": { "type": "integer", "minimum": 0, "maximum": 10 },
         "finished": { "type": "boolean" },
         "lastClearAt": { "type": "string", "format": "date-time" },
@@ -103,7 +104,7 @@
       },
       "required": [
         "uid", "displayName", "pairsLeft", "score", "combo",
-        "maxCombo", "attacksSent", "finished", "lastClearAt", "updatedAt"
+        "maxCombo", "bombsUsed", "attacksSent", "finished", "lastClearAt", "updatedAt"
       ]
     },
     "LlkClear": {
@@ -119,10 +120,11 @@
         "bCol": { "type": "integer", "minimum": 0, "maximum": 11 },
         "iconId": { "type": "string", "maxLength": 40 },
         "viaBomb": { "type": "boolean" },
+        "shufflesBefore": { "type": "integer", "minimum": 0, "maximum": 12 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "uid", "clearIndex", "aRow", "aCol", "bRow", "bCol", "iconId", "viaBomb", "createdAt"
+        "uid", "clearIndex", "aRow", "aCol", "bRow", "bCol", "iconId", "viaBomb", "shufflesBefore", "createdAt"
       ]
     },
     "LlkAttack": {
@@ -137,6 +139,181 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["fromUid", "toUid", "kind", "seq", "createdAt"]
+    },
+    "OthelloRoom": {
+      "title": "Othello Online Room",
+      "description": "Turn-based 8x8 Othello/Reversi match state between two authenticated players.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
+        "status": { "type": "string", "enum": ["waiting", "active", "pending_outcome", "completed"] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 40 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "blackId": { "type": "string", "maxLength": 128 },
+        "whiteId": { "type": "string", "maxLength": 128 },
+        "hostSidePref": { "type": "string", "enum": ["black", "white", "random"] },
+        "turn": { "type": "string", "enum": ["black", "white"] },
+        "boardFlat": { "type": "string", "pattern": "^[012]{64}$", "maxLength": 64 },
+        "blackCount": { "type": "integer", "minimum": 0, "maximum": 64 },
+        "whiteCount": { "type": "integer", "minimum": 0, "maximum": 64 },
+        "lastMoveRow": { "type": "integer", "minimum": -1, "maximum": 7 },
+        "lastMoveCol": { "type": "integer", "minimum": -1, "maximum": 7 },
+        "lastMovePassed": { "type": "boolean" },
+        "lastMoveBy": { "type": "string", "maxLength": 128 },
+        "moveCount": { "type": "integer", "minimum": 0, "maximum": 60 },
+        "turnCount": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "drawOfferBy": { "type": "string", "maxLength": 128 },
+        "pendingClaimBy": { "type": "string", "maxLength": 128 },
+        "pendingWinner": { "type": "string", "maxLength": 128 },
+        "pendingEndReason": { "type": "string", "enum": ["", "win", "draw"] },
+        "winner": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "enum": ["", "win", "draw", "resignation", "disputed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "status", "hostId", "hostName", "guestId", "guestName",
+        "blackId", "whiteId", "hostSidePref", "turn", "boardFlat",
+        "blackCount", "whiteCount", "lastMoveRow", "lastMoveCol", "lastMovePassed", "lastMoveBy",
+        "moveCount", "turnCount", "drawOfferBy",
+        "pendingClaimBy", "pendingWinner", "pendingEndReason",
+        "winner", "endReason", "createdAt", "updatedAt"
+      ]
+    },
+    "OthelloMove": {
+      "title": "Othello Move Entry",
+      "description": "Immutable move or pass record paired atomically with an OthelloRoom turnCount + 1 update.",
+      "type": "object",
+      "properties": {
+        "turnIndex": { "type": "integer", "minimum": 0, "maximum": 119 },
+        "row": { "type": "integer", "minimum": -1, "maximum": 7 },
+        "col": { "type": "integer", "minimum": -1, "maximum": 7 },
+        "disc": { "type": "integer", "enum": [1, 2] },
+        "passed": { "type": "boolean" },
+        "playerId": { "type": "string", "maxLength": 128 },
+        "boardFlatAfter": { "type": "string", "pattern": "^[012]{64}$", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["turnIndex", "row", "col", "disc", "passed", "playerId", "boardFlatAfter", "createdAt"]
+    },
+    "MemoryRoom": {
+      "title": "Memory Flip Online Room",
+      "description": "Turn-based shared-board Memory Flip match between two authenticated players.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
+        "status": { "type": "string", "enum": ["waiting", "active", "pending_outcome", "completed"] },
+        "difficulty": { "type": "string", "enum": ["easy", "normal", "hard"] },
+        "iconPack": { "type": "string", "enum": ["classic", "animals", "symbols"] },
+        "seed": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "totalPairs": { "type": "integer", "enum": [6, 8, 12] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 40 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "p1Id": { "type": "string", "maxLength": 128 },
+        "p2Id": { "type": "string", "maxLength": 128 },
+        "hostSidePref": { "type": "string", "enum": ["p1", "p2", "random"] },
+        "turn": { "type": "string", "enum": ["p1", "p2"] },
+        "matchedMask": { "type": "string", "pattern": "^[012]{12,24}$", "maxLength": 24 },
+        "p1Score": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "p2Score": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "matchedPairs": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "lastFlipA": { "type": "integer", "minimum": -1, "maximum": 23 },
+        "lastFlipB": { "type": "integer", "minimum": -1, "maximum": 23 },
+        "lastFlipMatched": { "type": "boolean" },
+        "lastFlipBy": { "type": "string", "maxLength": 128 },
+        "turnCount": { "type": "integer", "minimum": 0, "maximum": 200 },
+        "pendingClaimBy": { "type": "string", "maxLength": 128 },
+        "pendingWinner": { "type": "string", "maxLength": 128 },
+        "pendingEndReason": { "type": "string", "enum": ["", "win", "draw"] },
+        "winner": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "enum": ["", "win", "draw", "resignation", "disputed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "status", "difficulty", "iconPack", "seed", "totalPairs",
+        "hostId", "hostName", "guestId", "guestName", "p1Id", "p2Id", "hostSidePref",
+        "turn", "matchedMask", "p1Score", "p2Score", "matchedPairs",
+        "lastFlipA", "lastFlipB", "lastFlipMatched", "lastFlipBy", "turnCount",
+        "pendingClaimBy", "pendingWinner", "pendingEndReason",
+        "winner", "endReason", "createdAt", "updatedAt"
+      ]
+    },
+    "MemoryTurn": {
+      "title": "Memory Flip Turn Entry",
+      "description": "Immutable flip-pair record paired atomically with a MemoryRoom turnCount + 1 update.",
+      "type": "object",
+      "properties": {
+        "turnIndex": { "type": "integer", "minimum": 0, "maximum": 199 },
+        "cardA": { "type": "integer", "minimum": 0, "maximum": 23 },
+        "cardB": { "type": "integer", "minimum": 1, "maximum": 23 },
+        "matched": { "type": "boolean" },
+        "playerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["turnIndex", "cardA", "cardB", "matched", "playerId", "createdAt"]
+    },
+    "MineFlagsRoom": {
+      "title": "Minesweeper Flags Online Room",
+      "description": "Turn-based MSN-style Minesweeper Flags duel between two authenticated players.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
+        "status": { "type": "string", "enum": ["waiting", "active", "pending_outcome", "completed"] },
+        "preset": { "type": "string", "enum": ["compact", "classic"] },
+        "seed": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "totalMines": { "type": "integer", "enum": [19, 51] },
+        "targetMines": { "type": "integer", "enum": [10, 26] },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "maxLength": 40 },
+        "guestId": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "p1Id": { "type": "string", "maxLength": 128 },
+        "p2Id": { "type": "string", "maxLength": 128 },
+        "hostSidePref": { "type": "string", "enum": ["p1", "p2", "random"] },
+        "turn": { "type": "string", "enum": ["p1", "p2"] },
+        "revealedMask": { "type": "string", "pattern": "^[0123]{100,256}$", "maxLength": 256 },
+        "p1Score": { "type": "integer", "minimum": 0, "maximum": 26 },
+        "p2Score": { "type": "integer", "minimum": 0, "maximum": 26 },
+        "lastMoveRow": { "type": "integer", "minimum": -1, "maximum": 15 },
+        "lastMoveCol": { "type": "integer", "minimum": -1, "maximum": 15 },
+        "lastMoveHitMine": { "type": "boolean" },
+        "lastMoveBy": { "type": "string", "maxLength": 128 },
+        "moveCount": { "type": "integer", "minimum": 0, "maximum": 256 },
+        "pendingClaimBy": { "type": "string", "maxLength": 128 },
+        "pendingWinner": { "type": "string", "maxLength": 128 },
+        "pendingEndReason": { "type": "string", "enum": ["", "win"] },
+        "winner": { "type": "string", "maxLength": 128 },
+        "endReason": { "type": "string", "enum": ["", "win", "resignation", "disputed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode", "status", "preset", "seed", "totalMines", "targetMines",
+        "hostId", "hostName", "guestId", "guestName", "p1Id", "p2Id", "hostSidePref",
+        "turn", "revealedMask", "p1Score", "p2Score",
+        "lastMoveRow", "lastMoveCol", "lastMoveHitMine", "lastMoveBy", "moveCount",
+        "pendingClaimBy", "pendingWinner", "pendingEndReason",
+        "winner", "endReason", "createdAt", "updatedAt"
+      ]
+    },
+    "MineFlagsMove": {
+      "title": "Minesweeper Flags Move Entry",
+      "description": "Immutable click record paired atomically with a MineFlagsRoom moveCount + 1 update.",
+      "type": "object",
+      "properties": {
+        "moveIndex": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "row": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "col": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "hitMine": { "type": "boolean" },
+        "playerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["moveIndex", "row", "col", "hitMine", "playerId", "createdAt"]
     }
   },
   "firestore": {
@@ -163,6 +340,30 @@
     "/llkRooms/{roomCode}/attacks/{attackId}": {
       "schema": "LlkAttack",
       "description": "Append-only QQ disrupt attack events inside a Lianliankan room"
+    },
+    "/othelloRooms/{roomCode}": {
+      "schema": "OthelloRoom",
+      "description": "Online 2P Othello/Reversi room state"
+    },
+    "/othelloRooms/{roomCode}/moves/{turnIndex}": {
+      "schema": "OthelloMove",
+      "description": "Append-only move and pass log for an Othello room"
+    },
+    "/memoryRooms/{roomCode}": {
+      "schema": "MemoryRoom",
+      "description": "Online 2P turn-based Memory Flip room state"
+    },
+    "/memoryRooms/{roomCode}/turns/{turnIndex}": {
+      "schema": "MemoryTurn",
+      "description": "Append-only flip-pair log for a Memory Flip room"
+    },
+    "/mineFlagsRooms/{roomCode}": {
+      "schema": "MineFlagsRoom",
+      "description": "Online 2P Minesweeper Flags room state"
+    },
+    "/mineFlagsRooms/{roomCode}/moves/{moveIndex}": {
+      "schema": "MineFlagsMove",
+      "description": "Append-only click log for a Minesweeper Flags room"
     }
   }
 }

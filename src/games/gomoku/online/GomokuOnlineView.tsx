@@ -133,7 +133,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
       try {
         void confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
       } catch {}
-    } else if (room.winner !== 'draw') {
+    } else if (room.winner !== 'draw' && room.winner !== 'void') {
       playGameOver(muted);
     }
   }, [muted, room, user]);
@@ -233,6 +233,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
     setActiveRoomCode(null);
     setRoom(null);
     setErrorMsg(null);
+    verifiedKeyRef.current = null;
   };
 
   return (
@@ -364,11 +365,13 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
                     : 'bg-slate-100 text-slate-600'
               }`}>
                 {room.status === 'completed'
-                  ? room.winner === 'draw'
-                    ? zh ? '和局結束' : 'Draw'
-                    : room.winner === user.uid
-                      ? zh ? '你獲勝了！' : 'You Won!'
-                      : zh ? '對手獲勝' : 'Opponent Won'
+                  ? room.endReason === 'disputed' || room.winner === 'void'
+                    ? zh ? '對局作廢（紀錄異常）' : 'Voided (Disputed)'
+                    : room.winner === 'draw'
+                      ? zh ? '和局結束' : 'Draw'
+                      : room.winner === user.uid
+                        ? zh ? '你獲勝了！' : 'You Won!'
+                        : zh ? '對手獲勝' : 'Opponent Won'
                   : room.status === 'pending_outcome'
                     ? zh ? '勝負驗證中…' : 'Confirming result…'
                     : isMyTurn
@@ -517,11 +520,13 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
             <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
               <Trophy className="h-5 w-5 text-amber-600" />
               <span className="text-sm font-black text-amber-950">
-                {room.winner === 'draw'
-                  ? zh ? '和局！' : 'Draw!'
-                  : room.winner === user.uid
-                    ? zh ? '恭喜獲勝！' : 'You Won!'
-                    : zh ? '再接再厲！' : 'Opponent Won!'}
+                {room.endReason === 'disputed' || room.winner === 'void'
+                  ? zh ? '對局已作廢（紀錄異常）' : 'Match Voided (Disputed)'
+                  : room.winner === 'draw'
+                    ? zh ? '和局！' : 'Draw!'
+                    : room.winner === user.uid
+                      ? zh ? '恭喜獲勝！' : 'You Won!'
+                      : zh ? '再接再厲！' : 'Opponent Won!'}
               </span>
               <button
                 type="button"

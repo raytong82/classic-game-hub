@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Bot, Eye, Lightbulb, RotateCcw, Trophy, Undo2, Users } from 'lucide-react';
+import { Bot, Eye, Lightbulb, RotateCcw, Trophy, Undo2, Users, Wifi } from 'lucide-react';
 import { playGameOver, playHint, playSelect, playStageClear, unlockAudio } from '../../platform/audio';
+import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 import {
   applyOthelloMove,
@@ -25,14 +26,22 @@ import {
   type OthelloRecords,
 } from './storage/records';
 
+const OthelloOnlineView = lazy(() =>
+  import('./online/OthelloOnlineView').then((m) => ({ default: m.OthelloOnlineView })),
+);
+
 interface Snap {
   board: OthelloBoard;
   turn: Disc;
 }
 
-export function OthelloGame({ language, muted }: GameShellProps) {
+export function OthelloGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
   const [mode, setMode] = useState<OthelloMode>('ai');
+  const [onlineOpen, setOnlineOpen] = useState<boolean>(
+    () => Boolean(readRoomCodeFromUrl()) && isOnline,
+  );
+  const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
   const [difficulty, setDifficulty] = useState<OthelloDifficulty>('normal');
   const [playerSide, setPlayerSide] = useState<Disc>(1);
   const [showGuides, setShowGuides] = useState<boolean>(true);
@@ -50,7 +59,7 @@ export function OthelloGame({ language, muted }: GameShellProps) {
   const noticeTimerRef = useRef<number | null>(null);
 
   const aiSide: Disc = playerSide === 1 ? 2 : 1;
-  const isAiThinking = mode === 'ai' && !gameOver && turn === aiSide;
+  const isAiThinking = !onlineOpen && mode === 'ai' && !gameOver && turn === aiSide;
 
   const clearTimers = useCallback(() => {
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
@@ -70,6 +79,8 @@ export function OthelloGame({ language, muted }: GameShellProps) {
   const resetGame = useCallback(
     (nextMode: OthelloMode = mode, nextDiff: OthelloDifficulty = difficulty, nextSide: Disc = playerSide) => {
       clearTimers();
+      setOnlineOpen(false);
+      setOfflineWarn(false);
       setMode(nextMode);
       setDifficulty(nextDiff);
       setPlayerSide(nextSide);
@@ -83,6 +94,17 @@ export function OthelloGame({ language, muted }: GameShellProps) {
     },
     [clearTimers, mode, difficulty, playerSide],
   );
+
+  const handleOpenOnline = () => {
+    unlockAudio();
+    if (!isOnline) {
+      setOfflineWarn(true);
+      return;
+    }
+    clearTimers();
+    setOfflineWarn(false);
+    setOnlineOpen(true);
+  };
 
   const commitMove = useCallback(
     (curBoard: OthelloBoard, r: number, c: number, actor: Disc) => {
@@ -214,23 +236,33 @@ export function OthelloGame({ language, muted }: GameShellProps) {
               type="button"
               onClick={() => resetGame('ai', difficulty, playerSide)}
               className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
-                mode === 'ai' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
+                !onlineOpen && mode === 'ai' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
               <Bot className="h-3.5 w-3.5" />
-              {zh ? '人機' : 'vs AI'}
+              {zh ? '人機對弈' : 'vs AI'}
             </button>
             <button
               type="button"
               onClick={() => resetGame('local2p', difficulty, playerSide)}
               className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
-                mode === 'local2p' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
+                !onlineOpen && mode === 'local2p' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
               <Users className="h-3.5 w-3.5" />
               {zh ? '本機雙人' : 'Local 2P'}
             </button>
-            {mode === 'ai' ? (
+            <button
+              type="button"
+              onClick={handleOpenOnline}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+                onlineOpen ? 'border-sky-600 bg-sky-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
+              }`}
+            >
+              <Wifi className="h-3.5 w-3.5" />
+              {zh ? '線上雙人' : 'Online 2P'}
+            </button>
+            {!onlineOpen && mode === 'ai' ? (
               <>
                 {(['easy', 'normal', 'hard'] as OthelloDifficulty[]).map((d) => (
                   <button
@@ -256,139 +288,167 @@ export function OthelloGame({ language, muted }: GameShellProps) {
             ) : null}
           </div>
 
-          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-900">
-            <Trophy className="h-4 w-4 text-amber-500" />
-            {zh ? `AI 勝場 ${totalAiWins}` : `AI Wins ${totalAiWins}`}
-          </span>
+          {!onlineOpen && mode === 'ai' ? (
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-900">
+              <Trophy className="h-4 w-4 text-amber-500" />
+              {zh ? `AI 勝場 ${totalAiWins}` : `AI Wins ${totalAiWins}`}
+            </span>
+          ) : null}
         </div>
 
-        {/* Disc Score Bar */}
-        <div className="mt-2.5 flex items-center gap-2 text-xs font-black sm:text-sm">
-          <span className="inline-flex items-center gap-1 text-slate-900">
-            <span className="h-3.5 w-3.5 rounded-full bg-slate-900" />
-            <span data-testid="othello-black">{counts.black}</span>
-          </span>
-          <div className="flex h-3 flex-1 overflow-hidden rounded-full border border-slate-300 bg-white shadow-inner">
-            <div className="h-full bg-slate-900 transition-[width] duration-300" style={{ width: `${blackPct}%` }} />
-          </div>
-          <span className="inline-flex items-center gap-1 text-slate-700">
-            <span data-testid="othello-white">{counts.white}</span>
-            <span className="h-3.5 w-3.5 rounded-full border border-slate-400 bg-white" />
-          </span>
-        </div>
-
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-          <span className="text-sm font-black text-slate-800" data-testid="othello-status">
-            {statusText}
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setShowGuides((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold ${
-                showGuides ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-500'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              {zh ? '可落子提示' : 'Guides'}
-            </button>
-            <button
-              type="button"
-              onClick={handleHint}
-              disabled={gameOver || isAiThinking}
-              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 disabled:opacity-45"
-            >
-              <Lightbulb className="h-3.5 w-3.5" />
-              {zh ? '建議' : 'Hint'}
-            </button>
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={history.length === 0}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 disabled:opacity-45"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              {zh ? '悔棋' : 'Undo'}
-            </button>
-            <button
-              type="button"
-              onClick={() => resetGame()}
-              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {zh ? '重開' : 'Restart'}
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 8x8 Board */}
-      <div className="relative mx-auto w-full max-w-[460px] rounded-3xl border-4 border-emerald-900 bg-emerald-900 p-2 shadow-xl sm:p-3">
-        <div
-          className="grid aspect-square gap-[2px] bg-emerald-950/60"
-          style={{ gridTemplateColumns: `repeat(${OTHELLO_SIZE}, minmax(0, 1fr))` }}
-          role="grid"
-          aria-label={zh ? '黑白棋棋盤' : 'Othello board'}
-        >
-          {board.map((row, r) =>
-            row.map((cell, c) => {
-              const isValid = !isAiThinking && !gameOver && validSet.has(`${r},${c}`);
-              const isLast = lastMove !== null && lastMove.r === r && lastMove.c === c;
-              const isHint = hintPos !== null && hintPos.r === r && hintPos.c === c;
-
-              return (
-                <button
-                  key={`${r},${c}`}
-                  type="button"
-                  data-testid={`othello-cell-${r}-${c}`}
-                  data-disc={cell}
-                  data-valid={isValid ? 'true' : undefined}
-                  onClick={() => handleCellClick(r, c)}
-                  aria-label={`${zh ? '格子' : 'Cell'} (${r + 1}, ${c + 1})`}
-                  className={`relative flex aspect-square items-center justify-center bg-emerald-600 transition hover:bg-emerald-500 ${
-                    isHint ? 'ring-2 ring-inset ring-amber-300' : ''
-                  }`}
-                >
-                  {cell !== 0 ? (
-                    <span
-                      className={`flex h-[82%] w-[82%] items-center justify-center rounded-full shadow-md transition-transform duration-150 ${
-                        cell === 1
-                          ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
-                          : 'border border-slate-300 bg-gradient-to-br from-white via-slate-50 to-slate-200'
-                      }`}
-                    >
-                      {isLast ? <span className="h-2 w-2 rounded-full bg-rose-500" /> : null}
-                    </span>
-                  ) : isHint ? (
-                    <span className="h-[46%] w-[46%] animate-pulse rounded-full bg-amber-300/90 ring-2 ring-white" />
-                  ) : showGuides && isValid ? (
-                    <span className="h-[28%] w-[28%] rounded-full bg-amber-200/75" />
-                  ) : null}
-                </button>
-              );
-            }),
-          )}
-        </div>
-
-        {passNotice ? (
-          <div role="status" className="animate-toast-in pointer-events-none absolute left-1/2 top-3 z-20 whitespace-nowrap rounded-full bg-amber-600 px-4 py-1 text-xs font-extrabold text-white shadow-lg">
-            {passNotice}
+        {offlineWarn ? (
+          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+            {zh
+              ? '目前為離線狀態，無法使用線上雙人對戰；仍可離線玩人機與本機雙人模式！'
+              : 'You are offline. Online 2P requires an internet connection — vs AI and Local 2P work offline.'}
           </div>
         ) : null}
-      </div>
 
-      {gameOver ? (
-        <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-          <span className="text-base font-black text-amber-950">{statusText}</span>
-          <button
-            type="button"
-            onClick={() => resetGame()}
-            className="rounded-xl border-b-2 border-emerald-800 bg-emerald-600 px-4 py-1.5 text-sm font-extrabold text-white"
-          >
-            {zh ? '再戰一局' : 'Play Again'}
-          </button>
-        </div>
-      ) : null}
+        {!onlineOpen ? (
+          <>
+            {/* Disc Score Bar */}
+            <div className="mt-2.5 flex items-center gap-2 text-xs font-black sm:text-sm">
+              <span className="inline-flex items-center gap-1 text-slate-900">
+                <span className="h-3.5 w-3.5 rounded-full bg-slate-900" />
+                <span data-testid="othello-black">{counts.black}</span>
+              </span>
+              <div className="flex h-3 flex-1 overflow-hidden rounded-full border border-slate-300 bg-white shadow-inner">
+                <div className="h-full bg-slate-900 transition-[width] duration-300" style={{ width: `${blackPct}%` }} />
+              </div>
+              <span className="inline-flex items-center gap-1 text-slate-700">
+                <span data-testid="othello-white">{counts.white}</span>
+                <span className="h-3.5 w-3.5 rounded-full border border-slate-400 bg-white" />
+              </span>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+              <span className="text-sm font-black text-slate-800" data-testid="othello-status">
+                {statusText}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowGuides((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold ${
+                    showGuides ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-500'
+                  }`}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  {zh ? '可落子提示' : 'Guides'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleHint}
+                  disabled={gameOver || isAiThinking}
+                  className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 disabled:opacity-45"
+                >
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  {zh ? '建議' : 'Hint'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={history.length === 0}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 disabled:opacity-45"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                  {zh ? '悔棋' : 'Undo'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetGame()}
+                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {zh ? '重開' : 'Restart'}
+                </button>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </section>
+
+      {onlineOpen ? (
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-sky-200 bg-white p-6 text-center text-xs font-bold text-sky-700">
+              {zh ? '載入線上對戰模組中…' : 'Loading online multiplayer…'}
+            </div>
+          }
+        >
+          <OthelloOnlineView language={language} muted={muted} />
+        </Suspense>
+      ) : (
+        <>
+          {/* 8x8 Board */}
+          <div className="relative mx-auto w-full max-w-[460px] rounded-3xl border-4 border-emerald-900 bg-emerald-900 p-2 shadow-xl sm:p-3">
+            <div
+              className="grid aspect-square gap-[2px] bg-emerald-950/60"
+              style={{ gridTemplateColumns: `repeat(${OTHELLO_SIZE}, minmax(0, 1fr))` }}
+              role="grid"
+              aria-label={zh ? '黑白棋棋盤' : 'Othello board'}
+            >
+              {board.map((row, r) =>
+                row.map((cell, c) => {
+                  const isValid = !isAiThinking && !gameOver && validSet.has(`${r},${c}`);
+                  const isLast = lastMove !== null && lastMove.r === r && lastMove.c === c;
+                  const isHint = hintPos !== null && hintPos.r === r && hintPos.c === c;
+
+                  return (
+                    <button
+                      key={`${r},${c}`}
+                      type="button"
+                      data-testid={`othello-cell-${r}-${c}`}
+                      data-disc={cell}
+                      data-valid={isValid ? 'true' : undefined}
+                      onClick={() => handleCellClick(r, c)}
+                      aria-label={`${zh ? '格子' : 'Cell'} (${r + 1}, ${c + 1})`}
+                      className={`relative flex aspect-square items-center justify-center bg-emerald-600 transition hover:bg-emerald-500 ${
+                        isHint ? 'ring-2 ring-inset ring-amber-300' : ''
+                      }`}
+                    >
+                      {cell !== 0 ? (
+                        <span
+                          className={`flex h-[82%] w-[82%] items-center justify-center rounded-full shadow-md transition-transform duration-150 ${
+                            cell === 1
+                              ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
+                              : 'border border-slate-300 bg-gradient-to-br from-white via-slate-50 to-slate-200'
+                          }`}
+                        >
+                          {isLast ? <span className="h-2 w-2 rounded-full bg-rose-500" /> : null}
+                        </span>
+                      ) : isHint ? (
+                        <span className="h-[46%] w-[46%] animate-pulse rounded-full bg-amber-300/90 ring-2 ring-white" />
+                      ) : showGuides && isValid ? (
+                        <span className="h-[28%] w-[28%] rounded-full bg-amber-200/75" />
+                      ) : null}
+                    </button>
+                  );
+                }),
+              )}
+            </div>
+
+            {passNotice ? (
+              <div role="status" className="animate-toast-in pointer-events-none absolute left-1/2 top-3 z-20 whitespace-nowrap rounded-full bg-amber-600 px-4 py-1 text-xs font-extrabold text-white shadow-lg">
+                {passNotice}
+              </div>
+            ) : null}
+          </div>
+
+          {gameOver ? (
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
+              <span className="text-base font-black text-amber-950">{statusText}</span>
+              <button
+                type="button"
+                onClick={() => resetGame()}
+                className="rounded-xl border-b-2 border-emerald-800 bg-emerald-600 px-4 py-1.5 text-sm font-extrabold text-white"
+              >
+                {zh ? '再戰一局' : 'Play Again'}
+              </button>
+            </div>
+          ) : null}
+        </>
+      )}
     </main>
   );
 }

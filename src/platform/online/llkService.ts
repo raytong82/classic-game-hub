@@ -23,8 +23,8 @@ import {
 } from './roomCode';
 
 export type LlkRoomStatus = 'waiting' | 'playing' | 'pending_outcome' | 'completed';
-export type LlkEndReason = '' | 'cleared' | 'resignation' | 'timeout';
-export type LlkPendingEndReason = '' | 'cleared';
+export type LlkEndReason = '' | 'cleared' | 'resignation' | 'timeout' | 'disputed';
+export type LlkPendingEndReason = '' | 'cleared' | 'timeout';
 export type LlkAttackKind = 'freeze' | 'shuffle';
 
 export interface LlkRoomDoc {
@@ -55,6 +55,7 @@ export interface LlkPlayerDoc {
   score: number;
   combo: number;
   maxCombo: number;
+  bombsUsed: number;
   attacksSent: number;
   finished: boolean;
   lastClearAt: Timestamp | null;
@@ -69,6 +70,7 @@ export interface LlkClearInput {
   bCol: number;
   iconId: string;
   viaBomb: boolean;
+  shufflesBefore: number;
 }
 
 export interface LlkClearDoc extends LlkClearInput {
@@ -91,6 +93,7 @@ export interface LlkProgressPayload {
   score: number;
   combo: number;
   maxCombo: number;
+  bombsUsed: number;
 }
 
 function getTotalPairsForDifficulty(difficulty: DifficultyId): number {
@@ -150,6 +153,7 @@ export async function createLlkRoom(
         score: 0,
         combo: 0,
         maxCombo: 0,
+        bombsUsed: 0,
         attacksSent: 0,
         finished: false,
         lastClearAt: serverTimestamp(),
@@ -199,6 +203,7 @@ export async function joinLlkRoom(
       score: 0,
       combo: 0,
       maxCombo: 0,
+      bombsUsed: 0,
       attacksSent: 0,
       finished: false,
       lastClearAt: serverTimestamp(),
@@ -240,6 +245,7 @@ export async function syncLlkProgress(
     bCol: clearEvent.bCol,
     iconId: clearEvent.iconId.slice(0, 40),
     viaBomb: clearEvent.viaBomb,
+    shufflesBefore: Math.max(0, Math.min(12, Math.floor(clearEvent.shufflesBefore))),
     createdAt: serverTimestamp(),
   });
 
@@ -248,6 +254,7 @@ export async function syncLlkProgress(
     score: Math.max(0, Math.min(100000, Math.round(progress.score))),
     combo: Math.max(0, Math.min(48, progress.combo)),
     maxCombo: Math.max(0, Math.min(48, progress.maxCombo)),
+    bombsUsed: Math.max(0, Math.min(1, progress.bombsUsed)),
     finished,
     lastClearAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -284,12 +291,16 @@ export async function claimLlkClearedOnly(roomCode: string, uid: string): Promis
   }
 }
 
-export async function confirmLlkOutcome(roomCode: string, winnerId: string): Promise<void> {
+export async function confirmLlkOutcome(
+  roomCode: string,
+  winnerId: string,
+  endReason: 'cleared' | 'timeout' = 'cleared',
+): Promise<void> {
   try {
     await updateDoc(doc(db, 'llkRooms', roomCode), {
       status: 'completed',
       winnerId,
-      endReason: 'cleared',
+      endReason,
       pendingClaimBy: '',
       pendingWinner: '',
       pendingEndReason: '',
@@ -303,7 +314,25 @@ export async function confirmLlkOutcome(roomCode: string, winnerId: string): Pro
 export async function rejectLlkOutcome(roomCode: string): Promise<void> {
   try {
     await updateDoc(doc(db, 'llkRooms', roomCode), {
-      status: 'playing',
+      status: 'completed',
+      winnerId: 'void',
+      endReason: 'disputed',
+      pendingClaimBy: '',
+      pendingWinner: '',
+      pendingEndReason: '',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `llkRooms/${roomCode}`);
+  }
+}
+
+export async function voidLlkTimeoutRoom(roomCode: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'llkRooms', roomCode), {
+      status: 'completed',
+      winnerId: 'void',
+      endReason: 'disputed',
       pendingClaimBy: '',
       pendingWinner: '',
       pendingEndReason: '',
@@ -324,6 +353,19 @@ export async function fetchLlkClears(roomCode: string): Promise<LlkClearDoc[]> {
     return list;
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, `llkRooms/${roomCode}/clears`);
+  }
+}
+
+export async function fetchLlkAttacks(roomCode: string): Promise<LlkAttackDoc[]> {
+  try {
+    const snap = await getDocs(collection(db, 'llkRooms', roomCode, 'attacks'));
+    const list: LlkAttackDoc[] = [];
+    snap.forEach((docSnap) => {
+      list.push({ id: docSnap.id, ...(docSnap.data() as Omit<LlkAttackDoc, 'id'>) });
+    });
+    return list;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, `llkRooms/${roomCode}/attacks`);
   }
 }
 
@@ -375,15 +417,17 @@ export async function resignLlkRoom(user: User, room: LlkRoomDoc): Promise<void>
   }
 }
 
-export async function claimLlkTimeout(room: LlkRoomDoc, winnerId: string): Promise<void> {
+export async function claimLlkTimeout(
+  room: LlkRoomDoc,
+  claimByUid: string,
+  winnerId: string,
+): Promise<void> {
   try {
     await updateDoc(doc(db, 'llkRooms', room.roomCode), {
-      status: 'completed',
-      winnerId,
-      endReason: 'timeout',
-      pendingClaimBy: '',
-      pendingWinner: '',
-      pendingEndReason: '',
+      status: 'pending_outcome',
+      pendingClaimBy: claimByUid,
+      pendingWinner: winnerId,
+      pendingEndReason: 'timeout',
       updatedAt: serverTimestamp(),
     });
   } catch (err) {

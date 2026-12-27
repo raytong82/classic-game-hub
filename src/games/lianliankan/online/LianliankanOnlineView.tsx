@@ -35,6 +35,7 @@ import {
   claimLlkTimeout,
   confirmLlkOutcome,
   createLlkRoom,
+  fetchLlkAttacks,
   fetchLlkClears,
   joinLlkRoom,
   rejectLlkOutcome,
@@ -44,6 +45,7 @@ import {
   subscribeLlkPlayers,
   subscribeLlkRoom,
   syncLlkProgress,
+  voidLlkTimeoutRoom,
   type LlkAttackDoc,
   type LlkAttackKind,
   type LlkClearInput,
@@ -63,6 +65,7 @@ import { GameBoard, posKey } from '../components/GameBoard';
 import { PowerUpDock } from '../components/PowerUpDock';
 import { DIFFICULTY_CONFIGS, DIFFICULTY_ORDER, SHIFT_MODE_LIST } from '../config';
 import { createBoard, createSeededRng, shuffleBoard } from '../engine/board';
+import { deriveLlkShuffleRng, replayLlkClears } from '../engine/onlineReplay';
 import {
   countRemainingTiles,
   findBestHintPair,
@@ -151,6 +154,10 @@ export function LianliankanOnlineView({
   const verifiedOutcomeKeyRef = useRef<string | null>(null);
   const finalClearRef = useRef<{ progress: LlkProgressPayload; clearEvent: LlkClearInput } | null>(null);
   const finalPairCommittedRef = useRef<boolean>(false);
+  const bombsUsedRef = useRef<number>(0);
+  const pendingShufflesRef = useRef<number>(0);
+  const deferredAttackShufflesRef = useRef<number>(0);
+  const nextClearIndexRef = useRef<number>(1);
   const [finishFailed, setFinishFailed] = useState<boolean>(false);
   const [verifyFailed, setVerifyFailed] = useState<boolean>(false);
 
@@ -192,14 +199,6 @@ export function LianliankanOnlineView({
     return () => unsub();
   }, []);
 
-  // Reset verification guard if room returns to playing after a rejected claim
-  useEffect(() => {
-    if (room?.status === 'playing') {
-      verifiedOutcomeKeyRef.current = null;
-      setVerifyFailed(false);
-    }
-  }, [room?.status]);
-
   // Reset board when entering a new playing room
   useEffect(() => {
     if (!room || room.status !== 'playing') return;
@@ -210,6 +209,10 @@ export function LianliankanOnlineView({
     finishSentRef.current = false;
     finalPairCommittedRef.current = false;
     finalClearRef.current = null;
+    bombsUsedRef.current = 0;
+    pendingShufflesRef.current = 0;
+    deferredAttackShufflesRef.current = 0;
+    nextClearIndexRef.current = 1;
     lastProgressDoneMsRef.current = 0;
     verifiedOutcomeKeyRef.current = null;
     setFinishFailed(false);
@@ -290,7 +293,18 @@ export function LianliankanOnlineView({
         playAutoShuffle(muted);
         setSelected(null);
         setHintPath(null);
-        setBoard((prev) => (countRemainingTiles(prev) >= 2 ? shuffleBoard(prev) : prev));
+        if (isBusyMoveRef.current) {
+          deferredAttackShufflesRef.current += 1;
+        } else {
+          const step = pendingShufflesRef.current + 1;
+          pendingShufflesRef.current = step;
+          const targetClearIdx = nextClearIndexRef.current;
+          setBoard((prev) =>
+            countRemainingTiles(prev) >= 2
+              ? shuffleBoard(prev, deriveLlkShuffleRng(room.seed, targetClearIdx, step))
+              : prev,
+          );
+        }
         showToast(zh ? '🔀 遭到對手干擾重列棋盤！' : '🔀 Opponent shuffled your board!');
       }
     }
@@ -314,71 +328,129 @@ export function LianliankanOnlineView({
     return () => window.clearInterval(id);
   }, [room]);
 
-  // Verify opponent's pending_outcome clear claim against immutable /clears log
+  // Verify opponent's pending_outcome clear or timeout claim against immutable /clears & /attacks logs
   const verifyPendingOutcome = useCallback(
     async (targetRoom: LlkRoomDoc, attempt: number = 0) => {
       if (!user || targetRoom.status !== 'pending_outcome') return;
       const claimantUid = targetRoom.pendingClaimBy;
       if (!claimantUid || claimantUid === user.uid) return;
-      const claimantDoc = players[claimantUid];
-      if (!claimantDoc || !claimantDoc.finished || claimantDoc.pairsLeft !== 0) {
-        return;
-      }
-      try {
-        const clears = await fetchLlkClears(targetRoom.roomCode);
-        const claimantClears = clears.filter((c) => c.uid === claimantUid);
-        if (claimantClears.length < targetRoom.totalPairs && attempt === 0) {
-          schedule(() => {
-            void verifyPendingOutcome(targetRoom, 1);
-          }, 1000);
-          return;
-        }
-        const cfg = DIFFICULTY_CONFIGS[targetRoom.difficulty];
-        const indexSet = new Set<number>();
-        let bombCount = 0;
-        let valid =
-          claimantClears.length === targetRoom.totalPairs &&
-          targetRoom.pendingWinner === claimantUid &&
-          targetRoom.pendingEndReason === 'cleared';
-        for (const c of claimantClears) {
-          if (!valid) break;
-          if (
-            !Number.isInteger(c.clearIndex) ||
-            c.clearIndex < 1 ||
-            c.clearIndex > targetRoom.totalPairs ||
-            indexSet.has(c.clearIndex)
-          ) {
-            valid = false;
-            break;
-          }
-          indexSet.add(c.clearIndex);
-          const coordsOk =
-            Number.isInteger(c.aRow) &&
-            Number.isInteger(c.aCol) &&
-            Number.isInteger(c.bRow) &&
-            Number.isInteger(c.bCol) &&
-            c.aRow >= 0 &&
-            c.aRow < cfg.rows &&
-            c.aCol >= 0 &&
-            c.aCol < cfg.cols &&
-            c.bRow >= 0 &&
-            c.bRow < cfg.rows &&
-            c.bCol >= 0 &&
-            c.bCol < cfg.cols &&
-            (c.aRow !== c.bRow || c.aCol !== c.bCol);
-          const iconOk = typeof c.iconId === 'string' && c.iconId.length >= 1 && c.iconId.length <= 40;
-          if (!coordsOk || !iconOk || typeof c.viaBomb !== 'boolean') {
-            valid = false;
-            break;
-          }
-          if (c.viaBomb) bombCount += 1;
-        }
-        if (bombCount > 1) valid = false;
+      const reason = targetRoom.pendingEndReason;
+      if (reason !== 'cleared' && reason !== 'timeout') return;
 
-        if (valid) {
-          await confirmLlkOutcome(targetRoom.roomCode, targetRoom.pendingWinner);
+      const mapClearEntry = (c: Awaited<ReturnType<typeof fetchLlkClears>>[number]) => ({
+        clearIndex: c.clearIndex,
+        aRow: c.aRow,
+        aCol: c.aCol,
+        bRow: c.bRow,
+        bCol: c.bCol,
+        iconId: c.iconId,
+        viaBomb: c.viaBomb,
+        shufflesBefore: c.shufflesBefore,
+        createdAtMs: c.createdAt ? c.createdAt.toMillis() : undefined,
+      });
+
+      try {
+        const [clears, allAttacks] = await Promise.all([
+          fetchLlkClears(targetRoom.roomCode),
+          fetchLlkAttacks(targetRoom.roomCode),
+        ]);
+
+        if (reason === 'cleared') {
+          const claimantDoc = players[claimantUid];
+          if (!claimantDoc || !claimantDoc.finished || claimantDoc.pairsLeft !== 0) {
+            return;
+          }
+          const claimantClears = clears.filter((c) => c.uid === claimantUid);
+          if (claimantClears.length < targetRoom.totalPairs && attempt === 0) {
+            schedule(() => {
+              void verifyPendingOutcome(targetRoom, 1);
+            }, 1000);
+            return;
+          }
+          const shuffleTimesMs = allAttacks
+            .filter((a) => a.toUid === claimantUid && a.kind === 'shuffle')
+            .map((a) => (a.createdAt ? a.createdAt.toMillis() : 0));
+          const replay = replayLlkClears({
+            difficulty: targetRoom.difficulty,
+            shiftMode: targetRoom.shiftMode,
+            seed: targetRoom.seed,
+            totalPairs: targetRoom.totalPairs,
+            expectedClears: targetRoom.totalPairs,
+            clears: claimantClears.map(mapClearEntry),
+            receivedShuffleAttacks: shuffleTimesMs.length,
+            receivedShuffleAttackTimesMs: shuffleTimesMs,
+            reportedScore: claimantDoc.score,
+            reportedBombsUsed: claimantDoc.bombsUsed,
+          });
+          const valid = replay.valid && targetRoom.pendingWinner === claimantUid;
+          if (valid) {
+            await confirmLlkOutcome(targetRoom.roomCode, targetRoom.pendingWinner, 'cleared');
+          } else {
+            await rejectLlkOutcome(targetRoom.roomCode);
+          }
         } else {
-          await rejectLlkOutcome(targetRoom.roomCode);
+          const hostDoc = players[targetRoom.hostId];
+          const guestDoc = players[targetRoom.guestId];
+          if (!hostDoc || !guestDoc) return;
+          if (hostDoc.pairsLeft <= 0 || guestDoc.pairsLeft <= 0) {
+            await rejectLlkOutcome(targetRoom.roomCode);
+            return;
+          }
+          const hostExpected = targetRoom.totalPairs - hostDoc.pairsLeft;
+          const guestExpected = targetRoom.totalPairs - guestDoc.pairsLeft;
+          const hostClears = clears.filter((c) => c.uid === targetRoom.hostId);
+          const guestClears = clears.filter((c) => c.uid === targetRoom.guestId);
+          if ((hostClears.length < hostExpected || guestClears.length < guestExpected) && attempt === 0) {
+            schedule(() => {
+              void verifyPendingOutcome(targetRoom, 1);
+            }, 1000);
+            return;
+          }
+          const hostShuffleTimes = allAttacks
+            .filter((a) => a.toUid === targetRoom.hostId && a.kind === 'shuffle')
+            .map((a) => (a.createdAt ? a.createdAt.toMillis() : 0));
+          const guestShuffleTimes = allAttacks
+            .filter((a) => a.toUid === targetRoom.guestId && a.kind === 'shuffle')
+            .map((a) => (a.createdAt ? a.createdAt.toMillis() : 0));
+          const hostReplay = replayLlkClears({
+            difficulty: targetRoom.difficulty,
+            shiftMode: targetRoom.shiftMode,
+            seed: targetRoom.seed,
+            totalPairs: targetRoom.totalPairs,
+            expectedClears: hostExpected,
+            clears: hostClears.map(mapClearEntry),
+            receivedShuffleAttacks: hostShuffleTimes.length,
+            receivedShuffleAttackTimesMs: hostShuffleTimes,
+            reportedScore: hostDoc.score,
+            reportedBombsUsed: hostDoc.bombsUsed,
+          });
+          const guestReplay = replayLlkClears({
+            difficulty: targetRoom.difficulty,
+            shiftMode: targetRoom.shiftMode,
+            seed: targetRoom.seed,
+            totalPairs: targetRoom.totalPairs,
+            expectedClears: guestExpected,
+            clears: guestClears.map(mapClearEntry),
+            receivedShuffleAttacks: guestShuffleTimes.length,
+            receivedShuffleAttackTimesMs: guestShuffleTimes,
+            reportedScore: guestDoc.score,
+            reportedBombsUsed: guestDoc.bombsUsed,
+          });
+          let expectedWinner = 'draw';
+          if (hostDoc.pairsLeft < guestDoc.pairsLeft) expectedWinner = targetRoom.hostId;
+          else if (guestDoc.pairsLeft < hostDoc.pairsLeft) expectedWinner = targetRoom.guestId;
+          else if (hostDoc.score > guestDoc.score) expectedWinner = targetRoom.hostId;
+          else if (guestDoc.score > hostDoc.score) expectedWinner = targetRoom.guestId;
+
+          const valid =
+            hostReplay.valid &&
+            guestReplay.valid &&
+            targetRoom.pendingWinner === expectedWinner;
+          if (valid) {
+            await confirmLlkOutcome(targetRoom.roomCode, targetRoom.pendingWinner, 'timeout');
+          } else {
+            await rejectLlkOutcome(targetRoom.roomCode);
+          }
         }
         setVerifyFailed(false);
       } catch (err) {
@@ -400,9 +472,15 @@ export function LianliankanOnlineView({
     if (!user || !room || room.status !== 'pending_outcome') return;
     const claimantUid = room.pendingClaimBy;
     if (!claimantUid || claimantUid === user.uid) return;
-    const claimantDoc = players[claimantUid];
-    if (!claimantDoc || !claimantDoc.finished || claimantDoc.pairsLeft !== 0) return;
-    const key = `${room.roomCode}-${claimantUid}`;
+    if (room.pendingEndReason === 'cleared') {
+      const claimantDoc = players[claimantUid];
+      if (!claimantDoc || !claimantDoc.finished || claimantDoc.pairsLeft !== 0) return;
+    } else if (room.pendingEndReason === 'timeout') {
+      if (!players[room.hostId] || !players[room.guestId]) return;
+    } else {
+      return;
+    }
+    const key = `${room.roomCode}-${claimantUid}-${room.pendingEndReason}`;
     if (verifiedOutcomeKeyRef.current === key) return;
     verifiedOutcomeKeyRef.current = key;
     void verifyPendingOutcome(room, 0);
@@ -418,7 +496,7 @@ export function LianliankanOnlineView({
       try {
         void confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
       } catch {}
-    } else if (room.winnerId !== 'draw') {
+    } else if (room.winnerId !== 'draw' && room.winnerId !== 'void') {
       playGameOver(muted);
     }
   }, [muted, room, user]);
@@ -435,8 +513,16 @@ export function LianliankanOnlineView({
   const frozenRemaining = isFrozen ? Math.max(0, (frozenUntilMs - Date.now()) / 1000) : 0;
   const timeLeftSec = Math.max(0, MATCH_TIME_LIMIT_SEC - elapsedSec);
   const isExpired = Boolean(room && room.status === 'playing' && timeLeftSec <= 0);
+  const pendingGraceElapsed = Boolean(
+    room &&
+      room.status === 'pending_outcome' &&
+      room.updatedAt &&
+      Date.now() >= room.updatedAt.toMillis() + 15000,
+  );
   const canSettleTimeout = Boolean(
-    room && (room.status === 'playing' || room.status === 'pending_outcome') && timeLeftSec <= 0,
+    room &&
+      timeLeftSec <= 0 &&
+      (room.status === 'playing' || (room.status === 'pending_outcome' && pendingGraceElapsed)),
   );
 
   const myDisplayName = sanitizeNickname(user?.displayName, zh ? '玩家' : 'Player');
@@ -517,6 +603,9 @@ export function LianliankanOnlineView({
       }
     }
     boardInitSeedRef.current = null;
+    pendingShufflesRef.current = 0;
+    deferredAttackShufflesRef.current = 0;
+    nextClearIndexRef.current = 1;
     setRoom(null);
     setPlayers({});
     setAttacks([]);
@@ -595,7 +684,9 @@ export function LianliankanOnlineView({
       setClearingKeys(new Set([posKey(a.r, a.c), posKey(b.r, b.c)]));
       setMatchPath(path);
 
-      const nextCombo = viaBomb ? combo : comboRemainingMs > 0 ? combo + 1 : 1;
+      const serverComboStale =
+        lastProgressDoneMsRef.current > 0 && Date.now() - lastProgressDoneMsRef.current >= 9000;
+      const nextCombo = viaBomb ? combo : comboRemainingMs > 0 && !serverComboStale ? combo + 1 : 1;
       const nextMaxCombo = Math.max(maxCombo, nextCombo);
       const comboMult = viaBomb ? 1 : 1 + Math.min(nextCombo - 1, 8) * 0.25;
       const gained = Math.round(diffCfg.basePairScore * (viaBomb ? 0.8 : comboMult));
@@ -622,6 +713,8 @@ export function LianliankanOnlineView({
       clearedBoard[b.r][b.c] = null;
       const remainingPairs = Math.floor(countRemainingTiles(clearedBoard) / 2);
       const clearIndex = room.totalPairs - remainingPairs;
+      const shufflesBefore = pendingShufflesRef.current;
+      pendingShufflesRef.current = 0;
       const clearEvent: LlkClearInput = {
         clearIndex,
         aRow: a.r,
@@ -630,20 +723,26 @@ export function LianliankanOnlineView({
         bCol: b.c,
         iconId: clearedIconId,
         viaBomb,
+        shufflesBefore,
       };
+      const nextBombsUsed = viaBomb ? Math.min(1, bombsUsedRef.current + 1) : bombsUsedRef.current;
+      bombsUsedRef.current = nextBombsUsed;
       const progressPayload: LlkProgressPayload = {
         pairsLeft: remainingPairs,
         score: nextScore,
         combo: nextCombo,
         maxCombo: nextMaxCombo,
+        bombsUsed: nextBombsUsed,
       };
 
       schedule(() => {
         setClearingKeys(new Set());
         setMatchPath(null);
         isBusyMoveRef.current = false;
+        nextClearIndexRef.current = clearIndex + 1;
 
         if (remainingPairs === 0) {
+          deferredAttackShufflesRef.current = 0;
           setBoard(clearedBoard);
           if (!finishSentRef.current) {
             finishSentRef.current = true;
@@ -690,9 +789,20 @@ export function LianliankanOnlineView({
 
         let shifted = applyBoardShift(clearedBoard, room.shiftMode);
         if (!hasAnyValidMove(shifted)) {
-          shifted = shuffleBoard(shifted);
+          shifted = shuffleBoard(shifted, deriveLlkShuffleRng(room.seed, clearIndex, 0));
           playAutoShuffle(muted);
           showToast(t('toastAutoShuffle', language));
+        }
+        if (deferredAttackShufflesRef.current > 0) {
+          const pendingAttacks = deferredAttackShufflesRef.current;
+          deferredAttackShufflesRef.current = 0;
+          for (let i = 0; i < pendingAttacks; i++) {
+            if (countRemainingTiles(shifted) >= 2) {
+              const step = pendingShufflesRef.current + 1;
+              pendingShufflesRef.current = step;
+              shifted = shuffleBoard(shifted, deriveLlkShuffleRng(room.seed, clearIndex + 1, step));
+            }
+          }
         }
         setBoard(shifted);
 
@@ -820,10 +930,13 @@ export function LianliankanOnlineView({
   const handleShuffle = () => {
     if (!room || room.status !== 'playing' || isBusyMoveRef.current || isFrozen || isExpired) return;
     if (items.shuffle <= 0 || countRemainingTiles(board) < 2) return;
+    const step = pendingShufflesRef.current + 1;
+    pendingShufflesRef.current = step;
+    const targetClearIdx = nextClearIndexRef.current;
     setItems((prev) => ({ ...prev, shuffle: Math.max(0, prev.shuffle - 1) }));
     setSelected(null);
     setHintPath(null);
-    setBoard(shuffleBoard(board));
+    setBoard((prev) => shuffleBoard(prev, deriveLlkShuffleRng(room.seed, targetClearIdx, step)));
     playShuffle(muted);
   };
 
@@ -837,17 +950,25 @@ export function LianliankanOnlineView({
   };
 
   const handleClaimTimeout = async () => {
-    if (!room || !canSettleTimeout) return;
+    if (!user || !room || !canSettleTimeout) return;
     const hDoc = players[room.hostId];
     const gDoc = players[room.guestId];
     if (!hDoc || !gDoc) return;
+    if (room.status === 'pending_outcome' || hDoc.pairsLeft === 0 || gDoc.pairsLeft === 0) {
+      try {
+        await voidLlkTimeoutRoom(room.roomCode);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
     let winnerId = 'draw';
     if (hDoc.pairsLeft < gDoc.pairsLeft) winnerId = room.hostId;
     else if (gDoc.pairsLeft < hDoc.pairsLeft) winnerId = room.guestId;
     else if (hDoc.score > gDoc.score) winnerId = room.hostId;
     else if (gDoc.score > hDoc.score) winnerId = room.guestId;
     try {
-      await claimLlkTimeout(room, winnerId);
+      await claimLlkTimeout(room, user.uid, winnerId);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     }
@@ -1199,9 +1320,13 @@ export function LianliankanOnlineView({
               {zh ? '勝負驗證中' : 'Verifying Outcome'}
             </span>
             <h3 className="text-xl font-black text-slate-900">
-              {room.pendingClaimBy === user.uid
-                ? zh ? '已清空棋盤！等待對手驗證勝負…' : 'Board Cleared! Waiting for opponent to verify…'
-                : zh ? '對手已清空棋盤，正在驗證通關紀錄…' : 'Opponent cleared the board. Verifying clear log…'}
+              {room.pendingEndReason === 'timeout'
+                ? room.pendingClaimBy === user.uid
+                  ? zh ? '時間已到！等待對手驗證雙方消除紀錄…' : 'Time up! Waiting for opponent to verify clear logs…'
+                  : zh ? '時間已到，正在驗證雙方消除紀錄…' : 'Time up! Verifying both players’ clear logs…'
+                : room.pendingClaimBy === user.uid
+                  ? zh ? '已清空棋盤！等待對手驗證勝負…' : 'Board Cleared! Waiting for opponent to verify…'
+                  : zh ? '對手已清空棋盤，正在驗證通關紀錄…' : 'Opponent cleared the board. Verifying clear log…'}
             </h3>
             <div className="grid w-full max-w-md grid-cols-2 gap-3 text-sm">
               <div className="rounded-2xl bg-sky-50 p-3">
@@ -1226,7 +1351,7 @@ export function LianliankanOnlineView({
                   onClick={() => {
                     setErrorMsg(null);
                     setVerifyFailed(false);
-                    verifiedOutcomeKeyRef.current = `${room.roomCode}-${room.pendingClaimBy}`;
+                    verifiedOutcomeKeyRef.current = `${room.roomCode}-${room.pendingClaimBy}-${room.pendingEndReason}`;
                     void verifyPendingOutcome(room, 0);
                   }}
                   className="rounded-2xl bg-sky-600 px-4 py-2 text-xs font-black text-white hover:bg-sky-500"
@@ -1263,11 +1388,13 @@ export function LianliankanOnlineView({
           <section className="flex flex-col items-center gap-4 rounded-3xl border-2 border-amber-300 bg-white p-6 text-center shadow-lg">
             <Trophy className={`h-10 w-10 ${room.winnerId === user.uid ? 'text-amber-500' : 'text-slate-400'}`} />
             <h3 className="text-2xl font-black text-slate-900">
-              {room.winnerId === 'draw'
-                ? zh ? '平手！' : 'Draw!'
-                : room.winnerId === user.uid
-                  ? zh ? '恭喜你贏得線上競速！' : 'You Won the Race!'
-                  : zh ? '對手率先完成！' : 'Opponent Won!'}
+              {room.endReason === 'disputed' || room.winnerId === 'void'
+                ? zh ? '對局已作廢（紀錄異常或逾時未驗證）' : 'Match Voided (Disputed / Unverified)'
+                : room.winnerId === 'draw'
+                  ? zh ? '平手！' : 'Draw!'
+                  : room.winnerId === user.uid
+                    ? zh ? '恭喜你贏得線上競速！' : 'You Won the Race!'
+                    : zh ? '對手率先完成！' : 'Opponent Won!'}
             </h3>
             <div className="grid w-full max-w-md grid-cols-2 gap-3 text-sm">
               <div className="rounded-2xl bg-sky-50 p-3">
@@ -1290,7 +1417,12 @@ export function LianliankanOnlineView({
                 type="button"
                 onClick={() => {
                   boardInitSeedRef.current = null;
+                  pendingShufflesRef.current = 0;
+                  deferredAttackShufflesRef.current = 0;
+                  nextClearIndexRef.current = 1;
                   setRoom(null);
+                  setPlayers({});
+                  setAttacks([]);
                   setActiveRoomCode(null);
                 }}
                 className="rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-5 py-2 text-sm font-black text-white hover:bg-sky-400"
