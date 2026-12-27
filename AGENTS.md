@@ -25,26 +25,26 @@ Before implementing any change:
 # AI-Assisted Development Reference
 
 ## Key Entry Docs
-- **[README.md](README.md)** — Bilingual overview of all 7 offline classic games, PWA install guide, and scripts.
+- **[README.md](README.md)** — Bilingual overview of all 12 offline classic games, PWA install guide, and scripts.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — Collaborator workflow, coding/icon/PWA standards, and adding new games.
 - **[PROGRESS.md](PROGRESS.md)** — Live milestone tracker, QA status, deployment metadata, and roadmap.
-- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — Platform registry, PWA Workbox caching, game engines, and storage keys.
-- **[docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md)** — Lianliankan 2-player online technical feasibility report.
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — Platform registry, shared card system, PWA Workbox caching, game engines, and storage keys.
+- **[docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md)** — Online 2P feasibility report & zero-billing Firebase Spark setup guide.
 
 ## Critical Codebase Invariants
-1. **Extensible Hub Registry (`src/platform/registry.ts`)**: All **7** playable games (`lianliankan`, `gomoku`, `memory`, `minesweeper`, `game2048`, `gemswap`, `sudoku`) live inside `GAME_REGISTRY` with unique `id` and `route`, loaded via `React.lazy`. `App.tsx` never imports game components directly.
+1. **Extensible Hub Registry (`src/platform/registry.ts`)**: All **12** playable games (`lianliankan`, `gomoku`, `othello`, `memory`, `minesweeper`, `solitaire`, `freecell`, `spider`, `hearts`, `game2048`, `gemswap`, `sudoku`) live inside `GAME_REGISTRY` with unique `id` and `route`, loaded via `React.lazy`. Five Windows classics (`minesweeper`, `solitaire`, `freecell`, `spider`, `hearts`) set `windowsClassic: true`. `App.tsx` never imports game components directly.
 2. **100% Offline-Ready PWA (`vite-plugin-pwa`)**:
    - Never add external CDN `<link>` or `<script>` URLs (fonts, icons, scripts) that could break offline mode.
-   - `workbox.globPatterns` must cover `**/*.{js,css,html,svg,png,ico,webmanifest}` so lazy-loaded game chunks are precached and work offline even if never opened while online.
+   - `workbox.globPatterns` must cover `**/*.{js,css,html,svg,png,ico,webmanifest}` and keep `navigateFallbackDenylist: [/^\/__/]` for future Firebase compatibility.
    - Keep `virtual:pwa-register` aliased to `src/test/pwaRegisterMock.ts` in `vitest.config.ts`.
-3. **Pure Game Engines**: All board generation, AI, solver, and rule logic under `src/games/<id>/engine/` must remain 100% pure and React-free with unit tests.
+3. **Pure Game Engines & Shared Card Deck**: All board generation, AI, solver, and rule logic under `src/games/<id>/engine/` and `src/platform/cards/deck.ts` must remain 100% pure and React-free with unit tests.
 4. **No Percentage Padding on Tiles**: Never use CSS percentage padding (`p-[8%]`) on grid/positioned tiles because percentages resolve against the containing block width; compute px/rem padding instead.
-5. **Collision-Free Flat SVG Icons & Thumbnails**: Every SVG icon and lobby thumbnail uses pure flat primitives with **zero `<defs>` IDs**.
-6. **Lianliankan Specifics**: Playable cell `(r, c)` maps to padded `(r + 1, c + 1)`; `shuffleBoard()` constructively avoids deadlocks whenever `>= 2` tiles remain.
+5. **Collision-Free Flat SVG Icons & Thumbnails**: Every SVG icon, card face, and lobby thumbnail uses pure flat primitives with **zero `<defs>` IDs**.
+6. **Lianliankan Specifics**: Playable cell `(r, c)` maps to padded `(r + 1, c + 1)`; `shuffleBoard()` constructively avoids deadlocks whenever `>= 2` tiles remain; `createSeededRng(seed)` provides deterministic Mulberry32 generation.
 7. **React StrictMode Safety**: Never trigger audio (`play*`), confetti, or `localStorage` writes inside React `setState` updater callbacks.
 8. **Bilingual Parity**: Every user-facing string supports both `zhTW` (default) and `en`.
-9. **100% On-Device Privacy**: All scores and settings stay in browser `localStorage` (`cgh_v1_*`). No login or backend required for offline games.
-10. **Mobile Overflow Guard**: Keep `document.documentElement.scrollWidth <= window.innerWidth` at `390px`. Wide grids (like `16×16` Minesweeper) must use `max-w-full overflow-x-auto`.
+9. **100% On-Device Privacy & Zero Billing**: All offline scores stay in browser `localStorage` (`cgh_v1_*`). Never enable APIs or attach billing to a user's billed GCP project (e.g., `project-for-ray`).
+10. **Mobile Overflow Guard**: Keep `document.documentElement.scrollWidth <= window.innerWidth` at `390px`. Wide boards/tables (`16×16` Minesweeper, 8-column FreeCell, 10-column Spider) must use `max-w-full overflow-x-auto`.
 
 ## Common Commands
 - `npm run dev` — Start Vite dev server

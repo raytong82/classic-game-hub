@@ -29,6 +29,12 @@ export interface GemPos {
   c: number;
 }
 
+export interface ClearedGemFx {
+  r: number;
+  c: number;
+  color: number;
+}
+
 export interface MatchRun {
   cells: GemPos[];
   color: number;
@@ -49,7 +55,6 @@ export function findMatchRuns(board: GemBoard): MatchRun[] {
   const n = board.length;
   const runs: MatchRun[] = [];
 
-  // Horizontal runs
   for (let r = 0; r < n; r++) {
     let c = 0;
     while (c < n) {
@@ -75,7 +80,6 @@ export function findMatchRuns(board: GemBoard): MatchRun[] {
     }
   }
 
-  // Vertical runs
   for (let c = 0; c < n; c++) {
     let r = 0;
     while (r < n) {
@@ -187,7 +191,6 @@ export function createGemBoard(
     if (findBestSwapHint(board)) return board;
   }
 
-  // Constructive fallback guarantees a valid swap
   const board = Array.from({ length: size }, (_, r) =>
     Array.from({ length: size }, (_, c) => makeGem((r * 2 + c) % gemCount)),
   );
@@ -205,9 +208,7 @@ export function shuffleGemBoard(
   gemCount: number,
   rng: () => number = Math.random,
 ): GemBoard {
-  const n = board.length;
-  const fresh = createGemBoard(n, gemCount, rng);
-  return fresh;
+  return createGemBoard(board.length, gemCount, rng);
 }
 
 export interface ResolveStepResult {
@@ -216,12 +217,23 @@ export interface ResolveStepResult {
   scoreDelta: number;
   hasMoreMatches: boolean;
   specialsCreated: number;
+  clearedCells: ClearedGemFx[];
+  laserRows: number[];
+  laserCols: number[];
+  rainbowOrigin?: GemPos;
+  rainbowTargets: GemPos[];
+  spawnedKeys: string[];
 }
 
-function expandSpecialClears(board: GemBoard, toClear: Set<string>): void {
+function expandSpecialClears(
+  board: GemBoard,
+  toClear: Set<string>,
+): { laserRows: number[]; laserCols: number[] } {
   const n = board.length;
   const queue = Array.from(toClear);
   const processed = new Set<string>();
+  const laserRowSet = new Set<number>();
+  const laserColSet = new Set<number>();
 
   while (queue.length > 0) {
     const key = queue.shift()!;
@@ -231,6 +243,7 @@ function expandSpecialClears(board: GemBoard, toClear: Set<string>): void {
     const [r, c] = key.split(',').map(Number);
     const cell = board[r][c];
     if (cell.special === 'row') {
+      laserRowSet.add(r);
       for (let cc = 0; cc < n; cc++) {
         const nk = `${r},${cc}`;
         if (!toClear.has(nk)) {
@@ -239,6 +252,7 @@ function expandSpecialClears(board: GemBoard, toClear: Set<string>): void {
         }
       }
     } else if (cell.special === 'col') {
+      laserColSet.add(c);
       for (let rr = 0; rr < n; rr++) {
         const nk = `${rr},${c}`;
         if (!toClear.has(nk)) {
@@ -248,6 +262,20 @@ function expandSpecialClears(board: GemBoard, toClear: Set<string>): void {
       }
     }
   }
+
+  return {
+    laserRows: Array.from(laserRowSet),
+    laserCols: Array.from(laserColSet),
+  };
+}
+
+function collectClearedCells(board: GemBoard, toClear: Set<string>): ClearedGemFx[] {
+  const out: ClearedGemFx[] = [];
+  for (const key of toClear) {
+    const [r, c] = key.split(',').map(Number);
+    out.push({ r, c, color: board[r][c].color });
+  }
+  return out;
 }
 
 function collapseAndRefill(
@@ -256,9 +284,10 @@ function collapseAndRefill(
   spawnSpecials: Map<string, { color: number; special: GemSpecial }>,
   gemCount: number,
   rng: () => number,
-): GemBoard {
+): { board: GemBoard; spawnedKeys: string[] } {
   const n = board.length;
   const next: (GemCell | null)[][] = Array.from({ length: n }, () => Array<GemCell | null>(n).fill(null));
+  const spawnedKeys: string[] = [];
 
   for (let c = 0; c < n; c++) {
     const survivors: GemCell[] = [];
@@ -266,7 +295,9 @@ function collapseAndRefill(
       const key = `${r},${c}`;
       const spawned = spawnSpecials.get(key);
       if (spawned) {
-        survivors.push(makeGem(spawned.color, spawned.special));
+        const sp = makeGem(spawned.color, spawned.special);
+        survivors.push(sp);
+        spawnedKeys.push(sp.uid);
       } else if (!toClear.has(key)) {
         survivors.push(board[r][c]);
       }
@@ -277,12 +308,14 @@ function collapseAndRefill(
       writeR--;
     }
     while (writeR >= 0) {
-      next[writeR][c] = makeGem(Math.floor(rng() * gemCount));
+      const fresh = makeGem(Math.floor(rng() * gemCount));
+      next[writeR][c] = fresh;
+      spawnedKeys.push(fresh.uid);
       writeR--;
     }
   }
 
-  return next as GemBoard;
+  return { board: next as GemBoard, spawnedKeys };
 }
 
 export function resolveCascadeStep(
@@ -294,7 +327,18 @@ export function resolveCascadeStep(
 ): ResolveStepResult {
   const runs = findMatchRuns(board);
   if (runs.length === 0) {
-    return { board, clearedCount: 0, scoreDelta: 0, hasMoreMatches: false, specialsCreated: 0 };
+    return {
+      board,
+      clearedCount: 0,
+      scoreDelta: 0,
+      hasMoreMatches: false,
+      specialsCreated: 0,
+      clearedCells: [],
+      laserRows: [],
+      laserCols: [],
+      rainbowTargets: [],
+      spawnedKeys: [],
+    };
   }
 
   const toClear = new Set<string>();
@@ -309,11 +353,11 @@ export function resolveCascadeStep(
     }
   }
 
-  // Detect 5-in-a-row / T-L intersection (rainbow) or 4-in-a-row (row/col blaster)
   for (const run of runs) {
-    const anchorKey = anchorPos && run.cells.some((p) => p.r === anchorPos.r && p.c === anchorPos.c)
-      ? `${anchorPos.r},${anchorPos.c}`
-      : `${run.cells[Math.floor(run.cells.length / 2)].r},${run.cells[Math.floor(run.cells.length / 2)].c}`;
+    const anchorKey =
+      anchorPos && run.cells.some((p) => p.r === anchorPos.r && p.c === anchorPos.c)
+        ? `${anchorPos.r},${anchorPos.c}`
+        : `${run.cells[Math.floor(run.cells.length / 2)].r},${run.cells[Math.floor(run.cells.length / 2)].c}`;
 
     const hasCross = run.cells.some((p) => (cellHits.get(`${p.r},${p.c}`) ?? 0) >= 2);
     if (run.cells.length >= 5 || hasCross) {
@@ -326,12 +370,19 @@ export function resolveCascadeStep(
     }
   }
 
-  expandSpecialClears(board, toClear);
+  const { laserRows, laserCols } = expandSpecialClears(board, toClear);
+  const clearedCells = collectClearedCells(board, toClear);
 
   const clearedCount = toClear.size;
   const comboMult = 1 + Math.max(0, combo - 1) * 0.5;
   const scoreDelta = Math.round(clearedCount * 40 * comboMult + spawnSpecials.size * 100);
-  const nextBoard = collapseAndRefill(board, toClear, spawnSpecials, gemCount, rng);
+  const { board: nextBoard, spawnedKeys } = collapseAndRefill(
+    board,
+    toClear,
+    spawnSpecials,
+    gemCount,
+    rng,
+  );
 
   return {
     board: nextBoard,
@@ -339,6 +390,11 @@ export function resolveCascadeStep(
     scoreDelta,
     hasMoreMatches: findMatchRuns(nextBoard).length > 0,
     specialsCreated: spawnSpecials.size,
+    clearedCells,
+    laserRows,
+    laserCols,
+    rainbowTargets: [],
+    spawnedKeys,
   };
 }
 
@@ -356,30 +412,47 @@ export function applySwapAndResolveOnce(
   swapped[a.r][a.c] = swapped[b.r][b.c];
   swapped[b.r][b.c] = tmp;
 
-  // Rainbow bomb special activation
   const ga = swapped[a.r][a.c];
   const gb = swapped[b.r][b.c];
   if (ga.special === 'rainbow' || gb.special === 'rainbow') {
     const n = swapped.length;
+    const rainbowOrigin = ga.special === 'rainbow' ? a : b;
     const toClear = new Set<string>([`${a.r},${a.c}`, `${b.r},${b.c}`]);
     const targetColor = ga.special === 'rainbow' ? gb.color : ga.color;
     const bothRainbow = ga.special === 'rainbow' && gb.special === 'rainbow';
+    const rainbowTargets: GemPos[] = [];
 
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
         if (bothRainbow || swapped[r][c].color === targetColor) {
           toClear.add(`${r},${c}`);
+          if (!(r === rainbowOrigin.r && c === rainbowOrigin.c)) {
+            rainbowTargets.push({ r, c });
+          }
         }
       }
     }
-    expandSpecialClears(swapped, toClear);
-    const nextBoard = collapseAndRefill(swapped, toClear, new Map(), gemCount, rng);
+    const { laserRows, laserCols } = expandSpecialClears(swapped, toClear);
+    const clearedCells = collectClearedCells(swapped, toClear);
+    const { board: nextBoard, spawnedKeys } = collapseAndRefill(
+      swapped,
+      toClear,
+      new Map(),
+      gemCount,
+      rng,
+    );
     return {
       board: nextBoard,
       clearedCount: toClear.size,
       scoreDelta: toClear.size * 60 + 200,
       hasMoreMatches: findMatchRuns(nextBoard).length > 0,
       specialsCreated: 0,
+      clearedCells,
+      laserRows,
+      laserCols,
+      rainbowOrigin,
+      rainbowTargets,
+      spawnedKeys,
     };
   }
 

@@ -1,0 +1,395 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
+import { Bot, Eye, Lightbulb, RotateCcw, Trophy, Undo2, Users } from 'lucide-react';
+import { playGameOver, playHint, playSelect, playStageClear, unlockAudio } from '../../platform/audio';
+import type { GameShellProps } from '../../platform/types';
+import {
+  applyOthelloMove,
+  cloneOthelloBoard,
+  countDiscs,
+  createInitialOthelloBoard,
+  findBestOthelloMove,
+  getValidOthelloMoves,
+  isOthelloGameOver,
+  OTHELLO_SIZE,
+  type Disc,
+  type OthelloBoard,
+  type OthelloDifficulty,
+  type OthelloMode,
+  type OthelloPos,
+} from './engine/othello';
+import {
+  readOthelloRecords,
+  recordOthelloAiResult,
+  recordOthelloLocalGame,
+  type OthelloRecords,
+} from './storage/records';
+
+interface Snap {
+  board: OthelloBoard;
+  turn: Disc;
+}
+
+export function OthelloGame({ language, muted }: GameShellProps) {
+  const zh = language === 'zhTW';
+  const [mode, setMode] = useState<OthelloMode>('ai');
+  const [difficulty, setDifficulty] = useState<OthelloDifficulty>('normal');
+  const [playerSide, setPlayerSide] = useState<Disc>(1);
+  const [showGuides, setShowGuides] = useState<boolean>(true);
+
+  const [board, setBoard] = useState<OthelloBoard>(() => createInitialOthelloBoard());
+  const [turn, setTurn] = useState<Disc>(1);
+  const [history, setHistory] = useState<Snap[]>([]);
+  const [lastMove, setLastMove] = useState<OthelloPos | null>(null);
+  const [hintPos, setHintPos] = useState<OthelloPos | null>(null);
+  const [passNotice, setPassNotice] = useState<string | null>(null);
+  const [gameOver, setGameOver] = useState<boolean>(false);
+  const [records, setRecords] = useState<OthelloRecords>(() => readOthelloRecords());
+
+  const aiTimerRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  const aiSide: Disc = playerSide === 1 ? 2 : 1;
+  const isAiThinking = mode === 'ai' && !gameOver && turn === aiSide;
+
+  const clearTimers = useCallback(() => {
+    if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    aiTimerRef.current = null;
+    noticeTimerRef.current = null;
+  }, []);
+
+  useEffect(() => () => clearTimers(), [clearTimers]);
+
+  const showPassToast = useCallback((text: string) => {
+    setPassNotice(text);
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setPassNotice(null), 2000);
+  }, []);
+
+  const resetGame = useCallback(
+    (nextMode: OthelloMode = mode, nextDiff: OthelloDifficulty = difficulty, nextSide: Disc = playerSide) => {
+      clearTimers();
+      setMode(nextMode);
+      setDifficulty(nextDiff);
+      setPlayerSide(nextSide);
+      setBoard(createInitialOthelloBoard());
+      setTurn(1);
+      setHistory([]);
+      setLastMove(null);
+      setHintPos(null);
+      setPassNotice(null);
+      setGameOver(false);
+    },
+    [clearTimers, mode, difficulty, playerSide],
+  );
+
+  const commitMove = useCallback(
+    (curBoard: OthelloBoard, r: number, c: number, actor: Disc) => {
+      const res = applyOthelloMove(curBoard, r, c, actor);
+      if (!res) return;
+
+      setHistory((prev) => [...prev, { board: cloneOthelloBoard(curBoard), turn: actor }]);
+      setBoard(res.board);
+      setLastMove({ r, c });
+      setHintPos(null);
+
+      if (isOthelloGameOver(res.board)) {
+        setGameOver(true);
+        const { black, white } = countDiscs(res.board);
+        if (mode === 'local2p') {
+          setRecords(recordOthelloLocalGame());
+          playStageClear(muted);
+          if (black !== white) {
+            try {
+              void confetti({ particleCount: 75, spread: 65, origin: { y: 0.6 } });
+            } catch {}
+          }
+        } else {
+          const myDiscs = playerSide === 1 ? black : white;
+          const oppDiscs = playerSide === 1 ? white : black;
+          if (myDiscs > oppDiscs) {
+            setRecords(recordOthelloAiResult(difficulty, 'win'));
+            playStageClear(muted);
+            try {
+              void confetti({ particleCount: 85, spread: 70, origin: { y: 0.6 } });
+            } catch {}
+          } else if (myDiscs < oppDiscs) {
+            setRecords(recordOthelloAiResult(difficulty, 'loss'));
+            playGameOver(muted);
+          } else {
+            setRecords(recordOthelloAiResult(difficulty, 'draw'));
+            playGameOver(muted);
+          }
+        }
+        return;
+      }
+
+      playSelect(muted);
+      const nextPlayer: Disc = actor === 1 ? 2 : 1;
+      if (getValidOthelloMoves(res.board, nextPlayer).length === 0) {
+        showPassToast(
+          nextPlayer === 1
+            ? zh ? '黑棋無合法步數，自動跳過！' : 'Black has no moves — passed!'
+            : zh ? '白棋無合法步數，自動跳過！' : 'White has no moves — passed!',
+        );
+        setTurn(actor);
+      } else {
+        setTurn(nextPlayer);
+      }
+    },
+    [mode, playerSide, difficulty, muted, showPassToast, zh],
+  );
+
+  useEffect(() => {
+    if (!isAiThinking) return;
+    aiTimerRef.current = window.setTimeout(() => {
+      aiTimerRef.current = null;
+      const move = findBestOthelloMove(board, aiSide, difficulty);
+      if (!move) {
+        setTurn(playerSide);
+        return;
+      }
+      commitMove(board, move.r, move.c, aiSide);
+    }, 300);
+    return () => {
+      if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
+    };
+  }, [isAiThinking, board, aiSide, difficulty, playerSide, commitMove]);
+
+  const validMoves = useMemo(() => getValidOthelloMoves(board, turn), [board, turn]);
+  const validSet = useMemo(() => new Set(validMoves.map((m) => `${m.r},${m.c}`)), [validMoves]);
+  const counts = useMemo(() => countDiscs(board), [board]);
+  const totalDiscs = counts.black + counts.white;
+  const blackPct = totalDiscs > 0 ? Math.round((counts.black / totalDiscs) * 100) : 50;
+
+  const handleCellClick = (r: number, c: number) => {
+    unlockAudio();
+    if (gameOver || isAiThinking || !validSet.has(`${r},${c}`)) return;
+    commitMove(board, r, c, turn);
+  };
+
+  const handleUndo = () => {
+    unlockAudio();
+    if (history.length === 0) return;
+    clearTimers();
+    const steps = mode === 'ai' && history.length >= 2 && !isAiThinking ? 2 : 1;
+    const target = history[Math.max(0, history.length - steps)];
+    setHistory((prev) => prev.slice(0, Math.max(0, prev.length - steps)));
+    setBoard(target.board);
+    setTurn(target.turn);
+    setLastMove(null);
+    setHintPos(null);
+    setGameOver(false);
+  };
+
+  const handleHint = () => {
+    unlockAudio();
+    if (gameOver || isAiThinking) return;
+    const move = findBestOthelloMove(board, turn, 'hard');
+    if (!move) return;
+    setHintPos(move);
+    playHint(muted);
+  };
+
+  const totalAiWins = records.ai.easy.wins + records.ai.normal.wins + records.ai.hard.wins;
+  const statusText = gameOver
+    ? counts.black === counts.white
+      ? zh ? `平手！(${counts.black} : ${counts.white})` : `Draw! (${counts.black} : ${counts.white})`
+      : counts.black > counts.white
+        ? zh ? `黑棋獲勝！(${counts.black} : ${counts.white})` : `Black Wins! (${counts.black} : ${counts.white})`
+        : zh ? `白棋獲勝！(${counts.white} : ${counts.black})` : `White Wins! (${counts.white} : ${counts.black})`
+    : isAiThinking
+      ? zh ? '電腦思考中…' : 'AI thinking…'
+      : turn === 1
+        ? zh ? '輪到黑棋' : 'Black Turn'
+        : zh ? '輪到白棋' : 'White Turn';
+
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
+      <section className="rounded-2xl border border-emerald-200 bg-white/95 p-3 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => resetGame('ai', difficulty, playerSide)}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+                mode === 'ai' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              <Bot className="h-3.5 w-3.5" />
+              {zh ? '人機' : 'vs AI'}
+            </button>
+            <button
+              type="button"
+              onClick={() => resetGame('local2p', difficulty, playerSide)}
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+                mode === 'local2p' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              {zh ? '本機雙人' : 'Local 2P'}
+            </button>
+            {mode === 'ai' ? (
+              <>
+                {(['easy', 'normal', 'hard'] as OthelloDifficulty[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => resetGame('ai', d, playerSide)}
+                    className={`rounded-lg px-2 py-1 text-xs font-bold ${
+                      difficulty === d ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {d === 'easy' ? (zh ? '簡單' : 'Easy') : d === 'normal' ? (zh ? '普通' : 'Normal') : zh ? '困難' : 'Hard'}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => resetGame('ai', difficulty, playerSide === 1 ? 2 : 1)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700"
+                >
+                  <span className={`h-3 w-3 rounded-full border ${playerSide === 1 ? 'border-slate-900 bg-slate-900' : 'border-slate-400 bg-white'}`} />
+                  {playerSide === 1 ? (zh ? '執黑' : 'Black') : zh ? '執白' : 'White'}
+                </button>
+              </>
+            ) : null}
+          </div>
+
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-900">
+            <Trophy className="h-4 w-4 text-amber-500" />
+            {zh ? `AI 勝場 ${totalAiWins}` : `AI Wins ${totalAiWins}`}
+          </span>
+        </div>
+
+        {/* Disc Score Bar */}
+        <div className="mt-2.5 flex items-center gap-2 text-xs font-black sm:text-sm">
+          <span className="inline-flex items-center gap-1 text-slate-900">
+            <span className="h-3.5 w-3.5 rounded-full bg-slate-900" />
+            <span data-testid="othello-black">{counts.black}</span>
+          </span>
+          <div className="flex h-3 flex-1 overflow-hidden rounded-full border border-slate-300 bg-white shadow-inner">
+            <div className="h-full bg-slate-900 transition-[width] duration-300" style={{ width: `${blackPct}%` }} />
+          </div>
+          <span className="inline-flex items-center gap-1 text-slate-700">
+            <span data-testid="othello-white">{counts.white}</span>
+            <span className="h-3.5 w-3.5 rounded-full border border-slate-400 bg-white" />
+          </span>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+          <span className="text-sm font-black text-slate-800" data-testid="othello-status">
+            {statusText}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowGuides((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold ${
+                showGuides ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-500'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              {zh ? '可落子提示' : 'Guides'}
+            </button>
+            <button
+              type="button"
+              onClick={handleHint}
+              disabled={gameOver || isAiThinking}
+              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 disabled:opacity-45"
+            >
+              <Lightbulb className="h-3.5 w-3.5" />
+              {zh ? '建議' : 'Hint'}
+            </button>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={history.length === 0}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 disabled:opacity-45"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              {zh ? '悔棋' : 'Undo'}
+            </button>
+            <button
+              type="button"
+              onClick={() => resetGame()}
+              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {zh ? '重開' : 'Restart'}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 8x8 Board */}
+      <div className="relative mx-auto w-full max-w-[460px] rounded-3xl border-4 border-emerald-900 bg-emerald-900 p-2 shadow-xl sm:p-3">
+        <div
+          className="grid aspect-square gap-[2px] bg-emerald-950/60"
+          style={{ gridTemplateColumns: `repeat(${OTHELLO_SIZE}, minmax(0, 1fr))` }}
+          role="grid"
+          aria-label={zh ? '黑白棋棋盤' : 'Othello board'}
+        >
+          {board.map((row, r) =>
+            row.map((cell, c) => {
+              const isValid = !isAiThinking && !gameOver && validSet.has(`${r},${c}`);
+              const isLast = lastMove !== null && lastMove.r === r && lastMove.c === c;
+              const isHint = hintPos !== null && hintPos.r === r && hintPos.c === c;
+
+              return (
+                <button
+                  key={`${r},${c}`}
+                  type="button"
+                  data-testid={`othello-cell-${r}-${c}`}
+                  data-disc={cell}
+                  data-valid={isValid ? 'true' : undefined}
+                  onClick={() => handleCellClick(r, c)}
+                  aria-label={`${zh ? '格子' : 'Cell'} (${r + 1}, ${c + 1})`}
+                  className={`relative flex aspect-square items-center justify-center bg-emerald-600 transition hover:bg-emerald-500 ${
+                    isHint ? 'ring-2 ring-inset ring-amber-300' : ''
+                  }`}
+                >
+                  {cell !== 0 ? (
+                    <span
+                      className={`flex h-[82%] w-[82%] items-center justify-center rounded-full shadow-md transition-transform duration-150 ${
+                        cell === 1
+                          ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
+                          : 'border border-slate-300 bg-gradient-to-br from-white via-slate-50 to-slate-200'
+                      }`}
+                    >
+                      {isLast ? <span className="h-2 w-2 rounded-full bg-rose-500" /> : null}
+                    </span>
+                  ) : isHint ? (
+                    <span className="h-[46%] w-[46%] animate-pulse rounded-full bg-amber-300/90 ring-2 ring-white" />
+                  ) : showGuides && isValid ? (
+                    <span className="h-[28%] w-[28%] rounded-full bg-amber-200/75" />
+                  ) : null}
+                </button>
+              );
+            }),
+          )}
+        </div>
+
+        {passNotice ? (
+          <div role="status" className="animate-toast-in pointer-events-none absolute left-1/2 top-3 z-20 whitespace-nowrap rounded-full bg-amber-600 px-4 py-1 text-xs font-extrabold text-white shadow-lg">
+            {passNotice}
+          </div>
+        ) : null}
+      </div>
+
+      {gameOver ? (
+        <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
+          <span className="text-base font-black text-amber-950">{statusText}</span>
+          <button
+            type="button"
+            onClick={() => resetGame()}
+            className="rounded-xl border-b-2 border-emerald-800 bg-emerald-600 px-4 py-1.5 text-sm font-extrabold text-white"
+          >
+            {zh ? '再戰一局' : 'Play Again'}
+          </button>
+        </div>
+      ) : null}
+    </main>
+  );
+}
+export default OthelloGame;

@@ -1,42 +1,45 @@
 # Progress Tracker / 進度追蹤
 
-## Current Release: `v0.2.0`
+## Current Release: `v0.3.0`
 
 **Last Updated**: 2026-12-26
 
-### Completed Milestones (`v0.2.0`)
-- [x] **Full Offline PWA (`vite-plugin-pwa` + Workbox)**:
-  - Generates `dist/sw.js` (`registerType: 'autoUpdate'`, `navigateFallback: '/index.html'`, `cleanupOutdatedCaches: true`, `clientsClaim: true`, `skipWaiting: true`).
-  - Precaches **28 entries (`584.70 KiB`)**, including every lazy-loaded game chunk, CSS bundle, `index.html`, `manifest.webmanifest`, and all icons.
-  - Branded PNG icons generated: `pwa-192x192.png`, `pwa-512x512.png`, `apple-touch-icon.png`.
-  - Header live badges (`可離線` / `離線模式`) and `安裝 App` prompt button via `src/platform/offline.ts`.
-  - `vercel.json` updated with `max-age=0, must-revalidate` headers for `/sw.js` and `/manifest.webmanifest`.
-- [x] **6 New Classic Offline Games Added (Total: 7 Playable Games)**:
-  - **經典五子棋 (Gomoku)** (`src/games/gomoku/`): `15×15`, 3-difficulty AI (depth-2 alpha-beta on Hard), Local 2P, Black/White side toggle, Undo, Hint.
-  - **記憶翻翻樂 (Memory Flip)** (`src/games/memory/`): reuses 60 bold flat SVG icons, `3×4`/`4×4`/`4×6`, Start Peek, Hint, 1–3 star rating.
-  - **經典掃雷 (Minesweeper)** (`src/games/minesweeper/`): `9×9`/`12×12`/`16×16`, safe 3×3 first click, Dig/Flag toggle, chording, safe Hint, 1× Undo Mine shield.
-  - **2048 數字方塊 (2048)** (`src/games/game2048/`): `3×3`/`4×4`/`5×5`, Arrow/WASD + touch swipe + D-pad, 5-step Undo, direction Hint, Keep Playing.
-  - **寶石對對碰 (Gem Swap / Match-3)** (`src/games/gemswap/`): 8 distinct flat SVG gems, 4-match line blasters, 5/T/L rainbow bombs, cascades, Endless mode, Hint & Shuffle.
-  - **經典數獨 (Sudoku)** (`src/games/sudoku/`): offline MRV unique-solution `9×9` puzzle generator, Notes mode with auto-clear, conflict highlights, Undo, Erase, Hint.
-- [x] **Upgraded Game Hub Lobby (`GameHubView.tsx`)**:
-  - Category filter tabs (`全部` / `益智消除` / `棋牌策略` / `街機數字` / `記憶卡牌`), Featured Lianliankan banner + responsive 2–3 column grid, `React.lazy` + `Suspense` splitting.
-- [x] **Lianliankan 2-Player Online Feasibility Research**:
-  - Completed report in [docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md) comparing Mode A (QQ mirrored-seed race + disrupt items) vs Mode B (shared-board real-time race/co-op), Vercel constraints, 5 free-tier backend architectures, JSON protocol, anti-cheat validation, and offline PWA coexistence.
-- [x] **Documentation Sync**: Updated `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `docs/ARCHITECTURE.md`, and `PROGRESS.md`.
+### Completed Milestones (`v0.3.0`)
+- [x] **5 New Classic Offline Games Added (Total: 12 Playable Games, incl. 5 Windows Classics)**:
+  - **黑白棋 (Othello / Reversi)** (`src/games/othello/`): `8×8`, Easy/Normal/Hard (depth-3 alpha-beta) AI + Local 2P, Black/White side toggle, legal move dots, auto-pass toast, Undo, Hint.
+  - **新接龍 (Klondike Solitaire)** (`src/games/solitaire/`) `[微軟經典]`: Draw 1 / Draw 3, 4-color toggle, smart single-tap move, Auto-Complete loop, Undo, Hint.
+  - **空當接龍 (FreeCell)** (`src/games/freecell/`) `[微軟經典]`: Deal #, 4 FreeCells + 4 Foundations + 8 open cascades, supermove capacity formula, safe auto-collect, 4-color toggle, Undo, Hint.
+  - **蜘蛛紙牌 (Spider Solitaire)** (`src/games/spider/`) `[微軟經典]`: 104 cards across 10 columns, 1/2/4-suit modes, automatic K→A removal, empty-column deal guard, Undo, Hint.
+  - **紅心大戰 (Hearts)** (`src/games/hearts/`) `[微軟經典]`: 4-seat emerald felt table (Player + 3 AI), cycling 3-card Pass phase (`left`/`right`/`across`/`none`), 50/100 pt target, legal-card dimming, Hint, Shoot the Moon celebration.
+- [x] **Shared Flat Playing Card System (`src/platform/cards/`)**: `deck.ts` (pure deck, Mulberry32 PRNG, shuffle) and `PlayingCard.tsx` (high-contrast zero-`<defs>` cards with compact mobile strip and 4-color option).
+- [x] **Gem Swap FX Overhaul (`src/games/gemswap/`)**: Color-matched radial burst particles, floating score/combo popups, board micro-shake, 4-match row/col laser sweeps, 5/T/L rainbow lightning SVG arcs, `canvas-confetti`, drop-in bounce, invalid-swap shake, and persisted **`炫彩特效 / 精簡特效`** toggle (`cgh_v1_gemswap_reduced_fx`, respects `prefers-reduced-motion: reduce`).
+- [x] **Multiplayer Prep & Zero-Billing Safety**:
+  - Audited default GCP project `project-for-ray` (`billingEnabled: true`) and left it untouched; removed temporary `.firebaserc` and `firebase` dependency so billing risk stays strictly zero.
+  - Exported deterministic Mulberry32 `createSeededRng(seed)` from `src/games/lianliankan/engine/board.ts`.
+  - Added `navigateFallbackDenylist: [/^\/__/]` in `vite.config.ts` Workbox config.
+  - Documented adopted zero-billing **Firebase Cloud Firestore (Spark)** plan and 3-step setup guide in [docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md).
+- [x] **Upgraded Lobby (`GameHubView.tsx`)**: Added **`微軟經典` (`Windows`)** filter tab matching all 5 Windows classics (`minesweeper`, `solitaire`, `freecell`, `spider`, `hearts`).
+- [x] **Documentation Sync**: Updated `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/MULTIPLAYER_FEASIBILITY.md`, and `PROGRESS.md`.
+
+### Prior Release (`v0.2.0`)
+- [x] Full Offline PWA (`vite-plugin-pwa` + Workbox), branded PNG icons, header `可離線` / `離線模式` badges, `安裝 App` prompt.
+- [x] Added 6 classic offline games (`gomoku`, `memory`, `minesweeper`, `game2048`, `gemswap`, `sudoku`) + `docs/MULTIPLAYER_FEASIBILITY.md`.
 
 ### Prior Release (`v0.1.0`)
 - [x] Project scaffold, React 19 + Vite 6 + Tailwind CSS 3 + TypeScript 5.8 + Vitest.
 - [x] QQ-style Lianliankan engine (`<= 2`-turn outer wrap pathfinder, deadlock-free shuffle, 7 QQ shift rules) + 3 × 20 = 60 flat SVG icons.
 - [x] GitHub repo created (`raytong82/classic-game-hub`), CI/CD workflows (`ci.yml`, `deploy-vercel.yml`), Vercel project created.
 
-### Verification & QA Status (`v0.2.0`)
-- [x] **Unit & Component Tests (`npm test`)**: **12 test files, 39/39 tests passed**.
-- [x] **Type-check, Build & SW Precache (`npm run build`)**: Passed cleanly; `dist/sw.js` precaches all **28** built assets including every lazy game chunk (`584.70 KiB`).
+### Verification & QA Status (`v0.3.0`)
+- [x] **Unit & Component Tests (`npm test`)**: **17 test files, 57/57 tests passed**.
+- [x] **Type-check, Build & SW Precache (`npm run build`)**: Passed cleanly; `dist/sw.js` precaches all **37** built assets (`690.04 KiB`), confirmed all 12 lazy game chunks + `PlayingCard` chunk are precached and `navigateFallbackDenylist` is present.
 - [x] **Live Browser QA (`vite preview` @ `1280×800` & `390×844`)**:
-  - Desktop Lobby rendered all 7 games, 3 planned cards, category filters, `EN ↔ 繁中` toggle, and activated the **`可離線` (`Offline Ready`)** badge after reload with **0 console errors**.
-  - Smoke-tested all 6 new games (Gomoku AI reply & Hint, Memory Hint & flip, Minesweeper safe first click / Hint / Flag, 2048 move / Undo / Hint, Gem Swap Hint & 64/64 non-zero SVGs, Sudoku Notes & Hint) + Lianliankan.
-  - Mobile (`390×844`) verified zero horizontal page overflow across Lobby, Gomoku, Minesweeper Hard (`16×16` scrolls cleanly inside its container), and Sudoku.
-  - **Note on Offline Emulation**: The remote webview browser sandbox does not expose `context.setOffline(true)` / `page.route()` / `page.evaluate()`, so automated airplane-mode reload could not be toggled inside the sandbox. Full Workbox precaching of all 28 files and live SW activation (`可離線` badge) are verified; manual check in Chrome DevTools → Network → Offline or mobile Airplane Mode is recommended after Vercel deploy.
+  - **0 console errors** across every visited route and interaction.
+  - Desktop Lobby rendered all **12** playable games, `微軟經典` filter returned exactly **5** games, `EN ↔ 繁中` toggle verified, and **`可離線`** badge activated after SW reload.
+  - Smoke-tested Othello (flip + auto AI reply + Hint), Klondike (stock draw + Hint), FreeCell (Hint + card select), Spider (Hint + deal row), Hearts (Hint + 3-card pass + legal/illegal dimming), and Gem Swap (FX toggle + 5-match rainbow bomb + `COMBO x2!` popup). All SVGs rendered non-zero size.
+  - Mobile (`390×844`) confirmed zero horizontal page overflow across Lobby, Othello, Klondike, FreeCell, Spider, and Hearts.
+  - **Post-QA Polish**: Moved Hearts transient toast out of absolute overlap with North seat badge, wrapped Hearts in `<main>`, tightened mobile trick arena card spacing, and added `whitespace-nowrap` to `SeatBadge` card count. Re-verified with `npm test && npm run build`.
+  - **Note on Offline Emulation**: The remote webview browser sandbox does not expose `context.setOffline(true)` / `page.route()` / `page.evaluate()`, so automated airplane-mode reload could not be toggled inside the sandbox. Full Workbox precaching of all 37 files and live SW activation (`可離線` badge) are verified.
 
 ---
 
@@ -55,6 +58,6 @@
 ---
 
 ## Roadmap / Next Steps
-- [ ] User decision on [docs/MULTIPLAYER_FEASIBILITY.md](docs/MULTIPLAYER_FEASIBILITY.md): choose backend (**Cloudflare Durable Objects** vs **Firebase RTDB Spark**) and mode (**Mode A race** vs **Mode B shared-board**) for Lianliankan 2P online.
-- [ ] Add **經典俄羅斯方塊 (Falling Blocks)** and **黑白棋 (Othello)** modules.
+- [ ] User creates a fresh **unbilled Spark free Firebase project** at [Firebase Console](https://console.firebase.google.com/?utm_source=antigravity) and shares its **Project ID** → wire up **Lianliankan (Mode A mirrored-seed race)** & **Gomoku** online 2P rooms with Firestore + audited Security Rules (pin `firebase@^11` for Node 22 compatibility).
+- [ ] Add **經典俄羅斯方塊 (Falling Blocks)** module.
 - [ ] Optional: add deterministic seed / daily challenge mode to Lianliankan & Sudoku.

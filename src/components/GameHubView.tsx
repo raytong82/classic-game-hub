@@ -11,7 +11,7 @@ interface GameHubViewProps {
   onLaunchGame: (game: GameManifest) => void;
 }
 
-type FilterId = 'all' | GameCategory;
+type FilterId = 'all' | 'windows' | GameCategory;
 
 export function GameHubView({
   language,
@@ -23,13 +23,19 @@ export function GameHubView({
 
   const filters: Array<{ id: FilterId; label: string }> = [
     { id: 'all', label: t('filterAll', language) },
+    { id: 'windows', label: t('filterWindows', language) },
     { id: 'puzzle', label: t('filterPuzzle', language) },
     { id: 'board', label: t('filterBoard', language) },
     { id: 'arcade', label: t('filterArcade', language) },
     { id: 'card', label: t('filterCard', language) },
   ];
 
-  const visibleGames = filter === 'all' ? games : games.filter((g) => g.category === filter);
+  const visibleGames =
+    filter === 'all'
+      ? games
+      : filter === 'windows'
+        ? games.filter((g) => g.windowsClassic === true)
+        : games.filter((g) => g.category === filter);
   const featuredGame = filter === 'all' || filter === 'puzzle' ? visibleGames.find((g) => g.id === 'lianliankan') : undefined;
   const gridGames = featuredGame ? visibleGames.filter((g) => g.id !== featuredGame.id) : visibleGames;
 

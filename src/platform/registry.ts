@@ -1,16 +1,26 @@
 import { lazy } from 'react';
+import { FreeCellThumbnail } from '../games/freecell/FreeCellThumbnail';
+import { getFreeCellSummary } from '../games/freecell/storage/records';
 import { Game2048Thumbnail } from '../games/game2048/Game2048Thumbnail';
 import { get2048Summary } from '../games/game2048/storage/records';
 import { GemSwapThumbnail } from '../games/gemswap/GemSwapThumbnail';
 import { getGemSwapSummary } from '../games/gemswap/storage/records';
 import { GomokuThumbnail } from '../games/gomoku/GomokuThumbnail';
 import { getGomokuSummary } from '../games/gomoku/storage/records';
+import { HeartsThumbnail } from '../games/hearts/HeartsThumbnail';
+import { getHeartsSummary } from '../games/hearts/storage/records';
 import { LianliankanThumbnail } from '../games/lianliankan/LianliankanThumbnail';
 import { getLianliankanSummary } from '../games/lianliankan/storage/records';
 import { MemoryThumbnail } from '../games/memory/MemoryThumbnail';
 import { getMemorySummary } from '../games/memory/storage/records';
 import { MinesweeperThumbnail } from '../games/minesweeper/MinesweeperThumbnail';
 import { getMinesweeperSummary } from '../games/minesweeper/storage/records';
+import { OthelloThumbnail } from '../games/othello/OthelloThumbnail';
+import { getOthelloSummary } from '../games/othello/storage/records';
+import { SolitaireThumbnail } from '../games/solitaire/SolitaireThumbnail';
+import { getSolitaireSummary } from '../games/solitaire/storage/records';
+import { SpiderThumbnail } from '../games/spider/SpiderThumbnail';
+import { getSpiderSummary } from '../games/spider/storage/records';
 import { SudokuThumbnail } from '../games/sudoku/SudokuThumbnail';
 import { getSudokuSummary } from '../games/sudoku/storage/records';
 import type { GameManifest, UpcomingGamePreview } from './types';
@@ -20,6 +30,9 @@ const LianliankanGame = lazy(() =>
 );
 const GomokuGame = lazy(() =>
   import('../games/gomoku/GomokuGame').then((m) => ({ default: m.GomokuGame })),
+);
+const OthelloGame = lazy(() =>
+  import('../games/othello/OthelloGame').then((m) => ({ default: m.OthelloGame })),
 );
 const MemoryGame = lazy(() =>
   import('../games/memory/MemoryGame').then((m) => ({ default: m.MemoryGame })),
@@ -35,6 +48,18 @@ const GemSwapGame = lazy(() =>
 );
 const SudokuGame = lazy(() =>
   import('../games/sudoku/SudokuGame').then((m) => ({ default: m.SudokuGame })),
+);
+const SolitaireGame = lazy(() =>
+  import('../games/solitaire/SolitaireGame').then((m) => ({ default: m.SolitaireGame })),
+);
+const FreeCellGame = lazy(() =>
+  import('../games/freecell/FreeCellGame').then((m) => ({ default: m.FreeCellGame })),
+);
+const SpiderGame = lazy(() =>
+  import('../games/spider/SpiderGame').then((m) => ({ default: m.SpiderGame })),
+);
+const HeartsGame = lazy(() =>
+  import('../games/hearts/HeartsGame').then((m) => ({ default: m.HeartsGame })),
 );
 
 export const GAME_REGISTRY: GameManifest[] = [
@@ -82,6 +107,27 @@ export const GAME_REGISTRY: GameManifest[] = [
     getSummary: getGomokuSummary,
   },
   {
+    id: 'othello',
+    route: '/games/othello',
+    title: { zhTW: '黑白棋 (Othello)', en: 'Othello / Reversi' },
+    subtitle: { zhTW: '8×8 AI 翻棋對弈 / 本機雙人', en: '8×8 Flip Strategy vs AI / 2P' },
+    description: {
+      zhTW: '經典黑白棋！支援簡單／普通／困難（Alpha-Beta 搜尋）AI 與雙人同機對弈、合法落子點提示、自動讓手與悔棋。',
+      en: 'Classic 8×8 Reversi with Easy/Normal/Hard alpha-beta AI, Local 2P, legal move dots, auto-pass, Undo, and Hint.',
+    },
+    category: 'board',
+    tags: [
+      { zhTW: '棋牌策略', en: 'Board' },
+      { zhTW: 'AI 對戰', en: 'Smart AI' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#059669',
+    Thumbnail: OthelloThumbnail,
+    Component: OthelloGame,
+    getSummary: getOthelloSummary,
+  },
+  {
     id: 'memory',
     route: '/games/memory',
     title: { zhTW: '記憶翻翻樂', en: 'Memory Flip' },
@@ -106,15 +152,16 @@ export const GAME_REGISTRY: GameManifest[] = [
     id: 'minesweeper',
     route: '/games/minesweeper',
     title: { zhTW: '經典掃雷', en: 'Minesweeper' },
-    subtitle: { zhTW: '安全首擊 · 挖開／插旗切換', en: 'Safe First Click · Dig/Flag Toggle' },
+    subtitle: { zhTW: '微軟經典 · 安全首擊與防爆撤銷', en: 'Windows Classic · Safe First Click' },
     description: {
       zhTW: '簡單 9×9、普通 12×12、困難 16×16，保證首擊安全，內建安全格提示與一次防爆撤銷。',
       en: '9×9, 12×12, and 16×16 boards with safe 3×3 first click, chording, safe-cell hint, and 1x Undo Mine shield.',
     },
     category: 'board',
+    windowsClassic: true,
     tags: [
+      { zhTW: '微軟經典', en: 'Windows' },
       { zhTW: '推理邏輯', en: 'Logic' },
-      { zhTW: '觸控友善', en: 'Touch Flag' },
       { zhTW: '防爆撤銷', en: '1x Shield' },
     ],
     status: 'playable',
@@ -122,6 +169,94 @@ export const GAME_REGISTRY: GameManifest[] = [
     Thumbnail: MinesweeperThumbnail,
     Component: MinesweeperGame,
     getSummary: getMinesweeperSummary,
+  },
+  {
+    id: 'solitaire',
+    route: '/games/solitaire',
+    title: { zhTW: '新接龍 (Klondike)', en: 'Klondike Solitaire' },
+    subtitle: { zhTW: '微軟經典 · 抽 1／抽 3 與自動收牌', en: 'Windows Classic · Draw 1/3 & Auto-Complete' },
+    description: {
+      zhTW: '經典 Windows 新接龍！支援抽 1 張／抽 3 張、四色花色切換、點一下智慧移牌、提示、悔步與自動收牌慶祝。',
+      en: 'Classic Windows Solitaire with Draw 1/Draw 3, 4-color deck, smart single-tap moves, Auto-Complete, Undo, and Hint.',
+    },
+    category: 'card',
+    windowsClassic: true,
+    tags: [
+      { zhTW: '微軟經典', en: 'Windows' },
+      { zhTW: '紙牌接龍', en: 'Card' },
+      { zhTW: '自動收牌', en: 'Auto-Finish' },
+    ],
+    status: 'playable',
+    accentColor: '#15803d',
+    Thumbnail: SolitaireThumbnail,
+    Component: SolitaireGame,
+    getSummary: getSolitaireSummary,
+  },
+  {
+    id: 'freecell',
+    route: '/games/freecell',
+    title: { zhTW: '空當接龍 (FreeCell)', en: 'FreeCell' },
+    subtitle: { zhTW: '微軟經典 · 全明牌與牌局編號', en: 'Windows Classic · Open Deck & Deal #' },
+    description: {
+      zhTW: '4 個暫存格＋4 個收牌疊＋8 列全明牌！支援標準牌局編號、智慧多重移動、安全自動收牌與悔步。',
+      en: '4 FreeCells, 4 Foundations, and 8 open cascades with Deal #, supermove formula, safe auto-collect, Undo, and Hint.',
+    },
+    category: 'card',
+    windowsClassic: true,
+    tags: [
+      { zhTW: '微軟經典', en: 'Windows' },
+      { zhTW: '策略紙牌', en: 'Strategy' },
+      { zhTW: '全明牌', en: 'Open Deck' },
+    ],
+    status: 'playable',
+    accentColor: '#0f766e',
+    Thumbnail: FreeCellThumbnail,
+    Component: FreeCellGame,
+    getSummary: getFreeCellSummary,
+  },
+  {
+    id: 'spider',
+    route: '/games/spider',
+    title: { zhTW: '蜘蛛紙牌 (Spider)', en: 'Spider Solitaire' },
+    subtitle: { zhTW: '微軟經典 · 單色／雙色／四色挑戰', en: 'Windows Classic · 1 / 2 / 4 Suits' },
+    description: {
+      zhTW: '104 張牌與 10 列牌疊！支援單花色、雙花色、四花色難度，自動收納 K→A 同花色序列、空列防呆與提示。',
+      en: '104 cards across 10 columns in 1/2/4-suit modes with automatic K-to-A removal, empty-column deal guard, Undo, and Hint.',
+    },
+    category: 'card',
+    windowsClassic: true,
+    tags: [
+      { zhTW: '微軟經典', en: 'Windows' },
+      { zhTW: '1/2/4 花色', en: '1/2/4 Suits' },
+      { zhTW: '悔步提示', en: 'Undo/Hint' },
+    ],
+    status: 'playable',
+    accentColor: '#0e7490',
+    Thumbnail: SpiderThumbnail,
+    Component: SpiderGame,
+    getSummary: getSpiderSummary,
+  },
+  {
+    id: 'hearts',
+    route: '/games/hearts',
+    title: { zhTW: '紅心大戰 (Hearts)', en: 'Hearts' },
+    subtitle: { zhTW: '微軟經典 · 四人對局與豬羊變色', en: 'Windows Classic · 4-Player & Shoot Moon' },
+    description: {
+      zhTW: '與三位 AI 對戰經典紅心大戰！含傳牌階段（左／右／對家／不傳）、50/100 分賽制、黑桃 Q 警示與豬羊變色逆轉。',
+      en: 'Classic 4-player Hearts against 3 AI opponents with Left/Right/Across/Keep passing, 50/100 pt matches, and Shoot the Moon.',
+    },
+    category: 'card',
+    windowsClassic: true,
+    tags: [
+      { zhTW: '微軟經典', en: 'Windows' },
+      { zhTW: '四人紙牌', en: '4-Player' },
+      { zhTW: '豬羊變色', en: 'Shoot Moon' },
+    ],
+    status: 'playable',
+    accentColor: '#be123c',
+    Thumbnail: HeartsThumbnail,
+    Component: HeartsGame,
+    getSummary: getHeartsSummary,
   },
   {
     id: 'game2048',
@@ -148,14 +283,14 @@ export const GAME_REGISTRY: GameManifest[] = [
     id: 'gemswap',
     route: '/games/gemswap',
     title: { zhTW: '寶石對對碰', en: 'Gem Swap' },
-    subtitle: { zhTW: '連鎖三消 · 雷射與彩虹炸彈', en: 'Match-3 Cascades · Blasters' },
+    subtitle: { zhTW: '連鎖三消 · 粒子爆破與雷射彩虹閃電', en: 'Match-3 Cascades · FX Overhaul' },
     description: {
-      zhTW: '高辨識度 8 色幾何寶石，4 連消產生直線雷射、5 連消或 T/L 型產生彩虹炸彈，附無盡休閒模式。',
-      en: '8 bold geometric gems with line blasters (4-match), rainbow bombs (5/T/L), auto-shuffle, and Endless mode.',
+      zhTW: '全新特效升級！色系爆破粒子、飄浮分數與微震動、4 連消雷射光束、5 連消彩虹閃電與紙花慶祝，附精簡特效開關。',
+      en: 'Upgraded FX! Radial bursts, floating combo popups, micro-shake, 4-match laser sweeps, rainbow lightning, confetti, and Reduced FX toggle.',
     },
     category: 'arcade',
     tags: [
-      { zhTW: '連鎖消除', en: 'Match-3' },
+      { zhTW: '連鎖特效', en: 'FX Overhaul' },
       { zhTW: '無盡模式', en: 'Endless' },
       { zhTW: '提示洗牌', en: 'Hint/Shuffle' },
     ],
@@ -198,19 +333,11 @@ export const UPCOMING_GAMES: UpcomingGamePreview[] = [
     iconName: 'grid',
   },
   {
-    id: 'upcoming-othello',
-    title: { zhTW: '黑白棋 (Othello)', en: 'Reversi / Othello' },
-    subtitle: { zhTW: '規劃中：AI 對弈與翻轉提示', en: 'Planned: AI duel & legal move guides' },
-    category: 'board',
-    accentColor: '#059669',
-    iconName: 'layers',
-  },
-  {
-    id: 'upcoming-llk-2p',
-    title: { zhTW: '連連看雙人連線', en: 'Lianliankan 2P Online' },
+    id: 'upcoming-online-2p',
+    title: { zhTW: '連連看＆五子棋線上對戰', en: 'Online 2P (Lianliankan & Gomoku)' },
     subtitle: {
-      zhTW: '研究報告已完成：見 docs/MULTIPLAYER_FEASIBILITY.md',
-      en: 'Study ready: docs/MULTIPLAYER_FEASIBILITY.md',
+      zhTW: '待提供免信用卡 Firebase Spark 專案 ID 即可啟用',
+      en: 'Awaiting unbilled Firebase Spark Project ID to wire up',
     },
     category: 'puzzle',
     accentColor: '#d97706',

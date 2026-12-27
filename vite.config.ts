@@ -11,7 +11,8 @@ export default defineConfig({
       manifest: {
         name: '經典小遊戲大廳 | Classic Game Hub',
         short_name: '經典小遊戲',
-        description: '支援完整離線遊玩的經典小遊戲大廳：連連看、五子棋、記憶翻翻樂、掃雷、2048、寶石對對碰、數獨。',
+        description:
+          '支援完整離線遊玩的經典小遊戲大廳（12 款）：連連看、五子棋、黑白棋、記憶翻翻樂、2048、寶石對對碰、數獨，以及掃雷、新接龍、空當接龍、蜘蛛紙牌、紅心大戰。',
         theme_color: '#0284c7',
         background_color: '#eef6ff',
         display: 'standalone',
@@ -37,6 +38,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/__/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

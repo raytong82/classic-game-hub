@@ -158,9 +158,19 @@ type ServerMsg =
 
 ---
 
-## 8. 需要你確認的決策事項
+## 8. 已採納決策與零扣費啟動步驟（`v0.3.0` 更新）
 
-請審閱以上方案後告知偏好，我們再進入 Phase 1 實作：
-1. **後端通道偏好**：傾向 **Cloudflare Workers + Durable Objects**（需 Cloudflare 免費帳號，技術最佳、防作弊、無休眠），還是 **Firebase Realtime Database Spark**（免另建 Worker，開發最快）？
-2. **首發對戰模式**：先做 **模式 A（QQ 經典各自同盤競速＋干擾道具）**，還是直接挑戰 **模式 B（同盤搶消／合作）**？
-3. **是否順便解鎖「五子棋線上對戰」** 共用同一套房間系統？
+> **使用者已選定方案：嚴守零扣費風險 — Firebase Cloud Firestore（Spark 永久免費方案，不綁定信用卡）**
+
+- **已完成的準備工作（`v0.3.0`）**：
+  - 已確認既有 GCP 專案 `project-for-ray` 為 **`billingEnabled: true`**，因此**未在該專案啟用任何 Firebase / Firestore API**，亦已移除本地 `.firebaserc` 與 `firebase` 暫時依賴，確保零扣費風險。
+  - 已於 `src/games/lianliankan/engine/board.ts` 抽出確定性 Mulberry32 PRNG **`createSeededRng(seed)`**，支援連連看模式 A（同種子各自同盤競速＋干擾道具）與未來每日挑戰。
+  - 已於 `vite.config.ts` 的 Workbox 設定加入 `navigateFallbackDenylist: [/^\/__/]`，避免未來整合 Firebase Auth/OAuth 保留路徑時受到 SPA fallback 幹擾。
+- **首發對戰範圍**：**連連看（模式 A 同種子競速）＋五子棋線上雙人對戰** 共用同一套房號系統與 Firebase Anonymous Auth（或 Google Sign-In）＋ Firestore Security Rules。
+- **套件相容性備註**：`firebase@12+` 在 Node.js 22 會顯示 `EBADENGINE` 警告（要求 Node `>=24.12.0`）；後續正式接入時將鎖定 `firebase@^11` 或確認 CI Node 版本。
+
+### 只需 3 步驟建立「免信用卡、永久免費 Spark」Firebase 專案
+
+1. 前往 [Firebase Console](https://console.firebase.google.com/?utm_source=antigravity)，點擊 **建立 Firebase 專案（Create a project）**。
+2. 輸入專案名稱（例如 `classic-game-hub-free`），可關閉 Google Analytics，**過程中完全不綁定任何帳單帳戶或信用卡**（確認方案顯示為 **Spark** `$0/月`）。
+3. 進入專案設定複製 **Project ID** 回傳給我，下一輪即可一鍵完成 Firestore 資料庫、Security Rules 稽核部署、連連看與五子棋線上對戰房號大廳！

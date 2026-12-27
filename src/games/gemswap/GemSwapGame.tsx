@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Flame,
@@ -8,6 +9,7 @@ import {
   MoveVertical,
   RotateCcw,
   Shuffle,
+  Sparkles,
   Trophy,
 } from 'lucide-react';
 import {
@@ -21,6 +23,7 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { readStorage, writeStorage } from '../../platform/storage';
 import type { GameShellProps } from '../../platform/types';
 import {
   applySwapAndResolveOnce,
@@ -33,14 +36,57 @@ import {
   type GemBoard,
   type GemDifficulty,
   type GemPos,
+  type ResolveStepResult,
 } from './engine/gemswap';
 import { GEM_VISUALS, renderGemIcon } from './icons/gemIcons';
 import { readGemRecords, updateGemRecord, type GemRecords } from './storage/records';
+
+const REDUCED_FX_KEY = 'cgh_v1_gemswap_reduced_fx';
+
+interface ParticleFx {
+  id: string;
+  xPct: number;
+  yPct: number;
+  tx: number;
+  ty: number;
+  color: string;
+}
+
+interface FloatTextFx {
+  id: string;
+  xPct: number;
+  yPct: number;
+  text: string;
+  subText?: string;
+  isSpecial: boolean;
+}
+
+interface LaserFx {
+  id: string;
+  orientation: 'h' | 'v';
+  index: number;
+}
+
+interface LightningFx {
+  id: string;
+  origin: GemPos;
+  targets: GemPos[];
+}
+
+function readInitialReducedFx(): boolean {
+  const saved = readStorage<boolean | null>(REDUCED_FX_KEY, null);
+  if (typeof saved === 'boolean') return saved;
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  return false;
+}
 
 export function GemSwapGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
   const [difficulty, setDifficulty] = useState<GemDifficulty>('easy');
   const [endless, setEndless] = useState<boolean>(false);
+  const [reducedFx, setReducedFx] = useState<boolean>(() => readInitialReducedFx());
 
   const cfg = GEM_CONFIGS[difficulty];
   const [board, setBoard] = useState<GemBoard>(() =>
@@ -52,31 +98,153 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
   const [movesLeft, setMovesLeft] = useState<number>(GEM_CONFIGS.easy.moves);
   const [shufflesLeft, setShufflesLeft] = useState<number>(GEM_CONFIGS.easy.shuffles);
   const [combo, setCombo] = useState<number>(0);
-  const [maxCombo, setMaxCombo] = useState<number>(0);
   const [phase, setPhase] = useState<'playing' | 'won' | 'lost'>('playing');
   const [toast, setToast] = useState<string | null>(null);
   const [records, setRecords] = useState<GemRecords>(() => readGemRecords());
 
+  // FX States
+  const [particles, setParticles] = useState<ParticleFx[]>([]);
+  const [floatTexts, setFloatTexts] = useState<FloatTextFx[]>([]);
+  const [lasers, setLasers] = useState<LaserFx[]>([]);
+  const [lightning, setLightning] = useState<LightningFx | null>(null);
+  const [shaking, setShaking] = useState<boolean>(false);
+  const [invalidKeys, setInvalidKeys] = useState<Set<string>>(() => new Set());
+  const [droppedUids, setDroppedUids] = useState<Set<string>>(() => new Set());
+
   const busyRef = useRef(false);
+  const fxSeqRef = useRef(0);
   const cascadeTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const shakeTimerRef = useRef<number | null>(null);
+  const invalidTimerRef = useRef<number | null>(null);
   const dragStartRef = useRef<{ r: number; c: number; x: number; y: number } | null>(null);
 
   const clearTimers = useCallback(() => {
     if (cascadeTimerRef.current !== null) window.clearTimeout(cascadeTimerRef.current);
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    if (invalidTimerRef.current !== null) window.clearTimeout(invalidTimerRef.current);
     cascadeTimerRef.current = null;
     toastTimerRef.current = null;
+    shakeTimerRef.current = null;
+    invalidTimerRef.current = null;
     busyRef.current = false;
   }, []);
 
   useEffect(() => () => clearTimers(), [clearTimers]);
+
+  const toggleReducedFx = () => {
+    setReducedFx((prev) => {
+      const next = !prev;
+      writeStorage(REDUCED_FX_KEY, next);
+      return next;
+    });
+  };
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2000);
   }, []);
+
+  const triggerStepFx = useCallback(
+    (step: ResolveStepResult, stepCombo: number) => {
+      if (reducedFx || step.clearedCount === 0) return;
+
+      const size = cfg.size;
+      const cellCenterPct = (idx: number) => ((idx + 0.5) / size) * 100;
+
+      // 1. Spawn drop bounce UIDs
+      setDroppedUids(new Set(step.spawnedKeys));
+
+      // 2. Color-matched radial burst particles (cap to keep 60fps smooth)
+      const batchId = ++fxSeqRef.current;
+      const burstItems: ParticleFx[] = [];
+      const cappedCells = step.clearedCells.slice(0, 18);
+      for (const cell of cappedCells) {
+        const cx = cellCenterPct(cell.c);
+        const cy = cellCenterPct(cell.r);
+        const colorHex = GEM_VISUALS[cell.color % GEM_VISUALS.length].border;
+        for (let k = 0; k < 6; k++) {
+          const angle = (Math.PI * 2 * k) / 6 + (batchId % 3) * 0.35;
+          const dist = 24 + ((k * 13 + batchId) % 22);
+          burstItems.push({
+            id: `p-${batchId}-${cell.r}-${cell.c}-${k}`,
+            xPct: cx,
+            yPct: cy,
+            tx: Math.round(Math.cos(angle) * dist),
+            ty: Math.round(Math.sin(angle) * dist),
+            color: colorHex,
+          });
+        }
+      }
+      setParticles((prev) => [...prev, ...burstItems]);
+      window.setTimeout(() => {
+        setParticles((prev) => prev.filter((p) => !p.id.startsWith(`p-${batchId}-`)));
+      }, 500);
+
+      // 3. Floating score & combo popup at centroid of cleared cells
+      const avgR =
+        step.clearedCells.reduce((acc, p) => acc + p.r, 0) / Math.max(1, step.clearedCells.length);
+      const avgC =
+        step.clearedCells.reduce((acc, p) => acc + p.c, 0) / Math.max(1, step.clearedCells.length);
+      const floatId = `f-${batchId}`;
+      const isRainbow = Boolean(step.rainbowOrigin);
+      const isLaser = step.laserRows.length > 0 || step.laserCols.length > 0;
+      const floatEntry: FloatTextFx = {
+        id: floatId,
+        xPct: Math.min(84, Math.max(16, cellCenterPct(avgC))),
+        yPct: Math.min(84, Math.max(16, cellCenterPct(avgR))),
+        text: `+${step.scoreDelta}`,
+        subText: isRainbow
+          ? zh ? '彩虹爆裂！' : 'RAINBOW!'
+          : stepCombo >= 2
+            ? `COMBO ×${stepCombo}!`
+            : isLaser
+              ? zh ? '雷射掃射！' : 'LASER!'
+              : undefined,
+        isSpecial: isRainbow || isLaser || stepCombo >= 2,
+      };
+      setFloatTexts((prev) => [...prev, floatEntry]);
+      window.setTimeout(() => {
+        setFloatTexts((prev) => prev.filter((f) => f.id !== floatId));
+      }, 860);
+
+      // 4. Laser beam sweeps
+      const newLasers: LaserFx[] = [
+        ...step.laserRows.map((row) => ({ id: `lh-${batchId}-${row}`, orientation: 'h' as const, index: row })),
+        ...step.laserCols.map((col) => ({ id: `lv-${batchId}-${col}`, orientation: 'v' as const, index: col })),
+      ];
+      if (newLasers.length > 0) {
+        setLasers((prev) => [...prev, ...newLasers]);
+        window.setTimeout(() => {
+          setLasers((prev) => prev.filter((l) => !l.id.includes(`-${batchId}-`)));
+        }, 390);
+      }
+
+      // 5. Rainbow lightning arcs
+      if (step.rainbowOrigin && step.rainbowTargets.length > 0) {
+        const lid = `ln-${batchId}`;
+        setLightning({ id: lid, origin: step.rainbowOrigin, targets: step.rainbowTargets });
+        window.setTimeout(() => {
+          setLightning((prev) => (prev && prev.id === lid ? null : prev));
+        }, 440);
+      }
+
+      // 6. Micro screen shake & confetti on high combos / specials
+      if (stepCombo >= 2 || isLaser || isRainbow) {
+        setShaking(true);
+        if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+        shakeTimerRef.current = window.setTimeout(() => setShaking(false), 240);
+      }
+      if (stepCombo >= 3 || isRainbow) {
+        try {
+          void confetti({ particleCount: isRainbow ? 70 : 38, spread: 68, origin: { y: 0.58 } });
+        } catch {}
+      }
+    },
+    [reducedFx, cfg.size, zh],
+  );
 
   const resetGame = useCallback(
     (nextDiff: GemDifficulty = difficulty, nextEndless: boolean = endless) => {
@@ -91,9 +259,15 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
       setMovesLeft(c.moves);
       setShufflesLeft(c.shuffles);
       setCombo(0);
-      setMaxCombo(0);
       setPhase('playing');
       setToast(null);
+      setParticles([]);
+      setFloatTexts([]);
+      setLasers([]);
+      setLightning(null);
+      setShaking(false);
+      setInvalidKeys(new Set());
+      setDroppedUids(new Set());
     },
     [clearTimers, difficulty, endless],
   );
@@ -125,7 +299,7 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
             setRecords(updateGemRecord(difficulty, currentScore, currentMaxCombo, true));
             playStageClear(muted);
             try {
-              void confetti({ particleCount: 85, spread: 70, origin: { y: 0.6 } });
+              void confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
             } catch {}
           } else if (!endless && remainingMoves <= 0) {
             setPhase('lost');
@@ -142,8 +316,8 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
         setBoard(step.board);
         setScore(totalScore);
         setCombo(nextCombo);
-        setMaxCombo(nextMax);
         playMatch(nextCombo, muted);
+        triggerStepFx(step, nextCombo);
 
         if (step.hasMoreMatches) {
           runCascadeLoop(step.board, totalScore, nextCombo, nextMax, remainingMoves);
@@ -162,7 +336,7 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
             setRecords(updateGemRecord(difficulty, totalScore, nextMax, true));
             playStageClear(muted);
             try {
-              void confetti({ particleCount: 85, spread: 70, origin: { y: 0.6 } });
+              void confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
             } catch {}
           } else if (!endless && remainingMoves <= 0) {
             setPhase('lost');
@@ -172,9 +346,9 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
             setRecords(updateGemRecord(difficulty, totalScore, nextMax, false));
           }
         }
-      }, 220);
+      }, 240);
     },
-    [cfg.gemCount, cfg.targetScore, difficulty, endless, muted, showToast, zh],
+    [cfg.gemCount, cfg.targetScore, difficulty, endless, muted, showToast, triggerStepFx, zh],
   );
 
   const trySwap = useCallback(
@@ -188,24 +362,26 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
       if (!res) {
         playMismatch(muted);
         showToast(zh ? '無法形成 3 連消' : 'Must match 3 or more');
+        setInvalidKeys(new Set([`${a.r},${a.c}`, `${b.r},${b.c}`]));
+        if (invalidTimerRef.current !== null) window.clearTimeout(invalidTimerRef.current);
+        invalidTimerRef.current = window.setTimeout(() => setInvalidKeys(new Set()), 320);
         return;
       }
 
       busyRef.current = true;
       const nextScore = score + res.scoreDelta;
       const nextMoves = endless ? movesLeft : Math.max(0, movesLeft - 1);
-      const nextMax = Math.max(maxCombo, 1);
 
       setBoard(res.board);
       setScore(nextScore);
       setMovesLeft(nextMoves);
       setCombo(1);
-      setMaxCombo(nextMax);
       playMatch(1, muted);
+      triggerStepFx(res, 1);
 
-      runCascadeLoop(res.board, nextScore, 1, nextMax, nextMoves);
+      runCascadeLoop(res.board, nextScore, 1, 1, nextMoves);
     },
-    [phase, board, cfg.gemCount, muted, showToast, zh, score, endless, movesLeft, maxCombo, runCascadeLoop],
+    [phase, board, cfg.gemCount, muted, showToast, zh, score, endless, movesLeft, triggerStepFx, runCascadeLoop],
   );
 
   const handleCellClick = (r: number, c: number) => {
@@ -305,6 +481,20 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
               <InfinityIcon className="h-3.5 w-3.5" />
               {zh ? '無盡' : 'Endless'}
             </button>
+            <button
+              type="button"
+              onClick={toggleReducedFx}
+              data-testid="gem-fx-toggle"
+              aria-pressed={!reducedFx}
+              className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
+                reducedFx
+                  ? 'border-slate-300 bg-slate-100 text-slate-600'
+                  : 'border-amber-300 bg-amber-50 text-amber-900'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {reducedFx ? (zh ? '精簡特效' : 'Reduced FX') : zh ? '炫彩特效' : 'Full FX'}
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
@@ -324,7 +514,7 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
               </span>
             ) : null}
             {combo > 1 ? (
-              <span className="inline-flex items-center gap-0.5 rounded-lg bg-amber-100 px-2 py-1 text-orange-700">
+              <span className="inline-flex animate-pulse items-center gap-0.5 rounded-lg bg-amber-100 px-2 py-1 text-orange-700">
                 <Flame className="h-3.5 w-3.5" />×{combo}
               </span>
             ) : null}
@@ -374,14 +564,17 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
         ) : null}
       </section>
 
-      {/* Gem Board */}
+      {/* Gem Board with Arcade FX Layer */}
       <div className="relative mx-auto w-full max-w-[460px]">
         <div
           style={{ touchAction: 'none' }}
-          className="rounded-3xl border-2 border-violet-300 bg-gradient-to-b from-violet-100 to-fuchsia-100 p-2 shadow-inner sm:p-3"
+          className={[
+            'relative overflow-hidden rounded-3xl border-2 border-violet-300 bg-gradient-to-b from-violet-100 to-fuchsia-100 p-2 shadow-inner sm:p-3',
+            shaking && !reducedFx ? 'animate-fx-board-shake' : '',
+          ].join(' ')}
         >
           <div
-            className="grid aspect-square gap-1 sm:gap-1.5"
+            className="relative grid aspect-square gap-1 sm:gap-1.5"
             style={{ gridTemplateColumns: `repeat(${cfg.size}, minmax(0, 1fr))` }}
             role="grid"
             aria-label={zh ? '寶石對對碰棋盤' : 'Gem Swap board'}
@@ -391,6 +584,8 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
                 const key = `${r},${c}`;
                 const isSelected = selected !== null && selected.r === r && selected.c === c;
                 const isHinted = hintSet.has(key);
+                const isInvalid = invalidKeys.has(key);
+                const isDropped = droppedUids.has(cell.uid);
                 const visual = GEM_VISUALS[cell.color % GEM_VISUALS.length];
 
                 return (
@@ -411,6 +606,8 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
                       'relative flex aspect-square items-center justify-center rounded-xl border-2 border-b-[3px] p-1 transition-transform duration-100 select-none',
                       isSelected ? 'z-10 scale-110 ring-2 ring-sky-500' : 'hover:scale-105',
                       isHinted ? 'animate-tile-hint z-10 ring-2 ring-amber-400' : '',
+                      isInvalid ? 'animate-tile-shake ring-2 ring-rose-500' : '',
+                      isDropped && !reducedFx ? 'animate-fx-gem-drop' : '',
                     ].join(' ')}
                   >
                     {renderGemIcon(cell.color, cell.special, 'block h-full w-full pointer-events-none')}
@@ -424,13 +621,95 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
                 );
               }),
             )}
+
+            {/* FX Overlay Layer (Lasers, Lightning, Particles, Float Scores) */}
+            {!reducedFx ? (
+              <div className="pointer-events-none absolute inset-0 z-20 overflow-visible" aria-hidden="true">
+                {lasers.map((l) =>
+                  l.orientation === 'h' ? (
+                    <div
+                      key={l.id}
+                      className="animate-fx-laser-h absolute left-0 right-0 h-5 rounded-full bg-gradient-to-r from-amber-300 via-white to-sky-300 shadow-[0_0_16px_rgba(250,204,21,0.95)]"
+                      style={{ top: `${((l.index + 0.5) / cfg.size) * 100}%` }}
+                    />
+                  ) : (
+                    <div
+                      key={l.id}
+                      className="animate-fx-laser-v absolute bottom-0 top-0 w-5 rounded-full bg-gradient-to-b from-amber-300 via-white to-sky-300 shadow-[0_0_16px_rgba(250,204,21,0.95)]"
+                      style={{ left: `${((l.index + 0.5) / cfg.size) * 100}%` }}
+                    />
+                  ),
+                )}
+
+                {lightning ? (
+                  <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    {lightning.targets.map((target, idx) => {
+                      const x1 = ((lightning.origin.c + 0.5) / cfg.size) * 100;
+                      const y1 = ((lightning.origin.r + 0.5) / cfg.size) * 100;
+                      const x2 = ((target.c + 0.5) / cfg.size) * 100;
+                      const y2 = ((target.r + 0.5) / cfg.size) * 100;
+                      const mx = (x1 + x2) / 2 + (idx % 2 === 0 ? 4 : -4);
+                      const my = (y1 + y2) / 2 + (idx % 2 === 0 ? -4 : 4);
+                      return (
+                        <path
+                          key={`${lightning.id}-${idx}`}
+                          d={`M ${x1} ${y1} L ${mx} ${my} L ${x2} ${y2}`}
+                          fill="none"
+                          stroke="#fde047"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="animate-fx-lightning"
+                        />
+                      );
+                    })}
+                  </svg>
+                ) : null}
+
+                {particles.map((p) => (
+                  <span
+                    key={p.id}
+                    className="animate-fx-particle absolute h-2.5 w-2.5 rounded-full shadow-sm"
+                    style={
+                      {
+                        left: `${p.xPct}%`,
+                        top: `${p.yPct}%`,
+                        backgroundColor: p.color,
+                        '--tx': `${p.tx}px`,
+                        '--ty': `${p.ty}px`,
+                      } as CSSProperties
+                    }
+                  />
+                ))}
+
+                {floatTexts.map((f) => (
+                  <div
+                    key={f.id}
+                    className="animate-fx-float-score absolute text-center"
+                    style={{ left: `${f.xPct}%`, top: `${f.yPct}%` }}
+                  >
+                    <span
+                      className={`block whitespace-nowrap font-black drop-shadow-[0_2px_4px_rgba(15,23,42,0.75)] ${
+                        f.isSpecial ? 'text-xl text-amber-300 sm:text-2xl' : 'text-lg text-white'
+                      }`}
+                    >
+                      {f.text}
+                    </span>
+                    {f.subText ? (
+                      <span className="block whitespace-nowrap rounded-full bg-violet-900/85 px-2 py-0.5 text-[10px] font-black text-amber-200 shadow">
+                        {f.subText}
+                      </span>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
 
         {toast ? (
           <div
             role="status"
-            className="animate-toast-in pointer-events-none absolute left-1/2 top-2.5 z-20 whitespace-nowrap rounded-full bg-violet-800 px-3.5 py-1 text-xs font-extrabold text-white shadow-lg"
+            className="animate-toast-in pointer-events-none absolute left-1/2 top-2.5 z-30 whitespace-nowrap rounded-full bg-violet-800 px-3.5 py-1 text-xs font-extrabold text-white shadow-lg"
           >
             {toast}
           </div>
@@ -461,8 +740,8 @@ export function GemSwapGame({ language, muted }: GameShellProps) {
       ) : (
         <p className="text-center text-xs text-slate-500">
           {zh
-            ? '點擊或滑動相鄰寶石交換。4 連消產生直線雷射，5 連消或 T/L 型產生彩虹炸彈！'
-            : 'Tap or swipe adjacent gems. Match 4 for a line blaster, 5 or T/L for a rainbow bomb!'}
+            ? '點擊或滑動相鄰寶石交換。4 連消產生雷射光束，5 連消或 T/L 型產生彩虹閃電炸彈！'
+            : 'Tap or swipe adjacent gems. Match 4 for laser beams, 5 or T/L for rainbow lightning!'}
         </p>
       )}
     </main>

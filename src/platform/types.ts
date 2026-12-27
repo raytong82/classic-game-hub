@@ -10,11 +10,16 @@ export interface LocalizedText {
 export type GameId =
   | 'lianliankan'
   | 'gomoku'
+  | 'othello'
   | 'memory'
   | 'minesweeper'
   | 'game2048'
   | 'gemswap'
-  | 'sudoku';
+  | 'sudoku'
+  | 'solitaire'
+  | 'freecell'
+  | 'spider'
+  | 'hearts';
 
 export type GameCategory = 'puzzle' | 'board' | 'arcade' | 'card';
 
@@ -40,6 +45,7 @@ export interface GameManifest {
   subtitle: LocalizedText;
   description: LocalizedText;
   category: GameCategory;
+  windowsClassic?: boolean;
   tags: LocalizedText[];
   status: 'playable';
   accentColor: string;

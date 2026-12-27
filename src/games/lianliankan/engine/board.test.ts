@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Board } from '../types';
-import { createBoard, shuffleBoard } from './board';
+import { createBoard, createSeededRng, shuffleBoard } from './board';
 import { countRemainingTiles, hasAnyValidMove } from './pathfinder';
 
 function seededRng(seed: number): () => number {
@@ -35,6 +35,15 @@ describe('board engine', () => {
     for (const c of counts.values()) {
       expect(c % 2).toBe(0);
     }
+  });
+
+  it('produces identical boards when given the same createSeededRng seed', () => {
+    const icons = Array.from({ length: 10 }, (_, i) => `ic-${i}`);
+    const a = createBoard(6, 8, icons, createSeededRng(20261226));
+    const b = createBoard(6, 8, icons, createSeededRng(20261226));
+    const c = createBoard(6, 8, icons, createSeededRng(20261227));
+    expect(a).toEqual(b);
+    expect(a).not.toEqual(c);
   });
 
   it('rejects odd cell counts and empty icon lists', () => {

@@ -42,15 +42,20 @@ classic-game-hub/
 ├── public/                        # favicon.svg, pwa-192x192.png, pwa-512x512.png, apple-touch-icon.png
 ├── src/
 │   ├── components/                # Shared shell UI (AppHeader, GameHubView)
-│   ├── platform/                  # registry, i18n, audio, storage, offline PWA hook, types
+│   ├── platform/                  # registry, i18n, audio, storage, cards/, offline PWA hook, types
 │   ├── test/                      # Vitest setup + virtual:pwa-register mock
 │   └── games/
-│       ├── lianliankan/           # QQ-style Lianliankan + 60 shared flat SVG icons
+│       ├── lianliankan/           # QQ-style Lianliankan + seeded RNG + 60 shared flat SVG icons
 │       ├── gomoku/                # 15×15 Gomoku (AI + Local 2P)
+│       ├── othello/               # 8×8 Othello / Reversi (Easy/Normal/Hard alpha-beta AI + 2P)
 │       ├── memory/                # Memory Flip (reuses flat SVG packs)
-│       ├── minesweeper/           # Minesweeper (9×9, 12×12, 16×16)
+│       ├── minesweeper/           # Windows Classic: Minesweeper (9×9, 12×12, 16×16)
+│       ├── solitaire/             # Windows Classic: Klondike Solitaire (Draw 1/3, Auto-Complete)
+│       ├── freecell/              # Windows Classic: FreeCell (Deal #, supermove, auto-collect)
+│       ├── spider/                # Windows Classic: Spider Solitaire (1/2/4 suits, 10 columns)
+│       ├── hearts/                # Windows Classic: Hearts (4-player AI, passing, Shoot the Moon)
 │       ├── game2048/              # 2048 (3×3, 4×4, 5×5)
-│       ├── gemswap/               # Match-3 Gem Swap with specials
+│       ├── gemswap/               # Match-3 Gem Swap with FX overhaul & Reduced FX toggle
 │       └── sudoku/                # Unique-solution 9×9 Sudoku with Notes
 ├── AGENTS.md                      # AI agent rules & invariants
 ├── CONTRIBUTING.md                # This guide
