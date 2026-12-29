@@ -38,10 +38,10 @@ export function LlkDisruptToolbar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       {/* Charge meter pips + status pill */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-h-[30px] flex-wrap items-center gap-2">
         <div
           className={[
-            'inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition',
+            'inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-extrabold transition-[background-color,border-color,color]',
             hasCharge
               ? 'border-amber-400 bg-amber-50 text-amber-900 shadow-sm'
               : 'border-slate-200 bg-slate-50 text-slate-600',
@@ -55,9 +55,9 @@ export function LlkDisruptToolbar({
                 <span
                   key={i}
                   className={[
-                    'h-2.5 w-2.5 rounded-full border transition-all duration-300',
+                    'h-2.5 w-2.5 rounded-full border transition-colors duration-200',
                     filled
-                      ? 'scale-105 border-amber-600 bg-gradient-to-br from-amber-300 to-orange-500 shadow-sm'
+                      ? 'border-amber-600 bg-gradient-to-br from-amber-300 to-orange-500 shadow-sm'
                       : 'border-slate-300 bg-slate-200',
                   ].join(' ')}
                 />
@@ -80,8 +80,7 @@ export function LlkDisruptToolbar({
             ].join(' ')}
           >
             <span className="relative flex h-2 w-2" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-80 motion-safe:animate-ping" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-white motion-safe:animate-pulse" />
             </span>
             <Zap className="h-3 w-3 fill-slate-950" />
             {zh ? `可發動 ×${attackCharges}` : `READY ×${attackCharges}`}
@@ -98,13 +97,13 @@ export function LlkDisruptToolbar({
           disabled={!canAttack}
           onClick={() => onSendAttack('freeze')}
           className={[
-            'relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black transition select-none',
+            'relative inline-flex min-w-[116px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-[box-shadow,filter,border-color,background-color] select-none',
             canAttack
               ? [
-                  'tool-ready-cyan border-2 border-b-4 border-cyan-700 bg-gradient-to-r from-cyan-500 to-sky-600 text-white hover:brightness-110 active:translate-y-0.5 active:border-b-2',
+                  'tool-ready-cyan border-cyan-700 bg-gradient-to-r from-cyan-500 to-sky-600 text-white hover:brightness-110 active:brightness-95',
                   justCharged ? 'animate-tool-unlock' : '',
                 ].join(' ')
-              : 'cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400',
+              : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400',
           ].join(' ')}
         >
           {canAttack ? (
@@ -114,8 +113,7 @@ export function LlkDisruptToolbar({
                 className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
               />
               <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-cyan-200 opacity-85 motion-safe:animate-ping" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-400 motion-safe:animate-pulse" />
               </span>
             </>
           ) : null}
@@ -140,13 +138,13 @@ export function LlkDisruptToolbar({
           disabled={!canAttack}
           onClick={() => onSendAttack('shuffle')}
           className={[
-            'relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-black transition select-none',
+            'relative inline-flex min-w-[116px] items-center justify-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-[box-shadow,filter,border-color,background-color] select-none',
             canAttack
               ? [
-                  'tool-ready-violet border-2 border-b-4 border-violet-800 bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white hover:brightness-110 active:translate-y-0.5 active:border-b-2',
+                  'tool-ready-violet border-violet-800 bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white hover:brightness-110 active:brightness-95',
                   justCharged ? 'animate-tool-unlock' : '',
                 ].join(' ')
-              : 'cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400',
+              : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400',
           ].join(' ')}
         >
           {canAttack ? (
@@ -156,8 +154,7 @@ export function LlkDisruptToolbar({
                 className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
               />
               <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-fuchsia-200 opacity-85 motion-safe:animate-ping" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-400 motion-safe:animate-pulse" />
               </span>
             </>
           ) : null}

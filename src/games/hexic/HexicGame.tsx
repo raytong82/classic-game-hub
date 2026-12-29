@@ -21,6 +21,7 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import type { GameShellProps } from '../../platform/types';
 import {
   HEXIC_CONFIGS,
@@ -82,6 +83,7 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
   const [lastMsg, setLastMsg] = useState('');
   const [records, setRecords] = useState<HexicRecords>(() => readHexicRecords());
   const [ended, setEnded] = useState(false);
+  const boardSize = useContainerSize<HTMLDivElement>(340, 340);
 
   const triads = useMemo(() => getTriadVertices(cfg.rows, cfg.cols), [cfg.rows, cfg.cols]);
   const selectedTriad = selectedTriadId !== null ? triads[selectedTriadId] ?? null : null;
@@ -204,27 +206,29 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
     );
   };
 
+  const svgMaxSide = Math.max(200, Math.min(460, boardSize.width - 16, boardSize.height - 64));
+
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-indigo-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+    <main className="mx-auto flex h-full w-full max-w-3xl flex-col gap-1.5 overflow-hidden px-1.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      <section className="shrink-0 rounded-2xl border border-indigo-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => resetGame('solo', difficulty)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-0.5 text-[11px] font-extrabold sm:px-2.5 sm:py-1 sm:text-xs ${
                 !onlineOpen && mode === 'solo'
                   ? 'border-indigo-600 bg-indigo-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
               <User className="h-3.5 w-3.5" />
-              {zh ? '單人模式' : 'Solo'}
+              {zh ? '單人' : 'Solo'}
             </button>
             <button
               type="button"
               onClick={() => resetGame('local2p', difficulty)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-0.5 text-[11px] font-extrabold sm:px-2.5 sm:py-1 sm:text-xs ${
                 !onlineOpen && mode === 'local2p'
                   ? 'border-indigo-600 bg-indigo-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -243,7 +247,7 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
                 setOfflineWarn(false);
                 setOnlineOpen(true);
               }}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-0.5 text-[11px] font-extrabold sm:px-2.5 sm:py-1 sm:text-xs ${
                 onlineOpen
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
@@ -255,45 +259,45 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
           </div>
           {!onlineOpen ? (
             <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-900">
-              <Trophy className="h-4 w-4 text-amber-500" />
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
               {records[difficulty].bestScore}
             </span>
           ) : null}
         </div>
 
         {offlineWarn ? (
-          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+          <div className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
             {zh
-              ? '目前為離線模式，線上競速需要網路；單人與本機雙人可離線遊玩。'
+              ? '離線模式：線上競速需網路（單人／本機雙人可離線）'
               : 'Offline mode — Online 2P race needs internet.'}
           </div>
         ) : null}
 
         {!onlineOpen ? (
           <>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+              <div className="flex flex-wrap gap-1">
                 {(['easy', 'normal', 'hard'] as HexicDifficulty[]).map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => resetGame(mode, d)}
-                    className={`rounded-lg px-2 py-1 text-xs font-bold ${
+                    className={`rounded-lg px-2 py-0.5 text-[11px] font-bold sm:text-xs ${
                       difficulty === d ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    {d === 'easy' ? (zh ? '簡單 (5色)' : 'Easy') : d === 'normal' ? (zh ? '普通 (6色)' : 'Normal') : zh ? '困難 (7色)' : 'Hard'}
+                    {d === 'easy' ? (zh ? '5色' : '5C') : d === 'normal' ? (zh ? '6色' : '6C') : zh ? '7色' : '7C'}
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={handleHint}
                   disabled={ended}
-                  className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 disabled:opacity-45"
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 disabled:opacity-45 sm:text-xs"
                 >
-                  <Lightbulb className="h-3.5 w-3.5" />
+                  <Lightbulb className="h-3 w-3" />
                   {zh ? '提示' : 'Hint'}
                 </button>
                 <button
@@ -305,70 +309,77 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
                     playShuffle(muted);
                   }}
                   disabled={ended}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800 disabled:opacity-45"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-800 disabled:opacity-45 sm:text-xs"
                 >
-                  <Shuffle className="h-3.5 w-3.5" />
+                  <Shuffle className="h-3 w-3" />
                   {zh ? '重排' : 'Shuffle'}
                 </button>
                 <button
                   type="button"
                   onClick={() => resetGame()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-extrabold text-slate-700 sm:text-xs"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  {zh ? '重開' : 'Restart'}
+                  <RotateCcw className="h-3 w-3" />
+                  {zh ? '重開' : 'Reset'}
                 </button>
               </div>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs font-black">
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 text-[11px] font-black sm:text-xs">
               {mode === 'solo' ? (
-                <div className="flex items-center gap-2">
-                  <span data-testid="hexic-score" className="rounded-lg bg-indigo-50 px-2.5 py-1 text-indigo-900">
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span data-testid="hexic-score" className="rounded-lg bg-indigo-50 px-2 py-0.5 text-indigo-900">
                     {zh ? `分數 ${soloScore}` : `Score ${soloScore}`}
                   </span>
-                  <span data-testid="hexic-moves" className="rounded-lg bg-sky-50 px-2.5 py-1 text-sky-900">
-                    {zh ? `剩餘步數 ${movesLeft}` : `Moves ${movesLeft}`}
+                  <span data-testid="hexic-moves" className="rounded-lg bg-sky-50 px-2 py-0.5 text-sky-900">
+                    {zh ? `剩 ${movesLeft} 步` : `${movesLeft} left`}
                   </span>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-lg px-2.5 py-1 ${duelTurn === 0 && !ended ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800'}`}>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span className={`rounded-lg px-2 py-0.5 ${duelTurn === 0 && !ended ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800'}`}>
                     P1: {duelScores[0]}
                   </span>
-                  <span className={`rounded-lg px-2.5 py-1 ${duelTurn === 1 && !ended ? 'bg-sky-600 text-white' : 'bg-sky-50 text-sky-800'}`}>
+                  <span className={`rounded-lg px-2 py-0.5 ${duelTurn === 1 && !ended ? 'bg-sky-600 text-white' : 'bg-sky-50 text-sky-800'}`}>
                     P2: {duelScores[1]}
                   </span>
-                  <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700">
-                    {zh ? `剩餘 ${duelTurnsLeft} 回` : `${duelTurnsLeft} turns`}
+                  <span className="rounded-lg bg-slate-100 px-1.5 py-0.5 text-slate-700">
+                    {duelTurnsLeft}
                   </span>
                 </div>
               )}
-              {lastMsg ? <span className="text-emerald-700">{lastMsg}</span> : null}
+              <span className="min-h-[18px] truncate text-right text-emerald-700">
+                {lastMsg || '\u00A0'}
+              </span>
             </div>
           </>
         ) : null}
       </section>
 
       {onlineOpen ? (
-        <Suspense
-          fallback={
-            <div className="rounded-2xl border border-indigo-200 bg-white p-8 text-center text-sm font-bold text-indigo-700">
-              {zh ? '載入線上競速模組中…' : 'Loading Online 2P Race…'}
-            </div>
-          }
-        >
-          <HexicOnlineView language={language} muted={muted} />
-        </Suspense>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-indigo-200 bg-white p-8 text-center text-sm font-bold text-indigo-700">
+                {zh ? '載入線上競速模組中…' : 'Loading Online 2P Race…'}
+              </div>
+            }
+          >
+            <HexicOnlineView language={language} muted={muted} />
+          </Suspense>
+        </div>
       ) : (
-        <section className="flex flex-col items-center gap-3 rounded-3xl border-2 border-indigo-900 bg-indigo-950 p-2.5 shadow-xl sm:p-4">
+        <section
+          ref={boardSize.ref}
+          className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-2 border-indigo-900 bg-indigo-950 p-2 shadow-xl sm:rounded-3xl sm:p-3"
+        >
           <svg
             viewBox={`0 0 ${vbW} ${vbH}`}
-            className="w-full max-w-[460px] select-none touch-manipulation"
+            style={{ width: svgMaxSide, height: 'auto', maxHeight: 'calc(100% - 54px)' }}
+            className="shrink select-none touch-manipulation"
             role="img"
             aria-label={zh ? '蜂巢寶石棋盤' : 'Hexic board'}
           >
-            {/* Hex cells */}
             {board.map((row, r) =>
               row.map((gem, c) => {
                 const pt = hexCenter(r, c, R);
@@ -398,7 +409,6 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
               }),
             )}
 
-            {/* Triad vertex handles */}
             {triads.map((t) => {
               const vx = pad + t.x * R;
               const vy = pad + t.y * R;
@@ -431,14 +441,14 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
             })}
           </svg>
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex shrink-0 items-center justify-center gap-2.5">
             <button
               type="button"
               data-testid="hexic-rotate-ccw"
               disabled={ended || !selectedTriad}
               onClick={() => handleRotate('ccw')}
               className={[
-                'inline-flex items-center gap-1.5 rounded-xl border-b-4 border-sky-800 bg-sky-500 px-5 py-2 text-sm font-black text-white shadow disabled:opacity-40',
+                'inline-flex items-center gap-1.5 rounded-xl border-2 border-sky-800 bg-sky-500 px-4 py-1.5 text-xs font-black text-white shadow disabled:opacity-40 sm:text-sm',
                 hintDir === 'ccw' ? 'tool-ready-amber ring-2 ring-amber-300' : '',
               ].join(' ')}
             >
@@ -451,7 +461,7 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
               disabled={ended || !selectedTriad}
               onClick={() => handleRotate('cw')}
               className={[
-                'inline-flex items-center gap-1.5 rounded-xl border-b-4 border-amber-700 bg-amber-400 px-5 py-2 text-sm font-black text-amber-950 shadow disabled:opacity-40',
+                'inline-flex items-center gap-1.5 rounded-xl border-2 border-amber-700 bg-amber-400 px-4 py-1.5 text-xs font-black text-amber-950 shadow disabled:opacity-40 sm:text-sm',
                 hintDir === 'cw' ? 'tool-ready-amber ring-2 ring-white' : '',
               ].join(' ')}
             >
@@ -460,32 +470,34 @@ export function HexicGame({ language, muted, isOnline = true }: GameShellProps) 
             </button>
           </div>
 
-          <p className="flex items-center gap-1.5 text-center text-xs text-indigo-200">
+          <p className="hidden items-center gap-1.5 text-center text-[11px] text-indigo-200 sm:flex">
             <Star className="h-3.5 w-3.5 text-amber-300" />
             {zh
-              ? '點擊三顆寶石交界白點選擇群組，再按順時針或逆時針旋轉凑成同色三角形（6 連花環可產生星寶石）。'
-              : 'Tap any white vertex between 3 gems, then rotate CW or CCW to form matching triangles (6-ring creates a Star!).'}
+              ? '點擊三顆寶石交界白點選擇群組，旋轉凑成同色三角形（6 連花環可產生星寶石）。'
+              : 'Tap a white vertex between 3 gems, then rotate CW/CCW (6-ring creates a Star!).'}
           </p>
 
           {ended ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-amber-950">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span className="text-sm font-black">
-                {mode === 'solo'
-                  ? zh ? `遊戲結束！總分 ${soloScore}` : `Final Score: ${soloScore}`
-                  : duelScores[0] === duelScores[1]
-                    ? zh ? `平手！(${duelScores[0]} : ${duelScores[1]})` : `Draw! (${duelScores[0]} : ${duelScores[1]})`
-                    : duelScores[0] > duelScores[1]
-                      ? zh ? `玩家 1 獲勝！(${duelScores[0]} : ${duelScores[1]})` : `P1 Wins! (${duelScores[0]} : ${duelScores[1]})`
-                      : zh ? `玩家 2 獲勝！(${duelScores[1]} : ${duelScores[0]})` : `P2 Wins! (${duelScores[1]} : ${duelScores[0]})`}
-              </span>
-              <button
-                type="button"
-                onClick={() => resetGame()}
-                className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-black text-white"
-              >
-                {zh ? '再玩一局' : 'Play Again'}
-              </button>
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[1px]">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-6 py-4 text-center text-amber-950 shadow-xl">
+                <Trophy className="h-6 w-6 text-amber-500" />
+                <span className="text-sm font-black">
+                  {mode === 'solo'
+                    ? zh ? `遊戲結束！總分 ${soloScore}` : `Final Score: ${soloScore}`
+                    : duelScores[0] === duelScores[1]
+                      ? zh ? `平手！(${duelScores[0]} : ${duelScores[1]})` : `Draw! (${duelScores[0]} : ${duelScores[1]})`
+                      : duelScores[0] > duelScores[1]
+                        ? zh ? `玩家 1 獲勝！(${duelScores[0]} : ${duelScores[1]})` : `P1 Wins! (${duelScores[0]} : ${duelScores[1]})`
+                        : zh ? `玩家 2 獲勝！(${duelScores[1]} : ${duelScores[0]})` : `P2 Wins! (${duelScores[1]} : ${duelScores[0]})`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => resetGame()}
+                  className="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-black text-white"
+                >
+                  {zh ? '再玩一局' : 'Play Again'}
+                </button>
+              </div>
             </div>
           ) : null}
         </section>

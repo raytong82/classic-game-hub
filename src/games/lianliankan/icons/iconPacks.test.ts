@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ICON_PACKS, resolveIconDef } from './iconPacks';
 
 describe('icon packs', () => {
-  it('contains 3 packs with 20 unique bilingual icons each', () => {
+  it('contains 3 packs with 20 unique bilingual icons, frames, and corner marks each', () => {
     const packIds = Object.keys(ICON_PACKS) as (keyof typeof ICON_PACKS)[];
     expect(packIds).toEqual(['classic', 'animals', 'symbols']);
 
@@ -10,6 +10,7 @@ describe('icon packs', () => {
     for (const packId of packIds) {
       const icons = ICON_PACKS[packId];
       expect(icons.length).toBe(20);
+      const tuples = new Set<string>();
       for (const icon of icons) {
         expect(globalIds.has(icon.id)).toBe(false);
         globalIds.add(icon.id);
@@ -17,6 +18,11 @@ describe('icon packs', () => {
         expect(icon.name.en.length).toBeGreaterThan(0);
         expect(icon.tileBg).toMatch(/^#/);
         expect(icon.tileBorder).toMatch(/^#/);
+        expect(icon.frameAccent).toMatch(/^#/);
+        expect(['dot', 'diamond', 'tri', 'bar']).toContain(icon.cornerMark);
+        const tuple = `${icon.tileBg}|${icon.tileBorder}|${icon.cornerMark}`;
+        expect(tuples.has(tuple)).toBe(false);
+        tuples.add(tuple);
       }
     }
   });

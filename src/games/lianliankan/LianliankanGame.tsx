@@ -14,6 +14,7 @@ import {
   unlockAudio,
 } from '../../platform/audio';
 import { t } from '../../platform/i18n';
+import { LandscapeHintBar } from '../../platform/layout/LandscapeHintBar';
 import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 
@@ -590,7 +591,8 @@ export function LianliankanGame({ language, muted, isOnline = true, onBackToLobb
   const comboRatio = combo > 0 ? comboRemainingMs / diffCfg.comboWindowMs : 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
+    <main className="mx-auto flex h-full w-full max-w-5xl flex-col gap-1.5 overflow-hidden px-1.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      {difficulty === 'hard' ? <LandscapeHintBar language={language} gameId="lianliankan-hard" /> : null}
       <GameHud
         language={language}
         playMode={playMode}
@@ -633,7 +635,7 @@ export function LianliankanGame({ language, muted, isOnline = true, onBackToLobb
       />
 
       {/* Board Stage */}
-      <div className="relative">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <GameBoard
           board={board}
           iconPack={iconPack}
@@ -666,7 +668,7 @@ export function LianliankanGame({ language, muted, isOnline = true, onBackToLobb
             role="status"
             aria-live="polite"
             className={[
-              'animate-toast-in pointer-events-none absolute left-1/2 top-2.5 z-40 max-w-[92%] whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-extrabold text-white shadow-lg sm:text-sm',
+              'animate-toast-in pointer-events-none absolute left-1/2 top-2 z-40 max-w-[92%] whitespace-nowrap rounded-full px-3.5 py-1 text-xs font-extrabold text-white shadow-lg sm:text-sm',
               toast.tone === 'bonus'
                 ? 'bg-emerald-600'
                 : toast.tone === 'warn'

@@ -21,13 +21,13 @@ const MESSAGES = {
 
   // Hub Lobby
   heroBadge: {
-    zhTW: '100% 離線可玩 PWA · 19 款經典遊戲 · 13 款支援雙人',
-    en: '100% Offline-Ready PWA · 19 Classic Games · 13 with 2P',
+    zhTW: '100% 離線可玩 PWA · 26 款經典遊戲 · 17 款支援雙人',
+    en: '100% Offline-Ready PWA · 26 Classic Games · 17 with 2P',
   },
   heroTitle: { zhTW: '隨時開啟一局，重溫經典樂趣', en: 'Jump In Anytime, Relive Classic Fun' },
   heroSubtitle: {
-    zhTW: '收錄 QQ 連連看、MSN 經典（西洋跳棋／四子棋／井字與無限過三關／西洋雙陸棋／海戰棋／蜂巢寶石／寶石對對碰／掃雷搶旗／黑白棋）、奇雞連連，以及 5 款微軟經典！單機 100% 離線，13 款支援本機與免綁卡線上雙人對戰。',
-    en: 'Featuring QQ Lianliankan, MSN Messenger classics (Checkers, Four in a Row, Tic Tac Toe & Infinity, Backgammon, Battleship, Hexic, Gem Swap, Minesweeper Flags, Othello), Gobblet Gobblers, and 5 Windows classics — 100% offline solo & 13 games with 2P!',
+    zhTW: '收錄 QQ 連連看、12 款 MSN 經典（含點格棋與泡泡龍）、6 款微軟經典（含麻將接龍）、俄羅斯方塊、暗棋、鋤大 D、珠璣妙算與奇雞連連！單機 100% 離線，17 款支援本機與免綁卡線上雙人對戰。',
+    en: 'Featuring QQ Lianliankan, 12 MSN Messenger classics (incl. Dots & Boxes & Bubble Shooter), 6 Windows classics (incl. Mahjong Solitaire), Tetris, Banqi, Big Two, Mastermind & Gobblet — 100% offline solo & 17 games with 2P!',
   },
   featuredSection: { zhTW: '全部經典遊戲', en: 'Playable Games' },
   filterAll: { zhTW: '全部', en: 'All' },
@@ -46,8 +46,8 @@ const MESSAGES = {
   filterTurnOff2P: { zhTW: '顯示全部遊戲', en: 'Show All Games' },
   upcomingSection: { zhTW: '未來擴充與研究', en: 'Roadmap & Research' },
   upcomingHint: {
-    zhTW: '所有 19 款遊戲單機皆已預快取離線遊玩，13 款雙人遊戲支援 Firebase Spark 免綁卡線上對戰房間（僅限親友休閒）。',
-    en: 'All 19 games are precached for offline solo play; 13 two-player titles include zero-billing Firebase Spark online rooms (casual friend play).',
+    zhTW: '所有 26 款遊戲單機皆已預快取離線遊玩，17 款雙人遊戲支援 Firebase Spark 免綁卡線上對戰房間（僅限親友休閒）。',
+    en: 'All 26 games are precached for offline solo play; 17 two-player titles include zero-billing Firebase Spark online rooms (casual friend play).',
   },
   playNow: { zhTW: '立即開始', en: 'Play Now' },
   comingSoon: { zhTW: '規劃中', en: 'Planned' },

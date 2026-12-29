@@ -9,6 +9,8 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { LandscapeHintBar } from '../../platform/layout/LandscapeHintBar';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 import {
@@ -92,6 +94,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
   const cfg = MINE_CONFIGS[difficulty];
   const flagsCfg = MINE_FLAGS_CONFIGS[flagsPreset];
   const flagsScores = countMineFlagsScores(flagsBoard);
+  const boardSize = useContainerSize<HTMLDivElement>(340, 340);
 
   const resetGame = useCallback(
     (nextDiff: MineDifficulty = difficulty) => {
@@ -283,20 +286,29 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
 
   const minesRemaining = cfg.mines - countFlags(board);
   const bestTime = records[difficulty].bestTimeSeconds;
-  const cellPx = difficulty === 'easy' ? 36 : difficulty === 'normal' ? 30 : 28;
-  const flagsCellPx = flagsPreset === 'compact' ? 32 : 28;
+  const calcCellPx = (rows: number, cols: number) => {
+    const gap = 2;
+    const availW = Math.max(180, boardSize.width - 20);
+    const availH = Math.max(180, boardSize.height - 20);
+    return Math.max(16, Math.min(38, Math.floor(Math.min((availW - (cols - 1) * gap) / cols, (availH - (rows - 1) * gap) / rows))));
+  };
+  const cellPx = calcCellPx(cfg.rows, cfg.cols);
+  const flagsCellPx = calcCellPx(flagsCfg.rows, flagsCfg.cols);
   const diffLabel = (d: MineDifficulty) =>
     d === 'easy' ? (zh ? '簡單' : 'Easy') : d === 'normal' ? (zh ? '普通' : 'Normal') : zh ? '困難' : 'Hard';
+  const showWideHint = !onlineOpen && ((mode === 'solo' && difficulty === 'hard') || (mode === 'flagsLocal' && flagsPreset === 'classic'));
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      {showWideHint ? <LandscapeHintBar gameId="minesweeper-16" language={language} /> : null}
+
+      <section className="shrink-0 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => resetGame(difficulty)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 !onlineOpen && mode === 'solo'
                   ? 'border-slate-800 bg-slate-800 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -308,7 +320,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
             <button
               type="button"
               onClick={() => resetFlagsLocal(flagsPreset)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 !onlineOpen && mode === 'flagsLocal'
                   ? 'border-slate-800 bg-slate-800 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -320,7 +332,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
             <button
               type="button"
               onClick={handleOpenOnline}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 onlineOpen
                   ? 'border-sky-600 bg-sky-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
@@ -332,8 +344,8 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
           </div>
 
           {!onlineOpen && mode === 'solo' ? (
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-              <Trophy className="h-4 w-4 text-amber-500" />
+            <div className="flex items-center gap-1 text-[11px] font-bold text-slate-700 sm:text-xs">
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
               <span>
                 {bestTime !== null
                   ? zh ? `最快 ${bestTime}s` : `Best ${bestTime}s`
@@ -344,7 +356,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
         </div>
 
         {offlineWarn ? (
-          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+          <div className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
             {zh
               ? '目前為離線狀態，無法使用線上雙人對戰；仍可離線玩經典單機與本機雙人搶旗！'
               : 'You are offline. Online 2P requires an internet connection — Solo and Flags Local 2P work offline.'}
@@ -353,13 +365,13 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
 
         {!onlineOpen && mode === 'solo' ? (
           <>
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-1.5">
               {(['easy', 'normal', 'hard'] as MineDifficulty[]).map((d) => (
                 <button
                   key={d}
                   type="button"
                   onClick={() => resetGame(d)}
-                  className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
+                  className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
                     difficulty === d
                       ? 'bg-slate-800 text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -370,23 +382,23 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
               ))}
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-black sm:text-sm">
-                <span className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-rose-700">
-                  <Bomb className="h-4 w-4" />
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black sm:text-xs">
+                <span className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-0.5 text-rose-700">
+                  <Bomb className="h-3.5 w-3.5" />
                   <span data-testid="mine-remaining">{minesRemaining}</span>
                 </span>
-                <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-sky-800 tabular-nums">
+                <span className="rounded-lg bg-sky-50 px-2 py-0.5 text-sky-800 tabular-nums">
                   {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, '0')}
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div className="inline-flex overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+              <div className="flex flex-wrap items-center gap-1">
+                <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 bg-slate-100 p-0.5">
                   <button
                     type="button"
                     onClick={() => setTool('dig')}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-extrabold transition sm:text-xs ${
                       tool === 'dig' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-600'
                     }`}
                   >
@@ -396,7 +408,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
                   <button
                     type="button"
                     onClick={() => setTool('flag')}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold transition ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-extrabold transition sm:text-xs ${
                       tool === 'flag' ? 'bg-rose-500 text-white shadow-sm' : 'text-slate-600'
                     }`}
                   >
@@ -409,7 +421,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
                   type="button"
                   onClick={handleHint}
                   disabled={phase !== 'playing' || hintsLeft <= 0}
-                  className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 disabled:opacity-45"
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
                 >
                   <Lightbulb className="h-3.5 w-3.5" />
                   {zh ? '提示' : 'Hint'} ({hintsLeft})
@@ -418,7 +430,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
                 <button
                   type="button"
                   onClick={() => resetGame()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 hover:bg-sky-100"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 hover:bg-sky-100 active:brightness-95 sm:text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {zh ? '重開' : 'Restart'}
@@ -430,14 +442,14 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
 
         {!onlineOpen && mode === 'flagsLocal' ? (
           <>
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 {(['compact', 'classic'] as MineFlagsPreset[]).map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => resetFlagsLocal(p)}
-                    className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
+                    className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
                       flagsPreset === p ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
@@ -450,23 +462,23 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
               <button
                 type="button"
                 onClick={() => resetFlagsLocal(flagsPreset)}
-                className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 active:brightness-95 sm:text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 {zh ? '重開' : 'Restart'}
               </button>
             </div>
 
-            <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs font-black sm:text-sm">
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-[11px] font-black sm:text-xs">
               <div
-                className={`flex items-center justify-between rounded-xl border-2 px-3 py-1.5 ${
+                className={`flex items-center justify-between rounded-xl border-2 px-2.5 py-1 ${
                   flagsWinner === 0 && flagsTurn === 1
                     ? 'border-sky-500 bg-sky-50 text-sky-900'
                     : 'border-slate-200 bg-slate-50 text-slate-600'
                 }`}
               >
                 <span className="inline-flex items-center gap-1">
-                  <Flag className="h-3.5 w-3.5 fill-sky-500 text-sky-600" />
+                  <Flag className="h-3 w-3 fill-sky-500 text-sky-600" />
                   {zh ? '藍旗 P1' : 'Blue P1'}
                 </span>
                 <span data-testid="mine-flags-p1" className="tabular-nums">
@@ -474,14 +486,14 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
                 </span>
               </div>
               <div
-                className={`flex items-center justify-between rounded-xl border-2 px-3 py-1.5 ${
+                className={`flex items-center justify-between rounded-xl border-2 px-2.5 py-1 ${
                   flagsWinner === 0 && flagsTurn === 2
                     ? 'border-rose-500 bg-rose-50 text-rose-900'
                     : 'border-slate-200 bg-slate-50 text-slate-600'
                 }`}
               >
                 <span className="inline-flex items-center gap-1">
-                  <Flag className="h-3.5 w-3.5 fill-rose-500 text-rose-600" />
+                  <Flag className="h-3 w-3 fill-rose-500 text-rose-600" />
                   {zh ? '紅旗 P2' : 'Red P2'}
                 </span>
                 <span data-testid="mine-flags-p2" className="tabular-nums">
@@ -490,13 +502,13 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
               </div>
             </div>
 
-            <div className="mt-1.5 text-center text-[11px] font-bold text-slate-500">
+            <div className="mt-1 text-center text-[11px] font-bold text-slate-500">
               <span data-testid="mine-flags-turn">
                 {flagsWinner !== 0
                   ? zh ? `P${flagsWinner} 獲勝！` : `P${flagsWinner} Wins!`
                   : zh
-                    ? `輪到 ${flagsTurn === 1 ? '藍旗 P1' : '紅旗 P2'} · 剩 ${flagsScores.minesLeft} 顆雷 · 踩中地雷得 1 分並再踩一次！`
-                    : `P${flagsTurn} Turn · ${flagsScores.minesLeft} mines left · Finding a mine grants a bonus turn!`}
+                    ? `輪到 ${flagsTurn === 1 ? '藍旗 P1' : '紅旗 P2'} · 剩 ${flagsScores.minesLeft} 顆雷`
+                    : `P${flagsTurn} Turn · ${flagsScores.minesLeft} mines left`}
               </span>
             </div>
           </>
@@ -504,26 +516,28 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
       </section>
 
       {onlineOpen ? (
-        <Suspense
-          fallback={
-            <div className="rounded-2xl border border-sky-200 bg-white p-6 text-center text-xs font-bold text-sky-700">
-              {zh ? '載入線上對戰模組中…' : 'Loading online multiplayer…'}
-            </div>
-          }
-        >
-          <MineFlagsOnlineView language={language} muted={muted} />
-        </Suspense>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-sky-200 bg-white p-6 text-center text-xs font-bold text-sky-700">
+                {zh ? '載入線上對戰模組中…' : 'Loading online multiplayer…'}
+              </div>
+            }
+          >
+            <MineFlagsOnlineView language={language} muted={muted} />
+          </Suspense>
+        </div>
       ) : mode === 'flagsLocal' ? (
-        <>
+        <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
           {flagsToast ? (
-            <div className="mx-auto w-fit rounded-full bg-amber-500 px-4 py-1 text-xs font-black text-slate-950 shadow">
+            <div className="animate-toast-in pointer-events-none absolute left-1/2 top-2 z-30 whitespace-nowrap rounded-full bg-amber-500 px-3.5 py-1 text-xs font-black text-slate-950 shadow-lg">
               {flagsToast}
             </div>
           ) : null}
 
-          <div className="w-full max-w-full overflow-x-auto rounded-3xl border-2 border-slate-300 bg-slate-200/90 p-2.5 shadow-inner sm:p-4">
+          <div className="rounded-2xl border-2 border-slate-300 bg-slate-200/90 p-1.5 shadow-inner sm:p-2.5">
             <div
-              className="mx-auto grid w-fit gap-0.5 rounded-xl bg-slate-300 p-1 shadow"
+              className="mx-auto grid w-fit gap-0.5 rounded-xl bg-slate-300 p-0.5 shadow"
               style={{ gridTemplateColumns: `repeat(${flagsCfg.cols}, ${flagsCellPx}px)` }}
               role="grid"
               aria-label={zh ? '雙人掃雷搶旗棋盤' : 'Minesweeper Flags board'}
@@ -531,6 +545,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
               {flagsBoard.map((row) =>
                 row.map((cell) => {
                   const isLast = flagsLastPos !== null && flagsLastPos.r === cell.r && flagsLastPos.c === cell.c;
+                  const iconSize = flagsCellPx < 22 ? 'h-3 w-3' : 'h-4 w-4';
                   return (
                     <button
                       key={`${cell.r},${cell.c}`}
@@ -540,21 +555,22 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
                       aria-label={`${zh ? '格子' : 'Cell'} (${cell.r + 1}, ${cell.c + 1})`}
                       style={{ width: flagsCellPx, height: flagsCellPx }}
                       className={[
-                        'flex items-center justify-center rounded-md text-xs font-black transition select-none',
+                        'flex items-center justify-center rounded-[4px] border font-black transition-colors select-none',
+                        flagsCellPx < 22 ? 'text-[10px]' : 'text-xs',
                         cell.state === 'mine1'
-                          ? 'bg-sky-200 ring-1 ring-sky-500'
+                          ? 'border-sky-500 bg-sky-200'
                           : cell.state === 'mine2'
-                            ? 'bg-rose-200 ring-1 ring-rose-500'
+                            ? 'border-rose-500 bg-rose-200'
                             : cell.state === 'safe'
-                              ? 'border border-slate-200/80 bg-slate-50'
-                              : 'border-b-2 border-slate-400 bg-slate-200 hover:bg-slate-100',
-                        isLast ? 'ring-2 ring-amber-400' : '',
+                              ? 'border-slate-200/80 bg-slate-50'
+                              : 'border-slate-400 bg-slate-200 hover:bg-slate-100',
+                        isLast ? 'shadow-[inset_0_0_0_2px_rgba(245,158,11,0.9)]' : '',
                       ].join(' ')}
                     >
                       {cell.state === 'mine1' ? (
-                        <Flag className="h-4 w-4 fill-sky-600 text-sky-700" />
+                        <Flag className={`${iconSize} fill-sky-600 text-sky-700`} />
                       ) : cell.state === 'mine2' ? (
-                        <Flag className="h-4 w-4 fill-rose-600 text-rose-700" />
+                        <Flag className={`${iconSize} fill-rose-600 text-rose-700`} />
                       ) : cell.state === 'safe' && cell.adjacent > 0 ? (
                         <span className={NUM_COLORS[cell.adjacent] ?? 'text-slate-900'}>
                           {cell.adjacent}
@@ -568,29 +584,31 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
           </div>
 
           {flagsWinner !== 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span className="text-base font-black text-amber-950">
-                {zh
-                  ? `${flagsWinner === 1 ? '藍旗 P1' : '紅旗 P2'} 獲勝！(${flagsScores.p1} : ${flagsScores.p2})`
-                  : `${flagsWinner === 1 ? 'Blue P1' : 'Red P2'} Wins! (${flagsScores.p1} : ${flagsScores.p2})`}
-              </span>
-              <button
-                type="button"
-                onClick={() => resetFlagsLocal(flagsPreset)}
-                className="rounded-xl border-b-2 border-slate-900 bg-slate-800 px-4 py-1.5 text-sm font-extrabold text-white hover:bg-slate-700"
-              >
-                {zh ? '再戰一局' : 'Play Again'}
-              </button>
+            <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+              <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                <Trophy className="h-5 w-5 text-amber-500" />
+                <span className="text-base font-black text-amber-950">
+                  {zh
+                    ? `${flagsWinner === 1 ? '藍旗 P1' : '紅旗 P2'} 獲勝！(${flagsScores.p1} : ${flagsScores.p2})`
+                    : `${flagsWinner === 1 ? 'Blue P1' : 'Red P2'} Wins! (${flagsScores.p1} : ${flagsScores.p2})`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => resetFlagsLocal(flagsPreset)}
+                  className="rounded-xl border-2 border-slate-900 bg-slate-800 px-4 py-1.5 text-sm font-extrabold text-white active:brightness-95"
+                >
+                  {zh ? '再戰一局' : 'Play Again'}
+                </button>
+              </div>
             </div>
           ) : null}
-        </>
+        </div>
       ) : (
-        <>
+        <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
           {/* Solo Minesweeper Board */}
-          <div className="w-full max-w-full overflow-x-auto rounded-3xl border-2 border-slate-300 bg-slate-200/90 p-2.5 shadow-inner sm:p-4">
+          <div className="rounded-2xl border-2 border-slate-300 bg-slate-200/90 p-1.5 shadow-inner sm:p-2.5">
             <div
-              className="mx-auto grid w-fit gap-0.5 rounded-xl bg-slate-300 p-1 shadow"
+              className="mx-auto grid w-fit gap-0.5 rounded-xl bg-slate-300 p-0.5 shadow"
               style={{ gridTemplateColumns: `repeat(${cfg.cols}, ${cellPx}px)` }}
               role="grid"
               aria-label={zh ? '掃雷棋盤' : 'Minesweeper board'}
@@ -598,6 +616,7 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
               {board.map((row) =>
                 row.map((cell) => {
                   const isHint = hintCell !== null && hintCell.r === cell.r && hintCell.c === cell.c;
+                  const iconSize = cellPx < 22 ? 'h-3 w-3' : 'h-4 w-4';
                   return (
                     <button
                       key={`${cell.r},${cell.c}`}
@@ -609,28 +628,29 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
                       aria-label={`${zh ? '格子' : 'Cell'} (${cell.r + 1}, ${cell.c + 1})`}
                       style={{ width: cellPx, height: cellPx }}
                       className={[
-                        'flex items-center justify-center rounded-md text-sm font-black transition select-none',
+                        'flex items-center justify-center rounded-[4px] border font-black transition-colors select-none',
+                        cellPx < 22 ? 'text-[10px]' : 'text-xs sm:text-sm',
                         cell.revealed
                           ? cell.isMine
                             ? cell.exploded
-                              ? 'bg-rose-500 text-white'
-                              : 'bg-rose-100 text-slate-900'
-                            : 'border border-slate-200/80 bg-slate-50'
+                              ? 'border-rose-600 bg-rose-500 text-white'
+                              : 'border-rose-300 bg-rose-100 text-slate-900'
+                            : 'border-slate-200/80 bg-slate-50'
                           : isHint
-                            ? 'animate-pulse border-2 border-emerald-500 bg-emerald-100 shadow-sm'
-                            : 'border-b-2 border-slate-400 bg-slate-200 hover:bg-slate-100 active:border-b-0',
+                            ? 'animate-tile-hint border-emerald-500 bg-emerald-100'
+                            : 'border-slate-400 bg-slate-200 hover:bg-slate-100 active:brightness-95',
                       ].join(' ')}
                     >
                       {cell.revealed ? (
                         cell.isMine ? (
-                          <Bomb className="h-4 w-4" />
+                          <Bomb className={iconSize} />
                         ) : cell.adjacent > 0 ? (
                           <span className={NUM_COLORS[cell.adjacent] ?? 'text-slate-900'}>
                             {cell.adjacent}
                           </span>
                         ) : null
                       ) : cell.flagged ? (
-                        <Flag className="h-4 w-4 fill-rose-500 text-rose-600" />
+                        <Flag className={`${iconSize} fill-rose-500 text-rose-600`} />
                       ) : null}
                     </button>
                   );
@@ -640,44 +660,40 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
           </div>
 
           {phase === 'won' || phase === 'lost' ? (
-            <div
-              className={`flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 px-5 py-3 shadow-sm ${
-                phase === 'won'
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                  : 'border-rose-300 bg-rose-50 text-rose-950'
-              }`}
-            >
-              <span className="text-base font-black">
-                {phase === 'won'
-                  ? zh ? `成功掃雷！耗時 ${elapsedSeconds} 秒` : `Cleared in ${elapsedSeconds}s!`
-                  : zh ? '踩到地雷了！' : 'Boom! Hit a mine!'}
-              </span>
-              {phase === 'lost' && undoAvailable && !shieldUsed ? (
+            <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+              <div
+                className={`flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 px-5 py-3 shadow-xl backdrop-blur-sm ${
+                  phase === 'won'
+                    ? 'border-emerald-300 bg-emerald-50/95 text-emerald-950'
+                    : 'border-rose-300 bg-rose-50/95 text-rose-950'
+                }`}
+              >
+                <span className="text-base font-black">
+                  {phase === 'won'
+                    ? zh ? `成功掃雷！耗時 ${elapsedSeconds} 秒` : `Cleared in ${elapsedSeconds}s!`
+                    : zh ? '踩到地雷了！' : 'Boom! Hit a mine!'}
+                </span>
+                {phase === 'lost' && undoAvailable && !shieldUsed ? (
+                  <button
+                    type="button"
+                    onClick={handleUndoMine}
+                    className="inline-flex items-center gap-1 rounded-xl border-2 border-amber-700 bg-amber-500 px-3.5 py-1.5 text-sm font-extrabold text-white active:brightness-95"
+                  >
+                    <Shield className="h-4 w-4" />
+                    {zh ? '防爆撤銷 (1次)' : 'Undo Mine (1x)'}
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={handleUndoMine}
-                  className="inline-flex items-center gap-1 rounded-xl border-b-2 border-amber-700 bg-amber-500 px-3.5 py-1.5 text-sm font-extrabold text-white hover:bg-amber-400"
+                  onClick={() => resetGame()}
+                  className="rounded-xl border-2 border-sky-700 bg-sky-500 px-4 py-1.5 text-sm font-extrabold text-white active:brightness-95"
                 >
-                  <Shield className="h-4 w-4" />
-                  {zh ? '防爆撤銷 (1次)' : 'Undo Mine (1x)'}
+                  {zh ? '再玩一局' : 'Play Again'}
                 </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => resetGame()}
-                className="rounded-xl border-b-2 border-sky-700 bg-sky-500 px-4 py-1.5 text-sm font-extrabold text-white hover:bg-sky-400"
-              >
-                {zh ? '再玩一局' : 'Play Again'}
-              </button>
+              </div>
             </div>
-          ) : (
-            <p className="text-center text-xs text-slate-500">
-              {zh
-                ? '首擊保證安全！桌機可右鍵插旗，點擊已揭開數字可自動展開周圍格。'
-                : 'First click is always safe! Right-click to flag on desktop, tap revealed numbers to chord.'}
-            </p>
-          )}
-        </>
+          ) : null}
+        </div>
       )}
     </main>
   );

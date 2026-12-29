@@ -181,10 +181,19 @@ export function HexicOnlineView({ language, muted }: { language: Language; muted
     async (target: RaceRoomDoc) => {
       if (!user || target.status !== 'pending_outcome' || target.pendingClaimBy === user.uid) return;
       try {
-        const [latestPlayers, allMoves] = await Promise.all([
+        let [latestPlayers, allMoves] = await Promise.all([
           fetchRacePlayers(target.roomCode),
           fetchRaceMoves(target.roomCode),
         ]);
+        const expectedTotal =
+          (latestPlayers[target.hostId]?.moves ?? 0) + (latestPlayers[target.guestId]?.moves ?? 0);
+        if (allMoves.length < expectedTotal) {
+          await new Promise((r) => window.setTimeout(r, 900));
+          [latestPlayers, allMoves] = await Promise.all([
+            fetchRacePlayers(target.roomCode),
+            fetchRaceMoves(target.roomCode),
+          ]);
+        }
         const hostMoves = allMoves.filter((m) => m.uid === target.hostId);
         const guestMoves = allMoves.filter((m) => m.uid === target.guestId);
         const hRep = replayHexicMoves({
@@ -407,7 +416,7 @@ export function HexicOnlineView({ language, muted }: { language: Language; muted
               type="button"
               disabled={busy}
               onClick={() => { void handleCreate(); }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-indigo-800 bg-indigo-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-indigo-800 bg-indigo-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
             >
               <Wifi className="h-4 w-4" />
               {zh ? '產生房號開房' : 'Create Room'}
@@ -431,7 +440,7 @@ export function HexicOnlineView({ language, muted }: { language: Language; muted
               type="button"
               disabled={busy || joinCode.length !== 6}
               onClick={() => { void handleJoin(); }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
             >
               <Users className="h-4 w-4" />
               {zh ? '加入競速' : 'Join Race'}
@@ -468,9 +477,9 @@ export function HexicOnlineView({ language, muted }: { language: Language; muted
       ) : null}
 
       {user && room && room.status !== 'waiting' && board ? (
-        <div className="flex flex-col gap-3">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          <section className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-indigo-200 bg-white px-2.5 py-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black">
                 <Timer className="h-3.5 w-3.5 text-indigo-600" />
                 {Math.ceil(remainingMs / 1000)}s
@@ -512,65 +521,67 @@ export function HexicOnlineView({ language, muted }: { language: Language; muted
             </div>
           </section>
 
-          <section className="flex flex-col items-center gap-3 rounded-3xl border-2 border-indigo-900 bg-indigo-950 p-2.5 shadow-xl sm:p-4">
-            <svg viewBox={`0 0 ${vbW} ${vbH}`} className="w-full max-w-[420px] select-none touch-manipulation">
-              {board.map((row, r) =>
-                row.map((gem, c) => {
-                  const pt = hexCenter(r, c, R);
-                  const cx = pad + pt.x;
-                  const cy = pad + pt.y;
-                  const palette = HEX_COLORS[gem.color % HEX_COLORS.length];
-                  const isSel = selectedCellSet.has(`${r},${c}`);
+          <section className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl border-2 border-indigo-900 bg-indigo-950 p-2 shadow-xl sm:p-3">
+            <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+              <svg viewBox={`0 0 ${vbW} ${vbH}`} className="h-full max-h-[420px] w-full max-w-[420px] select-none touch-manipulation">
+                {board.map((row, r) =>
+                  row.map((gem, c) => {
+                    const pt = hexCenter(r, c, R);
+                    const cx = pad + pt.x;
+                    const cy = pad + pt.y;
+                    const palette = HEX_COLORS[gem.color % HEX_COLORS.length];
+                    const isSel = selectedCellSet.has(`${r},${c}`);
+                    return (
+                      <g key={`${r}-${c}`}>
+                        <polygon
+                          points={HexPolygonPoints(cx, cy, R - 1.5)}
+                          fill={palette.fill}
+                          stroke={isSel ? '#fde047' : '#1e1b4b'}
+                          strokeWidth={isSel ? 4 : 2.2}
+                        />
+                        {gem.star ? (
+                          <circle cx={cx} cy={cy} r="7" fill="#fef08a" stroke="#713f12" strokeWidth="1.5" />
+                        ) : null}
+                      </g>
+                    );
+                  }),
+                )}
+                {triads.map((t) => {
+                  const vx = pad + t.x * R;
+                  const vy = pad + t.y * R;
+                  const isSel = selectedTriadId === t.id;
                   return (
-                    <g key={`${r}-${c}`}>
-                      <polygon
-                        points={HexPolygonPoints(cx, cy, R - 1.5)}
-                        fill={palette.fill}
-                        stroke={isSel ? '#fde047' : '#1e1b4b'}
-                        strokeWidth={isSel ? 4 : 2.2}
+                    <g
+                      key={t.id}
+                      onClick={() => {
+                        if (room.status !== 'playing') return;
+                        unlockAudio();
+                        setSelectedTriadId(t.id);
+                        playSelect(muted);
+                      }}
+                      className="cursor-pointer"
+                    >
+                      <circle cx={vx} cy={vy} r="13" fill="transparent" />
+                      <circle
+                        cx={vx}
+                        cy={vy}
+                        r={isSel ? 8.5 : 5.5}
+                        fill={isSel ? '#fde047' : '#ffffff'}
+                        fillOpacity={isSel ? 1 : 0.72}
+                        stroke="#1e1b4b"
+                        strokeWidth={isSel ? 2.5 : 1.5}
                       />
-                      {gem.star ? (
-                        <circle cx={cx} cy={cy} r="7" fill="#fef08a" stroke="#713f12" strokeWidth="1.5" />
-                      ) : null}
                     </g>
                   );
-                }),
-              )}
-              {triads.map((t) => {
-                const vx = pad + t.x * R;
-                const vy = pad + t.y * R;
-                const isSel = selectedTriadId === t.id;
-                return (
-                  <g
-                    key={t.id}
-                    onClick={() => {
-                      if (room.status !== 'playing') return;
-                      unlockAudio();
-                      setSelectedTriadId(t.id);
-                      playSelect(muted);
-                    }}
-                    className="cursor-pointer"
-                  >
-                    <circle cx={vx} cy={vy} r="13" fill="transparent" />
-                    <circle
-                      cx={vx}
-                      cy={vy}
-                      r={isSel ? 8.5 : 5.5}
-                      fill={isSel ? '#fde047' : '#ffffff'}
-                      fillOpacity={isSel ? 1 : 0.72}
-                      stroke="#1e1b4b"
-                      strokeWidth={isSel ? 2.5 : 1.5}
-                    />
-                  </g>
-                );
-              })}
-            </svg>
-            <div className="flex gap-3">
+                })}
+              </svg>
+            </div>
+            <div className="flex shrink-0 gap-3">
               <button
                 type="button"
                 disabled={room.status !== 'playing' || !selectedTriad || remainingMs <= 0}
                 onClick={() => { void handleRotate('ccw'); }}
-                className="inline-flex items-center gap-1 rounded-xl border-b-4 border-sky-800 bg-sky-500 px-4 py-2 text-xs font-black text-white disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-sky-700 bg-sky-500 px-4 py-1.5 text-xs font-black text-white active:brightness-95 disabled:opacity-40"
               >
                 <RotateCcw className="h-4 w-4" />
                 {zh ? '逆時針 ↺' : 'CCW'}
@@ -579,31 +590,33 @@ export function HexicOnlineView({ language, muted }: { language: Language; muted
                 type="button"
                 disabled={room.status !== 'playing' || !selectedTriad || remainingMs <= 0}
                 onClick={() => { void handleRotate('cw'); }}
-                className="inline-flex items-center gap-1 rounded-xl border-b-4 border-amber-700 bg-amber-400 px-4 py-2 text-xs font-black text-amber-950 disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-xl border-2 border-amber-600 bg-amber-400 px-4 py-1.5 text-xs font-black text-amber-950 active:brightness-95 disabled:opacity-40"
               >
                 <RotateCw className="h-4 w-4" />
                 {zh ? '順時針 ↻' : 'CW'}
               </button>
             </div>
-          </section>
 
-          {room.status === 'completed' ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span className="text-sm font-black text-amber-950">
-                {room.winnerId === 'void'
-                  ? zh ? '對局作廢' : 'Voided'
-                  : room.winnerId === 'draw'
-                    ? zh ? '平手！' : 'Draw!'
-                    : room.winnerId === user.uid
-                      ? zh ? '恭喜獲勝！' : 'You Won!'
-                      : zh ? '對手獲勝' : 'Opponent Won'}
-              </span>
-              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white">
-                {zh ? '回大廳' : 'Lobby'}
-              </button>
-            </div>
-          ) : null}
+            {room.status === 'completed' ? (
+              <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+                <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-4 py-3 shadow-lg backdrop-blur-sm">
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <span className="text-sm font-black text-amber-950">
+                    {room.winnerId === 'void'
+                      ? zh ? '對局作廢' : 'Voided'
+                      : room.winnerId === 'draw'
+                        ? zh ? '平手！' : 'Draw!'
+                        : room.winnerId === user.uid
+                          ? zh ? '恭喜獲勝！' : 'You Won!'
+                          : zh ? '對手獲勝' : 'Opponent Won'}
+                  </span>
+                  <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white">
+                    {zh ? '回大廳' : 'Lobby'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </section>
         </div>
       ) : null}
     </div>

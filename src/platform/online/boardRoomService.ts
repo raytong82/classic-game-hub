@@ -24,7 +24,14 @@ import {
   sanitizeNickname,
 } from './roomCode';
 
-export type BoardGameType = 'checkers' | 'connect4' | 'tictactoe' | 'gobblet' | 'backgammon';
+export type BoardGameType =
+  | 'checkers'
+  | 'connect4'
+  | 'tictactoe'
+  | 'gobblet'
+  | 'backgammon'
+  | 'dotsboxes'
+  | 'banqi';
 export type BoardRoomStatus = 'waiting' | 'active' | 'pending_outcome' | 'completed';
 export type BoardSidePref = 'p1' | 'p2' | 'random';
 export type BoardEndReason = '' | 'win' | 'draw' | 'resignation' | 'disputed';

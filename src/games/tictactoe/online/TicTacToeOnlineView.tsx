@@ -18,6 +18,7 @@ import {
   type BoardRoomDoc,
   type BoardSidePref,
 } from '../../../platform/online/boardRoomService';
+import { useContainerSize } from '../../../platform/layout/useContainerSize';
 import { auth } from '../../../platform/online/firebaseClient';
 import { buildInviteUrl, isValidRoomCode, normalizeRoomCode, readRoomCodeFromUrl } from '../../../platform/online/roomCode';
 import type { Language } from '../../../platform/types';
@@ -57,6 +58,8 @@ export function TicTacToeOnlineView({
   const celebratedRef = useRef<string | null>(null);
   const verifiedKeyRef = useRef<string | null>(null);
   const liveVerifiedTurnRef = useRef(-1);
+  const { ref: boardAreaRef, size: boardAreaSize } = useContainerSize<HTMLDivElement>(320, 320);
+  const boardSide = Math.max(180, Math.min(360, boardAreaSize.width - 16, boardAreaSize.height - 16));
 
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); setAuthLoading(false); }), []);
 
@@ -239,13 +242,15 @@ export function TicTacToeOnlineView({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
-      {errorMsg ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{errorMsg}</div> : null}
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
+      <div className="shrink-0">
+        <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
+      </div>
+      {errorMsg ? <div className="shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">{errorMsg}</div> : null}
 
       {user && !activeRoomCode ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-indigo-200 bg-white p-4 shadow-sm">
+        <div className="grid shrink-0 gap-2.5 sm:grid-cols-2">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-indigo-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-indigo-800">
               <Plus className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '建立過三關房間' : 'Create Room'}</h3>
@@ -266,19 +271,19 @@ export function TicTacToeOnlineView({
                 </button>
               ))}
             </div>
-            <button type="button" disabled={busy} onClick={() => { void handleCreate(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-b-4 border-indigo-800 bg-indigo-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => { void handleCreate(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-2 border-indigo-800 bg-indigo-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50">
               <Wifi className="h-4 w-4" />
               {zh ? '開房對戰' : 'Create Room'}
             </button>
           </section>
 
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-emerald-200 bg-white p-4 shadow-sm">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-emerald-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-emerald-800">
               <Users className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '輸入房號加入' : 'Join by Code'}</h3>
             </div>
-            <input type="text" value={joinCode} onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))} placeholder="AB3K9Q" maxLength={6} className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2 text-center font-mono text-xl font-black tracking-[0.3em] uppercase" />
-            <button type="button" disabled={busy || joinCode.length !== 6} onClick={() => { void handleJoin(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50">
+            <input type="text" value={joinCode} onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))} placeholder="AB3K9Q" maxLength={6} className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-1.5 text-center font-mono text-xl font-black tracking-[0.3em] uppercase" />
+            <button type="button" disabled={busy || joinCode.length !== 6} onClick={() => { void handleJoin(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50">
               <Users className="h-4 w-4" />
               {zh ? '加入對戰' : 'Join Match'}
             </button>
@@ -287,7 +292,7 @@ export function TicTacToeOnlineView({
       ) : null}
 
       {user && room?.status === 'waiting' ? (
-        <section className="flex flex-col items-center gap-3 rounded-2xl border-2 border-indigo-300 bg-white p-6 text-center shadow-sm">
+        <section className="flex shrink-0 flex-col items-center gap-3 rounded-2xl border-2 border-indigo-300 bg-white p-5 text-center shadow-sm">
           <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-extrabold text-violet-800">
             {roomVariant === 'infinity' ? (zh ? '無限過三關 · 等待對手…' : 'Infinity Mode · Waiting…') : zh ? '經典 3×3 · 等待對手…' : 'Classic Mode · Waiting…'}
           </span>
@@ -303,9 +308,9 @@ export function TicTacToeOnlineView({
       ) : null}
 
       {user && room && room.status !== 'waiting' && state ? (
-        <div className="flex flex-col items-center gap-3">
-          <section className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <section className="flex shrink-0 w-full flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-indigo-200 bg-white p-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black">{room.roomCode}</span>
               <span className="rounded-lg bg-violet-50 px-2 py-0.5 font-extrabold text-violet-700">
                 {roomVariant === 'infinity' ? (zh ? '無限過三關' : 'Infinity') : zh ? '經典' : 'Classic'}
@@ -325,45 +330,55 @@ export function TicTacToeOnlineView({
                   : isMyTurn ? (zh ? '輪到你！' : 'Your Turn!') : zh ? '對手回合…' : 'Opponent…'}
               </span>
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex gap-1">
               {room.status === 'active' || room.status === 'pending_outcome' ? (
-                <button type="button" onClick={() => { void resignBoardRoom(user, room); }} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 font-extrabold text-rose-700">
+                <button type="button" onClick={() => { void resignBoardRoom(user, room); }} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2 py-1 font-extrabold text-rose-700">
                   <Flag className="h-3.5 w-3.5" />
                   {zh ? '認輸' : 'Resign'}
                 </button>
               ) : null}
-              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-slate-100 px-2.5 py-1 font-extrabold text-slate-700">{zh ? '離開' : 'Leave'}</button>
+              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-slate-100 px-2 py-1 font-extrabold text-slate-700">{zh ? '離開' : 'Leave'}</button>
             </div>
           </section>
 
-          <div className="grid aspect-square w-full max-w-[360px] grid-cols-3 gap-2.5 rounded-3xl border-4 border-indigo-200 bg-indigo-100/80 p-3 shadow-lg">
-            {state.cells.map((mark, idx) => {
-              const isWin = winSet.has(idx);
-              const isExpiring = expiringIdx === idx;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={!isMyTurn || busy || liveVerifyPending || mark !== 0}
-                  onClick={() => { void handlePlace(idx); }}
-                  className={[
-                    'relative flex aspect-square items-center justify-center rounded-2xl border-2 border-b-4 text-5xl font-black transition',
-                    isWin ? 'border-amber-400 bg-amber-100' : isExpiring ? 'border-dashed border-violet-500 bg-white/75 opacity-60 motion-safe:animate-pulse' : 'border-slate-200 bg-white',
-                  ].join(' ')}
-                >
-                  {mark === 1 ? <span className="text-sky-600">X</span> : mark === 2 ? <span className="text-rose-500">O</span> : null}
-                  {isExpiring ? <span className="absolute bottom-1 rounded bg-violet-600 px-1.5 py-0.5 text-[9px] font-black leading-none text-white">{zh ? '即將消失' : 'Next Out'}</span> : null}
-                </button>
-              );
-            })}
-          </div>
-
-          {room.status === 'completed' ? (
-            <div className="flex items-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-2 text-sm font-black text-amber-950">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span>{room.winner === 'void' ? (zh ? '對局作廢' : 'Voided') : room.winner === 'draw' ? (zh ? '和局！' : 'Draw!') : room.winner === user.uid ? (zh ? '恭喜獲勝！' : 'You Won!') : zh ? '對手獲勝' : 'Opponent Won'}</span>
+          <div ref={boardAreaRef} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+            <div
+              className="grid grid-cols-3 gap-2 rounded-3xl border-4 border-indigo-200 bg-indigo-100/80 p-2.5 shadow-lg"
+              style={{ width: boardSide, height: boardSide }}
+            >
+              {state.cells.map((mark, idx) => {
+                const isWin = winSet.has(idx);
+                const isExpiring = expiringIdx === idx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={!isMyTurn || busy || liveVerifyPending || mark !== 0}
+                    onClick={() => { void handlePlace(idx); }}
+                    className={[
+                      'relative flex aspect-square items-center justify-center rounded-2xl border-2 text-4xl font-black transition sm:text-5xl',
+                      isWin ? 'border-amber-400 bg-amber-100' : isExpiring ? 'border-dashed border-violet-500 bg-white/75 opacity-60 motion-safe:animate-pulse' : 'border-slate-200 bg-white',
+                    ].join(' ')}
+                  >
+                    {mark === 1 ? <span className="text-sky-600">X</span> : mark === 2 ? <span className="text-rose-500">O</span> : null}
+                    {isExpiring ? <span className="absolute bottom-1 rounded bg-violet-600 px-1.5 py-0.5 text-[9px] font-black leading-none text-white">{zh ? '即將消失' : 'Next Out'}</span> : null}
+                  </button>
+                );
+              })}
             </div>
-          ) : null}
+
+            {room.status === 'completed' ? (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3">
+                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 text-sm font-black text-amber-950 shadow-xl backdrop-blur-sm">
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <span>{room.winner === 'void' ? (zh ? '對局作廢' : 'Voided') : room.winner === 'draw' ? (zh ? '和局！' : 'Draw!') : room.winner === user.uid ? (zh ? '恭喜獲勝！' : 'You Won!') : zh ? '對手獲勝' : 'Opponent Won'}</span>
+                  <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-indigo-600 px-3 py-1 text-xs font-black text-white">
+                    {zh ? '回大廳' : 'Lobby'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

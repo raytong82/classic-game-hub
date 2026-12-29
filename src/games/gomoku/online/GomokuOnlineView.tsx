@@ -20,6 +20,7 @@ import {
   type GomokuRoomDoc,
   type GomokuSidePref,
 } from '../../../platform/online/gomokuService';
+import { useContainerSize } from '../../../platform/layout/useContainerSize';
 import {
   buildInviteUrl,
   decodeGomokuBoard,
@@ -52,6 +53,8 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
 
   const verifiedKeyRef = useRef<string | null>(null);
   const celebratedRef = useRef<string | null>(null);
+  const { ref: boardAreaRef, size: boardAreaSize } = useContainerSize<HTMLDivElement>(340, 340);
+  const boardSide = Math.max(200, Math.min(540, boardAreaSize.width - 12, boardAreaSize.height - 12));
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -237,19 +240,21 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
+      <div className="shrink-0">
+        <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
+      </div>
 
       {errorMsg ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700">
+        <div className="shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">
           {errorMsg}
         </div>
       ) : null}
 
       {/* Lobby */}
       {user && !activeRoomCode ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-amber-200 bg-white p-4 shadow-sm">
+        <div className="grid shrink-0 gap-2.5 sm:grid-cols-2">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-amber-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-amber-800">
               <Plus className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '建立五子棋房間' : 'Create Gomoku Room'}</h3>
@@ -260,7 +265,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
                   key={p}
                   type="button"
                   onClick={() => setSidePref(p)}
-                  className={`rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition ${
+                  className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
                     sidePref === p
                       ? 'bg-amber-500 text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-amber-50'
@@ -280,14 +285,14 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
               onClick={() => {
                 void handleCreate();
               }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-sky-700 bg-sky-500 px-4 py-2 text-xs font-black text-white hover:bg-sky-400 disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-sky-700 bg-sky-500 px-4 py-2 text-xs font-black text-white hover:bg-sky-400 disabled:opacity-50"
             >
               <Wifi className="h-4 w-4" />
               {zh ? '建立 6 碼房間' : 'Create Room'}
             </button>
           </section>
 
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-emerald-200 bg-white p-4 shadow-sm">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-emerald-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-emerald-700">
               <Users className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '輸入房號加入' : 'Join by Room Code'}</h3>
@@ -298,7 +303,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
               onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
               placeholder="AB3K9Q"
               maxLength={6}
-              className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2 text-center font-mono text-xl font-black tracking-[0.3em] uppercase outline-none focus:border-emerald-500"
+              className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-1.5 text-center font-mono text-xl font-black tracking-[0.3em] uppercase outline-none focus:border-emerald-500"
             />
             <button
               type="button"
@@ -306,7 +311,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
               onClick={() => {
                 void handleJoin();
               }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white hover:bg-emerald-400 disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white hover:bg-emerald-400 disabled:opacity-50"
             >
               <Users className="h-4 w-4" />
               {zh ? '加入對弈' : 'Join Match'}
@@ -317,7 +322,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
 
       {/* Waiting Room */}
       {user && room?.status === 'waiting' ? (
-        <section className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-300 bg-white p-6 text-center shadow-sm">
+        <section className="flex shrink-0 flex-col items-center gap-3 rounded-2xl border-2 border-amber-300 bg-white p-5 text-center shadow-sm">
           <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-800">
             {zh ? '等待對手加入…' : 'Waiting for opponent…'}
           </span>
@@ -350,9 +355,9 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
 
       {/* Active / Pending / Completed Board */}
       {user && room && room.status !== 'waiting' && board ? (
-        <div className="flex flex-col gap-3">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <section className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-amber-200 bg-white p-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black text-slate-800">
                 {room.roomCode}
               </span>
@@ -380,7 +385,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               {room.status === 'active' && room.drawOfferBy === '' ? (
                 <button
                   type="button"
@@ -390,7 +395,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
                       setErrorMsg(err instanceof Error ? err.message : String(err));
                     });
                   }}
-                  className="relative inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900 transition hover:bg-amber-200"
+                  className="relative inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-100 px-2 py-1 font-extrabold text-amber-900 transition hover:bg-amber-200"
                 >
                   <Handshake className="h-3.5 w-3.5" />
                   {zh ? '提議和棋' : 'Offer Draw'}
@@ -404,7 +409,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
                       setErrorMsg(err instanceof Error ? err.message : String(err));
                     });
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 font-extrabold text-rose-700 hover:bg-rose-100"
+                  className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2 py-1 font-extrabold text-rose-700 hover:bg-rose-100"
                 >
                   <Flag className="h-3.5 w-3.5" />
                   {zh ? '認輸' : 'Resign'}
@@ -415,7 +420,7 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
                 onClick={() => {
                   void leaveRoom();
                 }}
-                className="rounded-xl bg-slate-100 px-2.5 py-1 font-extrabold text-slate-700 hover:bg-slate-200"
+                className="rounded-xl bg-slate-100 px-2 py-1 font-extrabold text-slate-700 hover:bg-slate-200"
               >
                 {zh ? '離開房間' : 'Leave'}
               </button>
@@ -423,10 +428,10 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
           </section>
 
           {room.status === 'active' && room.drawOfferBy !== '' && room.drawOfferBy !== user.uid ? (
-            <div className="tool-ready-amber flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-2 text-xs font-extrabold text-amber-950">
+            <div className="tool-ready-amber flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-950">
               <span className="inline-flex items-center gap-1.5">
                 <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80 motion-safe:animate-ping" />
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80 motion-safe:animate-pulse" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
                 </span>
                 {zh ? '對手提議和棋，是否同意？' : 'Opponent offered a draw.'}
@@ -463,10 +468,16 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
             </div>
           ) : null}
 
-          <div className="flex w-full justify-center">
-            <div className="w-full max-w-[560px] rounded-3xl border-4 border-amber-800/40 bg-gradient-to-br from-amber-200 via-amber-300/90 to-amber-400/80 p-2 shadow-xl sm:p-3.5">
+          <div
+            ref={boardAreaRef}
+            className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
+          >
+            <div
+              className="rounded-3xl border-4 border-amber-800/40 bg-gradient-to-br from-amber-200 via-amber-300/90 to-amber-400/80 p-1.5 shadow-xl sm:p-2.5"
+              style={{ width: boardSide, height: boardSide }}
+            >
               <div
-                className="grid aspect-square w-full"
+                className="grid h-full w-full"
                 style={{ gridTemplateColumns: `repeat(${BOARD_SIZE}, minmax(0, 1fr))` }}
                 role="grid"
                 aria-label={zh ? '五子棋線上棋盤' : 'Online Gomoku board'}
@@ -526,31 +537,33 @@ export function GomokuOnlineView({ language, muted }: GomokuOnlineViewProps) {
                 )}
               </div>
             </div>
-          </div>
 
-          {room.status === 'completed' ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-              <Trophy className="h-5 w-5 text-amber-600" />
-              <span className="text-sm font-black text-amber-950">
-                {room.endReason === 'disputed' || room.winner === 'void'
-                  ? zh ? '對局已作廢（紀錄異常）' : 'Match Voided (Disputed)'
-                  : room.winner === 'draw'
-                    ? zh ? '和局！' : 'Draw!'
-                    : room.winner === user.uid
-                      ? zh ? '恭喜獲勝！' : 'You Won!'
-                      : zh ? '再接再厲！' : 'Opponent Won!'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  void leaveRoom();
-                }}
-                className="rounded-xl bg-sky-500 px-4 py-1.5 text-xs font-extrabold text-white hover:bg-sky-400"
-              >
-                {zh ? '返回連線大廳' : 'Back to Lobby'}
-              </button>
-            </div>
-          ) : null}
+            {room.status === 'completed' ? (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3">
+                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                  <Trophy className="h-5 w-5 text-amber-600" />
+                  <span className="text-sm font-black text-amber-950">
+                    {room.endReason === 'disputed' || room.winner === 'void'
+                      ? zh ? '對局已作廢（紀錄異常）' : 'Match Voided (Disputed)'
+                      : room.winner === 'draw'
+                        ? zh ? '和局！' : 'Draw!'
+                        : room.winner === user.uid
+                          ? zh ? '恭喜獲勝！' : 'You Won!'
+                          : zh ? '再接再厲！' : 'Opponent Won!'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void leaveRoom();
+                    }}
+                    className="rounded-xl bg-sky-500 px-4 py-1.5 text-xs font-extrabold text-white hover:bg-sky-400"
+                  >
+                    {zh ? '返回連線大廳' : 'Back to Lobby'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

@@ -24,6 +24,7 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../../platform/audio';
+import { useContainerSize } from '../../../platform/layout/useContainerSize';
 import { OnlineAuthCard } from '../../../platform/online/OnlineAuthCard';
 import {
   cancelWaitingBattleshipRoom,
@@ -52,7 +53,6 @@ import { readStorage, removeStorage, writeStorage } from '../../../platform/stor
 import type { Language } from '../../../platform/types';
 import {
   BS_SIZE,
-  BS_TOTAL_SHIP_CELLS,
   FLEET_SPECS,
   evaluateShot,
   generateFleetSalt,
@@ -102,6 +102,9 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
   const [horizontal, setHorizontal] = useState(true);
   const [secret, setSecret] = useState<SavedFleetSecret | null>(null);
   const [revealElapsedMs, setRevealElapsedMs] = useState(0);
+  const [stallElapsedMs, setStallElapsedMs] = useState(0);
+  const [mobileTab, setMobileTab] = useState<'enemy' | 'own'>('enemy');
+  const boardSize = useContainerSize<HTMLDivElement>(340, 320);
 
   const repliedTurnRef = useRef(-1);
   const revealedRef = useRef(false);
@@ -214,16 +217,29 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
     void verifyReveal(room, 0);
   }, [room, user, verifyReveal]);
 
-  // Track stall timer in reveal state so user can void after 20s
+  // Track stall timer in reveal (20s) and setup/active (120s) states
   useEffect(() => {
     if (!room || room.status !== 'reveal') {
       setRevealElapsedMs(0);
+    } else {
+      const start = room.updatedAt?.toMillis() ?? Date.now();
+      const update = () => setRevealElapsedMs(Math.max(0, Date.now() - start));
+      update();
+      const id = window.setInterval(update, 1000);
+      return () => window.clearInterval(id);
+    }
+    return undefined;
+  }, [room]);
+
+  useEffect(() => {
+    if (!room || (room.status !== 'setup' && room.status !== 'active')) {
+      setStallElapsedMs(0);
       return;
     }
     const start = room.updatedAt?.toMillis() ?? Date.now();
-    const update = () => setRevealElapsedMs(Math.max(0, Date.now() - start));
+    const update = () => setStallElapsedMs(Math.max(0, Date.now() - start));
     update();
-    const id = window.setInterval(update, 1000);
+    const id = window.setInterval(update, 2000);
     return () => window.clearInterval(id);
   }, [room]);
 
@@ -404,7 +420,7 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
               type="button"
               disabled={busy}
               onClick={() => { void handleCreate(); }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-sky-800 bg-sky-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-sky-800 bg-sky-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
             >
               <Wifi className="h-4 w-4" />
               {zh ? '產生房號開房' : 'Create Room'}
@@ -428,7 +444,7 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
               type="button"
               disabled={busy || joinCode.length !== 6}
               onClick={() => { void handleJoin(); }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
             >
               <Users className="h-4 w-4" />
               {zh ? '加入對戰' : 'Join Match'}
@@ -465,58 +481,69 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
       ) : null}
 
       {user && room && room.status === 'setup' ? (
-        <section className="flex flex-col items-center gap-3 rounded-2xl border-2 border-sky-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 self-stretch">
-            <span className="inline-flex items-center gap-1.5 text-sm font-black text-sky-900">
+        <section className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-hidden rounded-2xl border-2 border-sky-200 bg-white p-2.5 shadow-sm sm:p-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 self-stretch">
+            <span className="inline-flex items-center gap-1.5 text-xs font-black text-sky-900 sm:text-sm">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
               {myCommit
                 ? zh ? '已鎖定秘密艦隊，等待對手部署…' : 'Fleet committed — waiting for opponent…'
                 : zh ? '部署並鎖定你的艦隊（雜湊加密）' : 'Deploy & Commit Fleet (SHA-256)'}
             </span>
-            <button
-              type="button"
-              onClick={() => { void resignBattleshipRoom(user, room); }}
-              className="rounded-xl bg-rose-50 px-2.5 py-1 text-xs font-extrabold text-rose-700"
-            >
-              {zh ? '認輸離開' : 'Resign'}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {stallElapsedMs >= 120000 ? (
+                <button
+                  type="button"
+                  onClick={() => { void disputeBattleshipRoom(room.roomCode); }}
+                  className="rounded-xl bg-amber-500 px-2.5 py-1 text-xs font-extrabold text-amber-950"
+                >
+                  {zh ? '逾時作廢' : 'Void Stalled'}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => { void resignBattleshipRoom(user, room); }}
+                className="rounded-xl bg-rose-50 px-2.5 py-1 text-xs font-extrabold text-rose-700"
+              >
+                {zh ? '認輸離開' : 'Resign'}
+              </button>
+            </div>
           </div>
 
           {!myCommit ? (
             <>
-              <div className="flex flex-wrap justify-center gap-1.5">
+              <div className="flex shrink-0 flex-wrap justify-center gap-1">
                 <button
                   type="button"
                   onClick={() => setHorizontal((h) => !h)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-800 sm:py-1 sm:text-xs"
                 >
-                  <RotateCw className="h-3.5 w-3.5" />
+                  <RotateCw className="h-3 w-3" />
                   {horizontal ? (zh ? '橫放' : 'Horiz') : zh ? '直放' : 'Vert'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDraftFleet(randomFleet())}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-extrabold text-slate-700 sm:py-1 sm:text-xs"
                 >
-                  <Shuffle className="h-3.5 w-3.5" />
+                  <Shuffle className="h-3 w-3" />
                   {zh ? '隨機' : 'Random'}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setDraftFleet([]); setSelectedShipId('carrier'); }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-extrabold text-rose-700"
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-rose-700 sm:py-1 sm:text-xs"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3 w-3" />
                   {zh ? '清空' : 'Clear'}
                 </button>
               </div>
-              <div className="flex flex-wrap justify-center gap-1.5">
+              <div className="flex shrink-0 flex-wrap justify-center gap-1">
                 {FLEET_SPECS.map((sp) => (
                   <button
                     key={sp.id}
                     type="button"
                     onClick={() => setSelectedShipId(sp.id)}
-                    className={`rounded-xl border-2 px-2 py-0.5 text-xs font-extrabold ${
+                    className={`rounded-lg border-2 px-1.5 py-0.5 text-[10px] font-extrabold sm:px-2 sm:text-xs ${
                       selectedShipId === sp.id
                         ? 'border-sky-600 bg-sky-600 text-white'
                         : draftFleet.some((s) => s.id === sp.id)
@@ -528,42 +555,49 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
                   </button>
                 ))}
               </div>
-              <div
-                className="grid w-full max-w-[360px] gap-0.5 rounded-2xl border-4 border-slate-800 bg-sky-900 p-1.5"
-                style={{ gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))` }}
-              >
-                {Array.from({ length: BS_SIZE }, (_, r) =>
-                  Array.from({ length: BS_SIZE }, (_, c) => {
-                    const shipId = draftMap.get(`${r},${c}`);
-                    return (
-                      <button
-                        key={`${r}-${c}`}
-                        type="button"
-                        onClick={() => {
-                          const cand: PlacedShip = { id: selectedShipId, r, c, horizontal };
-                          if (!canPlace(draftFleet, cand)) {
-                            playMismatch(muted);
-                            return;
-                          }
-                          const next = [...draftFleet.filter((s) => s.id !== selectedShipId), cand];
-                          setDraftFleet(next);
-                          playSelect(muted);
-                          const unplaced = FLEET_SPECS.find((sp) => !next.some((s) => s.id === sp.id));
-                          if (unplaced) setSelectedShipId(unplaced.id);
-                        }}
-                        className={`aspect-square rounded-[4px] border ${
-                          shipId ? 'border-slate-900 bg-slate-500' : 'border-sky-800 bg-sky-500/75 hover:bg-sky-400'
-                        }`}
-                      />
-                    );
-                  }),
-                )}
+              <div ref={boardSize.ref} className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+                <div
+                  className="grid gap-0.5 rounded-2xl border-4 border-slate-800 bg-sky-900 p-1"
+                  style={{
+                    width: Math.max(190, Math.min(340, boardSize.width - 20, boardSize.height - 12)),
+                    height: Math.max(190, Math.min(340, boardSize.width - 20, boardSize.height - 12)),
+                    gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {Array.from({ length: BS_SIZE }, (_, r) =>
+                    Array.from({ length: BS_SIZE }, (_, c) => {
+                      const shipId = draftMap.get(`${r},${c}`);
+                      return (
+                        <button
+                          key={`${r}-${c}`}
+                          type="button"
+                          onClick={() => {
+                            const cand: PlacedShip = { id: selectedShipId, r, c, horizontal };
+                            if (!canPlace(draftFleet, cand)) {
+                              playMismatch(muted);
+                              return;
+                            }
+                            const next = [...draftFleet.filter((s) => s.id !== selectedShipId), cand];
+                            setDraftFleet(next);
+                            playSelect(muted);
+                            const unplaced = FLEET_SPECS.find((sp) => !next.some((s) => s.id === sp.id));
+                            if (unplaced) setSelectedShipId(unplaced.id);
+                          }}
+                          className={`h-full w-full rounded-[3px] border ${
+                            shipId ? 'border-slate-900 bg-slate-500' : 'border-sky-800 bg-sky-500/75 hover:bg-sky-400'
+                          }`}
+                        />
+                      );
+                    }),
+                  )}
+                </div>
               </div>
               <button
                 type="button"
                 disabled={busy || !validateFleet(draftFleet)}
                 onClick={() => { void handleCommitFleet(); }}
-                className="rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-6 py-2 text-xs font-black text-white disabled:opacity-45"
+                className="shrink-0 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-6 py-1.5 text-xs font-black text-white active:brightness-95 disabled:opacity-45"
               >
                 {zh ? '鎖定艦隊並就緒' : 'Commit Fleet & Ready'}
               </button>
@@ -573,46 +607,55 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
       ) : null}
 
       {user && room && (room.status === 'active' || room.status === 'reveal' || room.status === 'completed') ? (
-        <div className="flex flex-col gap-3">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <section className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-sky-200 bg-white px-2.5 py-2 text-[11px] shadow-sm sm:text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black">{room.roomCode}</span>
               <span className={`rounded-lg px-2 py-0.5 font-extrabold ${isMyTurn && room.phase === 'fire' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
                 {room.status === 'completed'
                   ? room.winner === 'void'
-                    ? zh ? '對局作廢（驗證未過／逾時）' : 'Voided'
+                    ? zh ? '對局作廢' : 'Voided'
                     : room.winner === user.uid
                       ? zh ? '你獲勝！' : 'You Won!'
                       : zh ? '對手獲勝' : 'Opponent Won'
                   : room.status === 'reveal'
-                    ? zh ? '公開艦隊驗證誠信中…' : 'Verifying SHA-256 reveal…'
+                    ? zh ? '驗證艦隊中…' : 'Verifying…'
                     : room.phase === 'reply'
                       ? shouldReply
-                        ? zh ? '回報命中結果中…' : 'Replying to shot…'
-                        : zh ? '等待對手回報命中…' : 'Waiting for shot result…'
+                        ? zh ? '回報命中中…' : 'Replying…'
+                        : zh ? '等待回報…' : 'Waiting reply…'
                       : isMyTurn
-                        ? zh ? '輪到你開砲！' : 'Your Turn to Fire!'
-                        : zh ? '等待對手開砲…' : 'Opponent Turn…'}
+                        ? zh ? '輪到你開砲！' : 'Your Turn!'
+                        : zh ? '對手回合…' : 'Opponent Turn…'}
               </span>
-              <span className="font-bold text-slate-600">
-                {zh ? `命中 ${myHits}/${BS_TOTAL_SHIP_CELLS} · 受擊 ${oppHits}/${BS_TOTAL_SHIP_CELLS}` : `Hits ${myHits}/17 · Taken ${oppHits}/17`}
+              <span className="font-bold text-slate-600 tabular-nums">
+                {zh ? `中 ${myHits}/17 · 損 ${oppHits}/17` : `${myHits}/17 · ${oppHits}/17`}
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               {room.status === 'reveal' && revealElapsedMs >= 20000 ? (
                 <button
                   type="button"
                   onClick={() => { void disputeBattleshipRoom(room.roomCode); }}
-                  className="rounded-xl bg-amber-500 px-2.5 py-1 font-extrabold text-amber-950"
+                  className="rounded-xl bg-amber-500 px-2 py-1 font-extrabold text-amber-950"
                 >
-                  {zh ? '結算逾時，作廢對局' : 'Void Stalled Reveal'}
+                  {zh ? '逾時作廢' : 'Void Reveal'}
+                </button>
+              ) : null}
+              {room.status === 'active' && stallElapsedMs >= 120000 ? (
+                <button
+                  type="button"
+                  onClick={() => { void disputeBattleshipRoom(room.roomCode); }}
+                  className="rounded-xl bg-amber-500 px-2 py-1 font-extrabold text-amber-950"
+                >
+                  {zh ? '逾時作廢' : 'Void Stalled'}
                 </button>
               ) : null}
               {room.status === 'active' || room.status === 'reveal' ? (
                 <button
                   type="button"
                   onClick={() => { void resignBattleshipRoom(user, room); }}
-                  className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 font-extrabold text-rose-700"
+                  className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2 py-1 font-extrabold text-rose-700"
                 >
                   <Flag className="h-3.5 w-3.5" />
                   {zh ? '認輸' : 'Resign'}
@@ -621,7 +664,7 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
               <button
                 type="button"
                 onClick={() => { void leaveRoom(); }}
-                className="rounded-xl bg-slate-100 px-2.5 py-1 font-extrabold text-slate-700"
+                className="rounded-xl bg-slate-100 px-2 py-1 font-extrabold text-slate-700"
               >
                 {zh ? '離開' : 'Leave'}
               </button>
@@ -629,31 +672,65 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
           </section>
 
           {!secret && room.status === 'active' ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-900">
               <span>
                 {zh
-                  ? '找不到此裝置的秘密艦隊資料（可能已清除瀏覽器資料或換裝置），無法自動回報。'
-                  : 'Secret fleet not found on this device — cannot auto-reply.'}
+                  ? '找不到秘密艦隊資料，無法自動回報。'
+                  : 'Secret fleet not found on this device.'}
               </span>
               <button
                 type="button"
                 onClick={() => { void resignBattleshipRoom(user, room); }}
-                className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-black text-amber-950"
+                className="rounded-lg bg-amber-500 px-2 py-0.5 text-[11px] font-black text-amber-950"
               >
-                {zh ? '認輸離開' : 'Resign Match'}
+                {zh ? '認輸' : 'Resign'}
               </button>
             </div>
           ) : null}
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <section className="flex flex-col items-center gap-2 rounded-3xl border-2 border-rose-200 bg-white p-3 shadow-sm">
-              <div className="flex items-center gap-1.5 text-xs font-black text-rose-800">
-                <Crosshair className="h-4 w-4" />
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileTab('enemy')}
+              className={`inline-flex items-center justify-center gap-1 rounded-xl border-2 py-1 text-xs font-black ${
+                mobileTab === 'enemy' ? 'border-rose-500 bg-rose-500 text-white' : 'border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+              {zh ? '敵方海域' : 'Enemy'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('own')}
+              className={`inline-flex items-center justify-center gap-1 rounded-xl border-2 py-1 text-xs font-black ${
+                mobileTab === 'own' ? 'border-sky-600 bg-sky-600 text-white' : 'border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              <Anchor className="h-3.5 w-3.5" />
+              {zh ? '我方艦隊' : 'My Fleet'}
+            </button>
+          </div>
+
+          <div ref={boardSize.ref} className="relative flex min-h-0 flex-1 items-center justify-center gap-3 overflow-hidden">
+            <section
+              className={`${mobileTab === 'enemy' ? 'flex' : 'hidden'} flex-col items-center gap-1.5 rounded-2xl border-2 border-rose-200 bg-white p-2 shadow-sm md:flex`}
+            >
+              <div className="hidden items-center gap-1 text-xs font-black text-rose-800 md:flex">
+                <Crosshair className="h-3.5 w-3.5" />
                 <span>{zh ? '敵方海域（點擊開砲）' : 'Enemy Waters'}</span>
               </div>
               <div
-                className="grid w-full max-w-[340px] gap-0.5 rounded-2xl border-4 border-slate-800 bg-slate-900 p-1.5"
-                style={{ gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))` }}
+                className="grid gap-0.5 rounded-2xl border-4 border-slate-800 bg-slate-900 p-1"
+                style={{
+                  width: boardSize.width < 640
+                    ? Math.max(200, Math.min(340, boardSize.width - 28, boardSize.height - 24))
+                    : Math.max(220, Math.min(340, Math.floor((boardSize.width - 56) / 2), boardSize.height - 44)),
+                  height: boardSize.width < 640
+                    ? Math.max(200, Math.min(340, boardSize.width - 28, boardSize.height - 24))
+                    : Math.max(220, Math.min(340, Math.floor((boardSize.width - 56) / 2), boardSize.height - 44)),
+                  gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                }}
               >
                 {Array.from({ length: BS_SIZE }, (_, r) =>
                   Array.from({ length: BS_SIZE }, (_, c) => {
@@ -666,7 +743,7 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
                         disabled={!isMyTurn || room.phase !== 'fire' || busy || ch !== '0'}
                         onClick={() => { void handleFire(r, c); }}
                         className={[
-                          'flex aspect-square items-center justify-center rounded-[4px] border text-[10px] font-black',
+                          'flex h-full w-full items-center justify-center rounded-[3px] border text-[10px] font-black',
                           isPending
                             ? 'animate-pulse border-amber-300 bg-amber-400 text-amber-950'
                             : ch === '2'
@@ -684,14 +761,25 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
               </div>
             </section>
 
-            <section className="flex flex-col items-center gap-2 rounded-3xl border-2 border-sky-200 bg-white p-3 shadow-sm">
-              <div className="flex items-center gap-1.5 text-xs font-black text-sky-800">
-                <Anchor className="h-4 w-4" />
+            <section
+              className={`${mobileTab === 'own' ? 'flex' : 'hidden'} flex-col items-center gap-1.5 rounded-2xl border-2 border-sky-200 bg-white p-2 shadow-sm md:flex`}
+            >
+              <div className="hidden items-center gap-1 text-xs font-black text-sky-800 md:flex">
+                <Anchor className="h-3.5 w-3.5" />
                 <span>{zh ? '我方海域' : 'Your Fleet'}</span>
               </div>
               <div
-                className="grid w-full max-w-[340px] gap-0.5 rounded-2xl border-4 border-sky-900 bg-sky-950 p-1.5"
-                style={{ gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))` }}
+                className="grid gap-0.5 rounded-2xl border-4 border-sky-900 bg-sky-950 p-1"
+                style={{
+                  width: boardSize.width < 640
+                    ? Math.max(200, Math.min(340, boardSize.width - 28, boardSize.height - 24))
+                    : Math.max(220, Math.min(340, Math.floor((boardSize.width - 56) / 2), boardSize.height - 44)),
+                  height: boardSize.width < 640
+                    ? Math.max(200, Math.min(340, boardSize.width - 28, boardSize.height - 24))
+                    : Math.max(220, Math.min(340, Math.floor((boardSize.width - 56) / 2), boardSize.height - 44)),
+                  gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                }}
               >
                 {Array.from({ length: BS_SIZE }, (_, r) =>
                   Array.from({ length: BS_SIZE }, (_, c) => {
@@ -701,7 +789,7 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
                       <div
                         key={`${r}-${c}`}
                         className={[
-                          'flex aspect-square items-center justify-center rounded-[4px] border text-[10px] font-black',
+                          'flex h-full w-full items-center justify-center rounded-[3px] border text-[10px] font-black',
                           ch === '2'
                             ? 'border-rose-300 bg-rose-600 text-white'
                             : ch === '1'
@@ -718,27 +806,29 @@ export function BattleshipOnlineView({ language, muted }: { language: Language; 
                 )}
               </div>
             </section>
-          </div>
 
-          {room.status === 'completed' ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span className="text-sm font-black text-amber-950">
-                {room.winner === 'void'
-                  ? zh ? '對局作廢（驗證失敗或未公開）' : 'Voided'
-                  : room.winner === user.uid
-                    ? zh ? '恭喜獲勝！艦隊驗證通過' : 'You Won! Fleet verified'
-                    : zh ? '對手獲勝！艦隊驗證通過' : 'Opponent Won! Verified'}
-              </span>
-              <button
-                type="button"
-                onClick={() => { void leaveRoom(); }}
-                className="rounded-xl bg-sky-600 px-3 py-1 text-xs font-black text-white"
-              >
-                {zh ? '回大廳' : 'Lobby'}
-              </button>
-            </div>
-          ) : null}
+            {room.status === 'completed' ? (
+              <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+                <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <span className="text-sm font-black text-amber-950">
+                    {room.winner === 'void'
+                      ? zh ? '對局作廢（驗證失敗或逾時）' : 'Voided'
+                      : room.winner === user.uid
+                        ? zh ? '恭喜獲勝！艦隊驗證通過' : 'You Won! Fleet verified'
+                        : zh ? '對手獲勝！艦隊驗證通過' : 'Opponent Won! Verified'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { void leaveRoom(); }}
+                    className="rounded-xl bg-sky-600 px-3 py-1 text-xs font-black text-white"
+                  >
+                    {zh ? '回大廳' : 'Lobby'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

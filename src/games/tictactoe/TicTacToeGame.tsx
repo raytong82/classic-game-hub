@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Bot, Infinity as InfinityIcon, Lightbulb, RotateCcw, Trophy, Undo2, Users, Wifi } from 'lucide-react';
 import { playGameOver, playHint, playSelect, playStageClear, unlockAudio } from '../../platform/audio';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import type { GameShellProps } from '../../platform/types';
 import {
   applyTttMove,
@@ -34,6 +35,8 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
 
   const recordedRef = useRef(false);
   const aiTimerRef = useRef<number | null>(null);
+  const { ref: boardAreaRef, size: boardAreaSize } = useContainerSize<HTMLDivElement>(320, 320);
+  const boardSide = Math.max(180, Math.min(360, boardAreaSize.width - 16, boardAreaSize.height - 16));
   const winResult = useMemo(() => checkTttWinner(state), [state]);
   const winSet = useMemo(() => new Set(winResult?.line ?? []), [winResult]);
   const expiringIdx = useMemo(() => (winResult ? null : getExpiringCell(state, turn)), [state, turn, winResult]);
@@ -137,14 +140,14 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
         : zh ? '輪到 O（紅方）' : 'O (Red) Turn';
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-indigo-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      <section className="shrink-0 rounded-2xl border border-indigo-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => resetGame(variant, 'ai', difficulty, playerSide)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-xs font-extrabold ${
                 !onlineOpen && mode === 'ai' ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
@@ -154,7 +157,7 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
             <button
               type="button"
               onClick={() => resetGame(variant, 'local2p', difficulty, 1)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-xs font-extrabold ${
                 !onlineOpen && mode === 'local2p' ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
@@ -171,7 +174,7 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
                 setOfflineWarn(false);
                 setOnlineOpen(true);
               }}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-xs font-extrabold ${
                 onlineOpen ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
@@ -181,7 +184,7 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
           </div>
           {!onlineOpen ? (
             <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800">
-              <Trophy className="h-4 w-4 text-amber-500" />
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
               {zh ? `勝場 ${records.aiWins}` : `Wins ${records.aiWins}`}
             </span>
           ) : null}
@@ -190,12 +193,12 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
         {/* Variant Switcher */}
         {!onlineOpen ? (
           <>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-1.5">
               <button
                 type="button"
                 data-testid="ttt-variant-classic"
                 onClick={() => resetGame('classic', mode, difficulty, playerSide)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+                className={`rounded-lg px-2 py-0.5 text-xs font-extrabold ${
                   variant === 'classic' ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
@@ -205,12 +208,12 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
                 type="button"
                 data-testid="ttt-variant-infinity"
                 onClick={() => resetGame('infinity', mode, difficulty, playerSide)}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-extrabold ${
                   variant === 'infinity' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
                 <InfinityIcon className="h-3.5 w-3.5" />
-                {zh ? '無限過三關（防和局）' : 'Infinity (3-Piece)'}
+                {zh ? '無限（最多3子）' : 'Infinity (3-Max)'}
               </button>
               {mode === 'ai' ? (
                 <div className="ml-auto flex gap-1">
@@ -223,23 +226,23 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
                         difficulty === d ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {d === 'easy' ? (zh ? '簡單' : 'Easy') : d === 'normal' ? (zh ? '普通' : 'Normal') : zh ? '困難' : 'Hard'}
+                      {d === 'easy' ? (zh ? '簡' : 'E') : d === 'normal' ? (zh ? '普' : 'M') : zh ? '難' : 'H'}
                     </button>
                   ))}
                 </div>
               ) : null}
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              <span data-testid="ttt-status" className="text-sm font-black text-slate-800">{statusText}</span>
-              <div className="flex items-center gap-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+              <span data-testid="ttt-status" className="text-xs font-black text-slate-800 sm:text-sm">{statusText}</span>
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   data-tool-ready={!(Boolean(winResult) || isAiThinking) ? 'true' : 'false'}
                   disabled={Boolean(winResult) || isAiThinking}
                   onClick={handleHint}
                   className={[
-                    'rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 inline-flex items-center gap-1 disabled:opacity-40',
+                    'rounded-xl border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-extrabold text-amber-900 inline-flex items-center gap-1 disabled:opacity-40',
                     mode === 'local2p' && !winResult ? 'tool-ready-amber' : '',
                   ].join(' ')}
                 >
@@ -252,7 +255,7 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
                   disabled={history.length === 0 || isAiThinking}
                   onClick={handleUndo}
                   className={[
-                    'rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 inline-flex items-center gap-1 disabled:opacity-40',
+                    'rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-extrabold text-slate-700 inline-flex items-center gap-1 disabled:opacity-40',
                     mode === 'local2p' && history.length > 0 ? 'tool-ready-sky border-sky-300 bg-sky-50 text-sky-900' : '',
                   ].join(' ')}
                 >
@@ -262,7 +265,7 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
                 <button
                   type="button"
                   onClick={() => resetGame()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800"
+                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-extrabold text-sky-800"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {zh ? '重開' : 'Restart'}
@@ -273,29 +276,26 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
         ) : null}
 
         {offlineWarn ? (
-          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+          <div className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900">
             {zh ? '目前為離線模式，線上雙人需要網路。' : 'Offline — Online 2P requires internet.'}
           </div>
         ) : null}
       </section>
 
       {onlineOpen ? (
-        <Suspense
-          fallback={<div className="rounded-2xl border bg-white p-8 text-center text-sm font-bold text-sky-700">{zh ? '載入線上對戰模組中…' : 'Loading Online 2P…'}</div>}
-        >
-          <TicTacToeOnlineView language={language} muted={muted} initialVariant={variant} />
-        </Suspense>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <Suspense
+            fallback={<div className="rounded-2xl border bg-white p-8 text-center text-sm font-bold text-sky-700">{zh ? '載入線上對戰模組中…' : 'Loading Online 2P…'}</div>}
+          >
+            <TicTacToeOnlineView language={language} muted={muted} initialVariant={variant} />
+          </Suspense>
+        </div>
       ) : (
-        <div className="flex flex-col items-center gap-2">
-          {variant === 'infinity' ? (
-            <p className="text-center text-xs font-bold text-violet-700">
-              {zh
-                ? '無限過三關規則：每人最多保留 3 顆棋子！閃爍虛線的棋子將於下回合自動消失。'
-                : 'Infinity Rule: Max 3 marks per player! The pulsing mark vanishes on your next move.'}
-            </p>
-          ) : null}
-
-          <div className="grid aspect-square w-full max-w-[360px] grid-cols-3 gap-2.5 rounded-3xl border-4 border-indigo-200 bg-indigo-100/80 p-3 shadow-lg">
+        <div ref={boardAreaRef} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+          <div
+            className="grid grid-cols-3 gap-2 rounded-3xl border-4 border-indigo-200 bg-indigo-100/80 p-2.5 shadow-lg"
+            style={{ width: boardSide, height: boardSide }}
+          >
             {state.cells.map((mark, idx) => {
               const isWin = winSet.has(idx);
               const isExpiring = expiringIdx === idx;
@@ -310,7 +310,7 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
                   onClick={() => handlePlace(idx)}
                   aria-label={`${zh ? '格子' : 'Cell'} ${idx + 1}`}
                   className={[
-                    'relative flex aspect-square items-center justify-center rounded-2xl border-2 border-b-4 text-5xl font-black transition select-none',
+                    'relative flex aspect-square items-center justify-center rounded-2xl border-2 text-4xl font-black transition select-none sm:text-5xl',
                     isWin
                       ? 'border-amber-400 bg-amber-100 shadow-md'
                       : isHint
@@ -334,6 +334,18 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
               );
             })}
           </div>
+
+          {winResult ? (
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3">
+              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                <Trophy className="h-5 w-5 text-amber-500" />
+                <span className="text-base font-black text-amber-950">{statusText}</span>
+                <button type="button" onClick={() => resetGame()} className="rounded-xl border-2 border-indigo-800 bg-indigo-600 px-4 py-1.5 text-sm font-extrabold text-white">
+                  {zh ? '再戰一局' : 'Play Again'}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
     </main>

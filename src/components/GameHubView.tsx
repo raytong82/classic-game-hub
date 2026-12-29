@@ -226,15 +226,15 @@ export function GameHubView({
         {featuredGame ? (
           <article
             data-testid={`game-card-${featuredGame.id}`}
-            className="group mb-5 grid overflow-hidden rounded-3xl border-2 border-sky-200 bg-white shadow-md transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-xl md:grid-cols-[300px_1fr]"
+            className="group mb-5 grid overflow-hidden rounded-3xl border-2 border-sky-200 bg-white shadow-md transition-[border-color,box-shadow] hover:border-sky-400 hover:shadow-xl md:grid-cols-[300px_1fr]"
           >
             <button
               type="button"
               onClick={() => onLaunchGame(featuredGame)}
-              className="relative flex items-center justify-center bg-gradient-to-br from-sky-100 via-cyan-50 to-amber-50 p-5 transition group-hover:from-sky-100 group-hover:to-amber-100"
+              className="relative flex items-center justify-center bg-gradient-to-br from-sky-100 via-cyan-50 to-amber-50 p-5 transition-colors group-hover:from-sky-100 group-hover:to-amber-100"
               aria-label={`${t('playNow', language)} ${pickText(featuredGame.title, language)}`}
             >
-              <featuredGame.Thumbnail className="h-40 w-full max-w-[240px] drop-shadow-sm transition duration-300 group-hover:scale-105" />
+              <featuredGame.Thumbnail className="h-40 w-full max-w-[240px] drop-shadow-sm transition-[filter] duration-200 group-hover:brightness-105" />
             </button>
 
             <div className="flex flex-col justify-between p-5 sm:p-6">
@@ -292,7 +292,7 @@ export function GameHubView({
                 <button
                   type="button"
                   onClick={() => onLaunchGame(featuredGame)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-6 py-2.5 text-base font-extrabold text-white shadow-md transition hover:bg-sky-400 active:translate-y-0.5 active:border-b-2 sm:w-auto"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-sky-700 bg-sky-500 px-6 py-2.5 text-base font-extrabold text-white shadow-md transition-[background-color,filter] hover:bg-sky-400 active:brightness-95 sm:w-auto"
                 >
                   <Play className="h-5 w-5 fill-current" />
                   {t('playNow', language)}
@@ -310,15 +310,15 @@ export function GameHubView({
               <article
                 key={game.id}
                 data-testid={`game-card-${game.id}`}
-                className="group flex flex-col overflow-hidden rounded-3xl border-2 border-slate-200/90 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-sky-400 hover:shadow-lg"
+                className="group flex flex-col overflow-hidden rounded-3xl border-2 border-slate-200/90 bg-white shadow-sm transition-[border-color,box-shadow] hover:border-sky-400 hover:shadow-lg"
               >
                 <button
                   type="button"
                   onClick={() => onLaunchGame(game)}
                   aria-label={`${t('playNow', language)} ${pickText(game.title, language)}`}
-                  className="relative flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-sky-50/70 p-4 transition group-hover:brightness-[1.02]"
+                  className="relative flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-sky-50/70 p-4 transition-[filter] group-hover:brightness-[1.03]"
                 >
-                  <Thumbnail className="h-32 w-full max-w-[200px] drop-shadow-sm transition duration-300 group-hover:scale-105" />
+                  <Thumbnail className="h-32 w-full max-w-[200px] drop-shadow-sm transition-[filter] duration-200 group-hover:brightness-105" />
                   {game.twoPlayer && twoPlayerOnly ? (
                     <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
                       <Users className="h-3 w-3" />
@@ -361,7 +361,7 @@ export function GameHubView({
                     <button
                       type="button"
                       onClick={() => onLaunchGame(game)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-b-[3px] border-sky-700 bg-sky-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-sky-400 active:translate-y-0.5"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 border-sky-700 bg-sky-500 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition-[background-color,filter] hover:bg-sky-400 active:brightness-95"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                       {t('playNow', language)}

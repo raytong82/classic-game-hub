@@ -189,10 +189,19 @@ export function GemSwapOnlineView({ language, muted }: { language: Language; mut
     async (target: RaceRoomDoc) => {
       if (!user || target.status !== 'pending_outcome' || target.pendingClaimBy === user.uid) return;
       try {
-        const [latestPlayers, allMoves] = await Promise.all([
+        let [latestPlayers, allMoves] = await Promise.all([
           fetchRacePlayers(target.roomCode),
           fetchRaceMoves(target.roomCode),
         ]);
+        const expectedTotal =
+          (latestPlayers[target.hostId]?.moves ?? 0) + (latestPlayers[target.guestId]?.moves ?? 0);
+        if (allMoves.length < expectedTotal) {
+          await new Promise((r) => window.setTimeout(r, 900));
+          [latestPlayers, allMoves] = await Promise.all([
+            fetchRacePlayers(target.roomCode),
+            fetchRaceMoves(target.roomCode),
+          ]);
+        }
         const hRep = replayGemSwapMoves({
           difficulty: target.difficulty,
           seed: target.seed,
@@ -422,7 +431,7 @@ export function GemSwapOnlineView({ language, muted }: { language: Language; mut
               type="button"
               disabled={busy}
               onClick={() => { void handleCreate(); }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-violet-800 bg-violet-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-violet-800 bg-violet-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
             >
               <Wifi className="h-4 w-4" />
               {zh ? '產生房號開房' : 'Create Room'}
@@ -446,7 +455,7 @@ export function GemSwapOnlineView({ language, muted }: { language: Language; mut
               type="button"
               disabled={busy || joinCode.length !== 6}
               onClick={() => { void handleJoin(); }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
             >
               <Users className="h-4 w-4" />
               {zh ? '加入競速' : 'Join Race'}
@@ -483,9 +492,9 @@ export function GemSwapOnlineView({ language, muted }: { language: Language; mut
       ) : null}
 
       {user && room && room.status !== 'waiting' && board ? (
-        <div className="flex flex-col gap-3">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-violet-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          <section className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-violet-200 bg-white px-2.5 py-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black">
                 <Timer className="h-3.5 w-3.5 text-violet-600" />
                 {Math.ceil(remainingMs / 1000)}s
@@ -535,65 +544,69 @@ export function GemSwapOnlineView({ language, muted }: { language: Language; mut
             </div>
           </section>
 
-          <div className="mx-auto w-full max-w-[420px] rounded-3xl border-2 border-violet-300 bg-gradient-to-b from-violet-100 to-fuchsia-100 p-2 shadow-inner sm:p-3">
-            <div className="grid aspect-square gap-1" style={{ gridTemplateColumns: `repeat(${cfg.size}, minmax(0, 1fr))` }}>
-              {board.map((row, r) =>
-                row.map((cell, c) => {
-                  const isSel = selected?.r === r && selected?.c === c;
-                  const visual = GEM_VISUALS[cell.color % GEM_VISUALS.length];
-                  return (
-                    <button
-                      key={cell.uid}
-                      type="button"
-                      disabled={room.status !== 'playing' || remainingMs <= 0}
-                      onClick={() => {
-                        if (!selected) {
-                          setSelected({ r, c });
-                          playSelect(muted);
-                        } else if (selected.r === r && selected.c === c) {
-                          setSelected(null);
-                        } else if (isAdjacent(selected, { r, c })) {
-                          void handleSwap(selected, { r, c });
-                        } else {
-                          setSelected({ r, c });
-                          playSelect(muted);
-                        }
-                      }}
-                      style={{
-                        backgroundColor: cell.special === 'rainbow' ? '#fef9c3' : visual.bg,
-                        borderColor: isSel ? '#0284c7' : visual.border,
-                      }}
-                      className={`relative flex aspect-square items-center justify-center rounded-xl border-2 p-1 transition ${
-                        isSel ? 'z-10 scale-110 ring-2 ring-sky-500' : ''
-                      }`}
-                    >
-                      {renderGemIcon(cell.color, cell.special, 'block h-full w-full pointer-events-none')}
-                      {cell.special === 'row' ? <MoveHorizontal className="pointer-events-none absolute bottom-0.5 h-3 w-3 rounded bg-white/85 text-slate-900" /> : null}
-                      {cell.special === 'col' ? <MoveVertical className="pointer-events-none absolute right-0.5 h-3 w-3 rounded bg-white/85 text-slate-900" /> : null}
-                    </button>
-                  );
-                }),
-              )}
+          <div className="relative flex min-h-0 flex-1 items-center justify-center">
+            <div className="aspect-square h-full max-h-[420px] w-auto max-w-full rounded-3xl border-2 border-violet-300 bg-gradient-to-b from-violet-100 to-fuchsia-100 p-2 shadow-inner sm:p-2.5">
+              <div className="grid h-full w-full gap-1" style={{ gridTemplateColumns: `repeat(${cfg.size}, minmax(0, 1fr))` }}>
+                {board.map((row, r) =>
+                  row.map((cell, c) => {
+                    const isSel = selected?.r === r && selected?.c === c;
+                    const visual = GEM_VISUALS[cell.color % GEM_VISUALS.length];
+                    return (
+                      <button
+                        key={cell.uid}
+                        type="button"
+                        disabled={room.status !== 'playing' || remainingMs <= 0}
+                        onClick={() => {
+                          if (!selected) {
+                            setSelected({ r, c });
+                            playSelect(muted);
+                          } else if (selected.r === r && selected.c === c) {
+                            setSelected(null);
+                          } else if (isAdjacent(selected, { r, c })) {
+                            void handleSwap(selected, { r, c });
+                          } else {
+                            setSelected({ r, c });
+                            playSelect(muted);
+                          }
+                        }}
+                        style={{
+                          backgroundColor: cell.special === 'rainbow' ? '#fef9c3' : visual.bg,
+                          borderColor: isSel ? '#0284c7' : visual.border,
+                        }}
+                        className={`relative flex aspect-square items-center justify-center rounded-xl border-2 p-1 transition-[box-shadow,filter,border-color] duration-100 ${
+                          isSel ? 'z-10 shadow-[0_0_0_2px_rgba(14,165,233,0.9),0_0_12px_rgba(14,165,233,0.55)] brightness-105' : ''
+                        }`}
+                      >
+                        {renderGemIcon(cell.color, cell.special, 'block h-full w-full pointer-events-none')}
+                        {cell.special === 'row' ? <MoveHorizontal className="pointer-events-none absolute bottom-0.5 h-3 w-3 rounded bg-white/85 text-slate-900" /> : null}
+                        {cell.special === 'col' ? <MoveVertical className="pointer-events-none absolute right-0.5 h-3 w-3 rounded bg-white/85 text-slate-900" /> : null}
+                      </button>
+                    );
+                  }),
+                )}
+              </div>
             </div>
-          </div>
 
-          {room.status === 'completed' ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span className="text-sm font-black text-amber-950">
-                {room.winnerId === 'void'
-                  ? zh ? '對局作廢' : 'Voided'
-                  : room.winnerId === 'draw'
-                    ? zh ? '平手！' : 'Draw!'
-                    : room.winnerId === user.uid
-                      ? zh ? '恭喜獲勝！' : 'You Won!'
-                      : zh ? '對手獲勝' : 'Opponent Won'}
-              </span>
-              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-violet-600 px-3 py-1 text-xs font-black text-white">
-                {zh ? '回大廳' : 'Lobby'}
-              </button>
-            </div>
-          ) : null}
+            {room.status === 'completed' ? (
+              <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+                <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-4 py-3 shadow-lg backdrop-blur-sm">
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <span className="text-sm font-black text-amber-950">
+                    {room.winnerId === 'void'
+                      ? zh ? '對局作廢' : 'Voided'
+                      : room.winnerId === 'draw'
+                        ? zh ? '平手！' : 'Draw!'
+                        : room.winnerId === user.uid
+                          ? zh ? '恭喜獲勝！' : 'You Won!'
+                          : zh ? '對手獲勝' : 'Opponent Won'}
+                  </span>
+                  <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-violet-600 px-3 py-1 text-xs font-black text-white">
+                    {zh ? '回大廳' : 'Lobby'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

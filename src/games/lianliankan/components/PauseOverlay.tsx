@@ -35,7 +35,7 @@ export function PauseOverlay({
           <button
             type="button"
             onClick={onResume}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-5 py-3 text-base font-extrabold text-white shadow hover:bg-sky-400 active:translate-y-0.5 active:border-b-2"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-sky-700 bg-sky-500 px-5 py-3 text-base font-extrabold text-white shadow hover:bg-sky-400 active:brightness-95"
           >
             <Play className="h-5 w-5 fill-current" />
             {t('hudResume', language)}

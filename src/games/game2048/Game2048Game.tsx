@@ -18,6 +18,7 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import type { GameShellProps } from '../../platform/types';
 import {
   canAnyMove,
@@ -73,6 +74,7 @@ export function Game2048Game({ language, muted }: GameShellProps) {
   const [targetReached, setTargetReached] = useState<boolean>(false);
   const [gameOver, setGameOver] = useState<boolean>(false);
   const [records, setRecords] = useState<Records2048>(() => read2048Records());
+  const boardSize = useContainerSize<HTMLDivElement>(340, 320);
 
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const target = TARGET_BY_SIZE[size];
@@ -195,17 +197,19 @@ export function Game2048Game({ language, muted }: GameShellProps) {
     }
   };
 
+  const boardSide = Math.max(190, Math.min(400, boardSize.width - 16, boardSize.height - 16));
+
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-amber-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      <section className="shrink-0 rounded-2xl border border-amber-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1">
             {([3, 4, 5] as Size2048[]).map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => resetGame(s)}
-                className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
+                className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
                   size === s
                     ? 'bg-amber-500 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -216,34 +220,34 @@ export function Game2048Game({ language, muted }: GameShellProps) {
             ))}
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-black">
-            <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-amber-900">
+          <div className="flex items-center gap-1.5 text-[11px] font-black sm:text-xs">
+            <span className="rounded-lg bg-amber-50 px-2 py-0.5 text-amber-900 tabular-nums">
               {zh ? '分數' : 'Score'}: <span data-testid="g2048-score">{score}</span>
             </span>
-            <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1 text-sky-900">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-0.5 text-sky-900 tabular-nums">
               <Trophy className="h-3.5 w-3.5 text-amber-500" />
               {bestForSize}
             </span>
           </div>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-          <div className="text-xs font-bold text-slate-600">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+          <div className="text-[11px] font-bold text-slate-600 sm:text-xs">
             {hintDir ? (
-              <span className="rounded-lg bg-emerald-100 px-2.5 py-1 font-extrabold text-emerald-900">
-                {zh ? `建議方向：${DIR_LABEL[hintDir].zhTW}` : `Hint: ${DIR_LABEL[hintDir].en}`}
+              <span className="rounded-lg bg-emerald-100 px-2 py-0.5 font-extrabold text-emerald-900">
+                {zh ? `建議：${DIR_LABEL[hintDir].zhTW}` : `Hint: ${DIR_LABEL[hintDir].en}`}
               </span>
             ) : (
-              <span>{zh ? `目標方塊：${target}` : `Target: ${target}`}</span>
+              <span>{zh ? `目標：${target}` : `Target: ${target}`}</span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={handleHint}
               disabled={gameOver}
-              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 disabled:opacity-45"
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
             >
               <Lightbulb className="h-3.5 w-3.5" />
               {zh ? '建議' : 'Hint'}
@@ -252,7 +256,7 @@ export function Game2048Game({ language, muted }: GameShellProps) {
               type="button"
               onClick={handleUndo}
               disabled={undoStack.length === 0}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100 disabled:opacity-45"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
             >
               <Undo2 className="h-3.5 w-3.5" />
               {zh ? '悔步' : 'Undo'} ({undoStack.length})
@@ -260,7 +264,7 @@ export function Game2048Game({ language, muted }: GameShellProps) {
             <button
               type="button"
               onClick={() => resetGame()}
-              className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 hover:bg-sky-100"
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 hover:bg-sky-100 active:brightness-95 sm:text-xs"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               {zh ? '重開' : 'Restart'}
@@ -270,64 +274,108 @@ export function Game2048Game({ language, muted }: GameShellProps) {
       </section>
 
       {/* Board */}
-      <div
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        style={{ touchAction: 'none' }}
-        className="mx-auto w-full max-w-[440px] select-none rounded-3xl bg-[#bbada0] p-2.5 shadow-lg sm:p-3.5"
-        role="grid"
-        aria-label={zh ? '2048 遊戲棋盤' : '2048 grid'}
-      >
+      <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
         <div
-          className="grid aspect-square gap-2 sm:gap-2.5"
-          style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+          style={{ width: boardSide, height: boardSide, touchAction: 'none' }}
+          className="select-none rounded-3xl bg-[#bbada0] p-2 shadow-lg sm:p-2.5"
+          role="grid"
+          aria-label={zh ? '2048 遊戲棋盤' : '2048 grid'}
         >
-          {grid.map((row, r) =>
-            row.map((val, c) => {
-              const key = `${r},${c}`;
-              const colorCls =
-                TILE_COLORS[val] ?? 'bg-slate-900 text-amber-200 border-b-slate-950';
-              const isMerged = mergedKeys.has(key);
-              const fontCls =
-                val >= 1024
-                  ? size === 5
-                    ? 'text-base sm:text-lg'
-                    : 'text-xl sm:text-2xl'
-                  : val >= 128
+          <div
+            className="grid h-full w-full gap-1.5 sm:gap-2"
+            style={{
+              gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
+            }}
+          >
+            {grid.map((row, r) =>
+              row.map((val, c) => {
+                const key = `${r},${c}`;
+                const colorCls =
+                  TILE_COLORS[val] ?? 'bg-slate-900 text-amber-200 border-slate-950';
+                const isMerged = mergedKeys.has(key);
+                const fontCls =
+                  val >= 1024
                     ? size === 5
-                      ? 'text-lg sm:text-xl'
-                      : 'text-2xl sm:text-3xl'
-                    : size === 5
-                      ? 'text-xl sm:text-2xl'
-                      : 'text-2xl sm:text-4xl';
+                      ? 'text-sm sm:text-base'
+                      : 'text-lg sm:text-xl'
+                    : val >= 128
+                      ? size === 5
+                        ? 'text-base sm:text-lg'
+                        : 'text-xl sm:text-2xl'
+                      : size === 5
+                        ? 'text-lg sm:text-xl'
+                        : 'text-2xl sm:text-3xl';
 
-              return (
-                <div
-                  key={key}
-                  data-testid={`g2048-cell-${r}-${c}`}
-                  className={[
-                    'flex aspect-square items-center justify-center rounded-xl font-black transition-all duration-100',
-                    val > 0 ? 'border-b-4 shadow-sm' : '',
-                    colorCls,
-                    fontCls,
-                    isMerged ? 'scale-105' : '',
-                  ].join(' ')}
-                >
-                  {val > 0 ? val : ''}
-                </div>
-              );
-            }),
-          )}
+                return (
+                  <div
+                    key={key}
+                    data-testid={`g2048-cell-${r}-${c}`}
+                    className={[
+                      'flex h-full w-full items-center justify-center rounded-xl border-2 font-black transition-[box-shadow,filter,background-color] duration-100',
+                      val > 0 ? 'shadow-sm' : 'border-transparent',
+                      colorCls,
+                      fontCls,
+                      isMerged ? 'brightness-110 shadow-[0_0_12px_rgba(251,191,36,0.75)]' : '',
+                    ].join(' ')}
+                  >
+                    {val > 0 ? val : ''}
+                  </div>
+                );
+              }),
+            )}
+          </div>
         </div>
+
+        {wonBanner ? (
+          <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+              <span className="text-base font-black text-amber-950">
+                {zh ? `達成 ${target}！恭喜過關！` : `Reached ${target}!`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setWonBanner(false)}
+                className="rounded-xl border-2 border-emerald-700 bg-emerald-500 px-3.5 py-1.5 text-sm font-extrabold text-white active:brightness-95"
+              >
+                {zh ? '繼續挑戰' : 'Keep Playing'}
+              </button>
+              <button
+                type="button"
+                onClick={() => resetGame()}
+                className="rounded-xl border-2 border-sky-700 bg-sky-500 px-3.5 py-1.5 text-sm font-extrabold text-white active:brightness-95"
+              >
+                {zh ? '新局' : 'New Game'}
+              </button>
+            </div>
+          </div>
+        ) : gameOver ? (
+          <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+              <span className="text-base font-black text-rose-950">
+                {zh ? `沒有可移動步數！總分 ${score}` : `Game Over! Score ${score}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => resetGame()}
+                className="rounded-xl border-2 border-sky-700 bg-sky-500 px-4 py-1.5 text-sm font-extrabold text-white active:brightness-95"
+              >
+                {zh ? '再玩一局' : 'Play Again'}
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Compact D-Pad for easy tap/mobile play */}
-      <div className="mx-auto flex flex-col items-center gap-1.5">
+      <div className="mx-auto flex shrink-0 flex-col items-center gap-1 pb-0.5">
         <button
           type="button"
           onClick={() => performMove('up')}
           aria-label={zh ? '向上滑動' : 'Move Up'}
-          className={`flex h-10 w-14 items-center justify-center rounded-xl border-b-2 shadow-sm transition active:translate-y-0.5 ${
+          className={`flex h-9 w-12 items-center justify-center rounded-xl border-2 shadow-sm transition-colors active:brightness-95 ${
             hintDir === 'up'
               ? 'border-emerald-700 bg-emerald-500 text-white'
               : 'border-slate-300 bg-white text-slate-700 hover:bg-sky-50'
@@ -335,12 +383,12 @@ export function Game2048Game({ language, muted }: GameShellProps) {
         >
           <ArrowUp className="h-5 w-5" />
         </button>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => performMove('left')}
             aria-label={zh ? '向左滑動' : 'Move Left'}
-            className={`flex h-10 w-14 items-center justify-center rounded-xl border-b-2 shadow-sm transition active:translate-y-0.5 ${
+            className={`flex h-9 w-12 items-center justify-center rounded-xl border-2 shadow-sm transition-colors active:brightness-95 ${
               hintDir === 'left'
                 ? 'border-emerald-700 bg-emerald-500 text-white'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-sky-50'
@@ -352,7 +400,7 @@ export function Game2048Game({ language, muted }: GameShellProps) {
             type="button"
             onClick={() => performMove('down')}
             aria-label={zh ? '向下滑動' : 'Move Down'}
-            className={`flex h-10 w-14 items-center justify-center rounded-xl border-b-2 shadow-sm transition active:translate-y-0.5 ${
+            className={`flex h-9 w-12 items-center justify-center rounded-xl border-2 shadow-sm transition-colors active:brightness-95 ${
               hintDir === 'down'
                 ? 'border-emerald-700 bg-emerald-500 text-white'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-sky-50'
@@ -364,7 +412,7 @@ export function Game2048Game({ language, muted }: GameShellProps) {
             type="button"
             onClick={() => performMove('right')}
             aria-label={zh ? '向右滑動' : 'Move Right'}
-            className={`flex h-10 w-14 items-center justify-center rounded-xl border-b-2 shadow-sm transition active:translate-y-0.5 ${
+            className={`flex h-9 w-12 items-center justify-center rounded-xl border-2 shadow-sm transition-colors active:brightness-95 ${
               hintDir === 'right'
                 ? 'border-emerald-700 bg-emerald-500 text-white'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-sky-50'
@@ -374,45 +422,6 @@ export function Game2048Game({ language, muted }: GameShellProps) {
           </button>
         </div>
       </div>
-
-      {wonBanner ? (
-        <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-          <span className="text-base font-black text-amber-950">
-            {zh ? `達成 ${target}！恭喜過關！` : `Reached ${target}!`}
-          </span>
-          <button
-            type="button"
-            onClick={() => setWonBanner(false)}
-            className="rounded-xl border-b-2 border-emerald-700 bg-emerald-500 px-3.5 py-1.5 text-sm font-extrabold text-white"
-          >
-            {zh ? '繼續挑戰' : 'Keep Playing'}
-          </button>
-          <button
-            type="button"
-            onClick={() => resetGame()}
-            className="rounded-xl border-b-2 border-sky-700 bg-sky-500 px-3.5 py-1.5 text-sm font-extrabold text-white"
-          >
-            {zh ? '新局' : 'New Game'}
-          </button>
-        </div>
-      ) : gameOver ? (
-        <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 px-5 py-3 shadow-sm">
-          <span className="text-base font-black text-rose-950">
-            {zh ? `沒有可移動步數！總分 ${score}` : `Game Over! Score ${score}`}
-          </span>
-          <button
-            type="button"
-            onClick={() => resetGame()}
-            className="rounded-xl border-b-2 border-sky-700 bg-sky-500 px-4 py-1.5 text-sm font-extrabold text-white"
-          >
-            {zh ? '再玩一局' : 'Play Again'}
-          </button>
-        </div>
-      ) : (
-        <p className="text-center text-xs text-slate-500">
-          {zh ? '支援方向鍵 / WASD、觸控滑動棋盤，或點擊下方方向鈕。' : 'Use Arrow/WASD keys, swipe the board, or tap the D-pad.'}
-        </p>
-      )}
     </main>
   );
 }

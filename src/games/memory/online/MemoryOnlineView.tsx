@@ -37,6 +37,7 @@ import {
 import type { Language } from '../../../platform/types';
 import { ICON_PACK_LIST } from '../../lianliankan/config';
 import { createSeededRng } from '../../lianliankan/engine/board';
+import { TileCornerMark } from '../../lianliankan/icons/cornerMark';
 import { resolveIconDef } from '../../lianliankan/icons/iconPacks';
 import type { IconPackId } from '../../lianliankan/types';
 import {
@@ -547,7 +548,7 @@ export function MemoryOnlineView({
               onClick={() => {
                 void handleCreate();
               }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-emerald-800 bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-800 bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50"
             >
               <Wifi className="h-4 w-4" />
               {zh ? '產生 6 碼房號並開房' : 'Create Room'}
@@ -573,7 +574,7 @@ export function MemoryOnlineView({
               onClick={() => {
                 void handleJoin();
               }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-sky-700 bg-sky-500 px-4 py-2 text-xs font-black text-white hover:bg-sky-400 disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-sky-700 bg-sky-500 px-4 py-2 text-xs font-black text-white hover:bg-sky-400 disabled:opacity-50"
             >
               <Users className="h-4 w-4" />
               {zh ? '加入對戰' : 'Join Match'}
@@ -734,18 +735,19 @@ export function MemoryOnlineView({
                         : undefined
                     }
                     className={[
-                      'relative flex aspect-square items-center justify-center rounded-2xl border-2 border-b-4 p-2 transition duration-150 sm:p-3',
+                      'relative flex aspect-square items-center justify-center rounded-2xl border-2 p-2 transition duration-150 sm:p-3',
                       isFaceUp
                         ? isMatched
                           ? owner === '1'
                             ? 'opacity-90 ring-2 ring-sky-400'
                             : 'opacity-90 ring-2 ring-rose-400'
                           : 'shadow-sm'
-                        : 'border-emerald-700 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow hover:-translate-y-0.5 hover:brightness-105 disabled:opacity-80 disabled:hover:translate-y-0',
+                        : 'border-emerald-700 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow hover:brightness-105 disabled:opacity-80',
                     ].join(' ')}
                   >
                     {isFaceUp ? (
                       <>
+                        <TileCornerMark kind={iconDef.cornerMark} color={iconDef.frameAccent} />
                         {iconDef.renderSvg('block h-full w-full pointer-events-none')}
                         {isMatched ? (
                           <span

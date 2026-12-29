@@ -245,3 +245,19 @@ type ServerMsg =
   - 已發布並驗證啟用 ruleset：**`projects/classic-game-hub-7fa8f/rulesets/87dff8de-f508-407a-b1b1-0a6f1458fb35`**（`2026-12-27T10:49:44.846016Z`）。
 - **Prototype 限制聲明**：在 Spark 純前端無 Admin SDK 的架構下，`llkRooms`、`memoryRooms`、`mineFlagsRooms`、西洋雙陸棋（`boardRooms`）與 `raceRooms`（蜂巢寶石／寶石對對碰）會將 `seed` 提供給同房玩家以供本機重建與驗證棋盤／骰點，**僅適合親友休閒同樂**。若未來開放公開配對或排名賽，請將種子、海戰棋驗證與權威仲裁遷移至 Cloud Functions 或 Cloudflare Durable Objects。
 
+---
+
+## 13. `v0.7.0` 7 款新遊戲擴充、零位移視覺與規則 R9 加固紀錄（2026-12-29）
+
+- **遊戲總數擴充至 26 款（12 款 MSN 經典、6 款微軟經典、17 款雙人遊戲皆支援線上 2P）**：
+  - 新增 7 款遊戲：**經典俄羅斯方塊 (Tetris)**（`raceRooms` 120s）、**點格棋 (Dots and Boxes)**（`boardRooms` `4x4`/`5x5`）、**暗棋／象棋翻翻棋 (Banqi)**（`boardRooms` `standard`）、**麻將接龍 (Mahjong Solitaire)**（微軟經典單機）、**鋤大 D／大老二 (Big Two)**（四人 AI 單機）、**泡泡龍 (Bubble Shooter)**（MSN 經典單機）、**珠璣妙算／猜密碼 (Mastermind)**（`raceRooms` 120s）。
+  - 全面落實 **零位移發光特效**（禁止 hover/active/match 移動元件）、**連連看 60 款高辨識圖示＋外框色＋幾何角標**，以及全遊戲 **`100dvh` 零捲動行動版面＋`LandscapeHintBar`**。
+- **共用房間擴充與安全加固（沿用零扣費 `classic-game-hub-7fa8f` Spark 專案）**：
+  - `boardRooms` 擴充至 7 款遊戲：新增 `isValidBoardStateFormat` 逐遊戲正則格式驗證（更新與建立皆套用）、`boardState`/`stateAfter`/`payload` `trim()` 非空白檢查、`dotsboxes` `5x5` 最少勝利回合修正為 `36`、和棋提議僅開放 `checkers`/`connect4`/`banqi`/`tictactoe(classic)`/`dotsboxes(4x4)`，並於全部 5 個回合制房間集合補上 20 秒 `pending_outcome` 棄置作廢退路（`BanqiOnlineView` / `DotsBoxesOnlineView` 已接出按鈕）。
+  - `battleshipRooms`：補上 `hit == true || sunkShip == ''` 不變量，並將公開格式收緊為單行 `{"fleet":[...],"salt":"<24-hex>"}`。
+  - `raceRooms` 擴充至 4 款遊戲（新增 Tetris / Mastermind）：修正 **1-indexed `moveIndex` (`1..300`)**、加入 `validRaceScoreDelta` 分遊戲單步分數上限（Mastermind `<= 3000`、Tetris `<= 12000`、Hexic/Gem Swap `<= 25000`）、將 `lastSentAtRef`/`lastLockSentAtRef` 移至 `await` 後的 `finally`、將 Tetris 鎖塊移出 React `setState` updater（改用 `stateRef`），並加入 1500ms 逾時結算重試。
+  - `llkRooms`：補上 `iconId.trim().size() >= 1`，並同步更新 `firebase-blueprint.json`（`LlkClear.iconId` 與 `BoardRoom.boardState` `minLength: 1`）。
+- **獨立安全審查（R8→R9）與發布**：
+  - `firebase-rules-auditor` R8 (`3/5`) → **R9 (`4/5`，0 Critical / 0 Major / 0 Moderate，僅 5 項 Minor 建議)**。
+  - 已發布並驗證啟用 ruleset：**`projects/classic-game-hub-7fa8f/rulesets/8f447629-1799-49c9-94a4-8d246255c309`**（`2026-12-29T06:10:51.577001Z`，`157,759` bytes）。
+- **Prototype 休閒親友賽聲明**：俄羅斯方塊（未來 7-bag 方塊序列）、暗棋（未翻開棋子位置）與珠璣妙算（每回合密碼）與其他種子對戰一樣會將 `seed` 公開給同房玩家以供用戶端重播驗證，**僅適合親友休閒同樂**；公開配對或排名賽前必須將種子與仲裁邏輯遷移至可信後端。

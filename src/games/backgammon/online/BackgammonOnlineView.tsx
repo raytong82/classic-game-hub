@@ -212,12 +212,12 @@ export function BackgammonOnlineView({ language, muted }: { language: Language; 
                 </button>
               ))}
             </div>
-            <button type="button" disabled={busy} onClick={() => { void handleCreate(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-b-4 border-amber-950 bg-amber-800 px-4 py-2 text-xs font-black text-white disabled:opacity-50"><Wifi className="h-4 w-4" />{zh ? '開房對戰' : 'Create Room'}</button>
+            <button type="button" disabled={busy} onClick={() => { void handleCreate(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-2 border-amber-950 bg-amber-800 px-4 py-2 text-xs font-black text-white active:brightness-95 disabled:opacity-50"><Wifi className="h-4 w-4" />{zh ? '開房對戰' : 'Create Room'}</button>
           </section>
           <section className="flex flex-col gap-3 rounded-2xl border-2 border-emerald-200 bg-white p-4 shadow-sm">
             <div className="flex items-center gap-2 text-emerald-800"><Users className="h-4 w-4" /><h3 className="text-sm font-black">{zh ? '輸入房號加入' : 'Join by Code'}</h3></div>
             <input type="text" value={joinCode} onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))} placeholder="AB3K9Q" maxLength={6} className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2 text-center font-mono text-xl font-black tracking-[0.3em] uppercase" />
-            <button type="button" disabled={busy || joinCode.length !== 6} onClick={() => { void handleJoin(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"><Users className="h-4 w-4" />{zh ? '加入對戰' : 'Join Match'}</button>
+            <button type="button" disabled={busy || joinCode.length !== 6} onClick={() => { void handleJoin(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white active:brightness-95 disabled:opacity-50"><Users className="h-4 w-4" />{zh ? '加入對戰' : 'Join Match'}</button>
           </section>
         </div>
       ) : null}
@@ -233,54 +233,59 @@ export function BackgammonOnlineView({ language, muted }: { language: Language; 
       ) : null}
 
       {user && room && room.status !== 'waiting' && currentState && myPlayer ? (
-        <div className="flex flex-col gap-3">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          <section className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-amber-200 bg-white px-2.5 py-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black">{room.roomCode}</span>
               <span className="font-extrabold">{myPlayer === 1 ? (zh ? '白方 P1' : 'White P1') : zh ? '黑方 P2' : 'Black P2'}</span>
               <span className={`rounded-lg px-2 py-0.5 font-extrabold ${isMyTurn ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
                 {room.status === 'completed' ? (room.winner === 'void' ? (zh ? '作廢' : 'Voided') : room.winner === user.uid ? (zh ? '你獲勝！' : 'You Won!') : zh ? '對手獲勝' : 'Opponent Won') : isMyTurn ? (zh ? '輪到你！' : 'Your Turn!') : zh ? '對手回合…' : 'Opponent…'}
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               <button type="button" disabled={stepsTaken.length === 0 || !isMyTurn} onClick={() => { setStepsTaken((p) => p.slice(0, -1)); setSelectedFrom(null); }} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 font-extrabold disabled:opacity-40"><Undo2 className="h-3.5 w-3.5" />{zh ? '退步' : 'Undo'}</button>
               <button type="button" disabled={!turnComplete || busy || liveVerifyPending} onClick={() => { void handleCommit(); }} className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-black text-white disabled:opacity-40 ${turnComplete ? 'tool-ready-amber bg-emerald-600' : 'bg-slate-400'}`}><Check className="h-3.5 w-3.5" />{zh ? '送出回合' : 'Submit'}</button>
-              {room.status === 'active' || room.status === 'pending_outcome' ? <button type="button" onClick={() => { void resignBoardRoom(user, room); }} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 font-extrabold text-rose-700"><Flag className="h-3.5 w-3.5" />{zh ? '認輸' : 'Resign'}</button> : null}
-              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-slate-100 px-2.5 py-1 font-extrabold text-slate-700">{zh ? '離開' : 'Leave'}</button>
+              {room.status === 'active' || room.status === 'pending_outcome' ? <button type="button" onClick={() => { void resignBoardRoom(user, room); }} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2 py-1 font-extrabold text-rose-700"><Flag className="h-3.5 w-3.5" />{zh ? '認輸' : 'Resign'}</button> : null}
+              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-slate-100 px-2 py-1 font-extrabold text-slate-700">{zh ? '離開' : 'Leave'}</button>
             </div>
           </section>
 
-          <BackgammonBoard
-            state={currentState}
-            dice={remainingDice}
-            activePlayer={activePlayer}
-            selectedFrom={selectedFrom}
-            selectableFroms={selectableFroms}
-            validTargets={validTargets}
-            disabled={!isMyTurn || busy || liveVerifyPending}
-            zh={zh}
-            onSelectPoint={(pt) => {
-              if (!isMyTurn) return;
-              if (selectedFrom !== null && validTargets.has(pt)) {
-                const st = nextSteps.find((s) => s.from === selectedFrom && s.to === pt);
-                if (st) { setStepsTaken((p) => [...p, st]); setSelectedFrom(null); playSelect(muted); return; }
-              }
-              if (selectableFroms.has(pt)) { setSelectedFrom((prev) => (prev === pt ? null : pt)); playSelect(muted); }
-              else setSelectedFrom(null);
-            }}
-            onBearOff={() => {
-              if (selectedFrom === null) return;
-              const st = nextSteps.find((s) => s.from === selectedFrom && s.to === 24);
-              if (st) { setStepsTaken((p) => [...p, st]); setSelectedFrom(null); playSelect(muted); }
-            }}
-          />
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+            <BackgammonBoard
+              state={currentState}
+              dice={remainingDice}
+              activePlayer={activePlayer}
+              selectedFrom={selectedFrom}
+              selectableFroms={selectableFroms}
+              validTargets={validTargets}
+              disabled={!isMyTurn || busy || liveVerifyPending}
+              zh={zh}
+              halfHeight={132}
+              onSelectPoint={(pt) => {
+                if (!isMyTurn) return;
+                if (selectedFrom !== null && validTargets.has(pt)) {
+                  const st = nextSteps.find((s) => s.from === selectedFrom && s.to === pt);
+                  if (st) { setStepsTaken((p) => [...p, st]); setSelectedFrom(null); playSelect(muted); return; }
+                }
+                if (selectableFroms.has(pt)) { setSelectedFrom((prev) => (prev === pt ? null : pt)); playSelect(muted); }
+                else setSelectedFrom(null);
+              }}
+              onBearOff={() => {
+                if (selectedFrom === null) return;
+                const st = nextSteps.find((s) => s.from === selectedFrom && s.to === 24);
+                if (st) { setStepsTaken((p) => [...p, st]); setSelectedFrom(null); playSelect(muted); }
+              }}
+            />
 
-          {room.status === 'completed' ? (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-2 text-sm font-black text-amber-950">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span>{room.winner === 'void' ? (zh ? '對局作廢' : 'Voided') : room.winner === user.uid ? (zh ? '恭喜獲勝！' : 'You Won!') : zh ? '對手獲勝' : 'Opponent Won'}</span>
-            </div>
-          ) : null}
+            {room.status === 'completed' ? (
+              <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+                <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-4 py-2 text-sm font-black text-amber-950 shadow-lg backdrop-blur-sm">
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <span>{room.winner === 'void' ? (zh ? '對局作廢' : 'Voided') : room.winner === user.uid ? (zh ? '恭喜獲勝！' : 'You Won!') : zh ? '對手獲勝' : 'Opponent Won'}</span>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

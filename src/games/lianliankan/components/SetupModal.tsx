@@ -334,7 +334,7 @@ export function SetupModal({
           <button
             type="button"
             onClick={() => onStart(draft)}
-            className="inline-flex items-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-6 py-2.5 text-sm font-extrabold text-white shadow hover:bg-sky-400 active:translate-y-0.5 active:border-b-2 sm:text-base"
+            className="inline-flex items-center gap-2 rounded-2xl border-2 border-sky-700 bg-sky-500 px-6 py-2.5 text-sm font-extrabold text-white shadow hover:bg-sky-400 active:brightness-95 sm:text-base"
           >
             <Play className="h-4 w-4 fill-current" />
             {t('setupStart', language)}

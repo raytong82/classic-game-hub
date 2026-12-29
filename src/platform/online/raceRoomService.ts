@@ -20,7 +20,7 @@ import {
   sanitizeNickname,
 } from './roomCode';
 
-export type RaceGameType = 'hexic' | 'gemswap';
+export type RaceGameType = 'hexic' | 'gemswap' | 'tetris' | 'mastermind';
 export type RaceDifficulty = 'easy' | 'normal' | 'hard';
 export type RaceRoomStatus = 'waiting' | 'playing' | 'pending_outcome' | 'completed';
 export type RaceEndReason = '' | 'timeout' | 'resignation' | 'disputed';

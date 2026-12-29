@@ -23,6 +23,7 @@ import {
   type OthelloRoomDoc,
   type OthelloSidePref,
 } from '../../../platform/online/othelloService';
+import { useContainerSize } from '../../../platform/layout/useContainerSize';
 import {
   buildInviteUrl,
   decodeOthelloBoard,
@@ -67,6 +68,8 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
   const liveVerifiedTurnRef = useRef<number>(-1);
   const autoPassKeyRef = useRef<string | null>(null);
   const celebratedRef = useRef<string | null>(null);
+  const { ref: boardAreaRef, size: boardAreaSize } = useContainerSize<HTMLDivElement>(340, 340);
+  const boardSide = Math.max(200, Math.min(460, boardAreaSize.width - 12, boardAreaSize.height - 12));
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -480,11 +483,13 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
       : '';
 
   return (
-    <div className="flex flex-col gap-3">
-      <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
+      <div className="shrink-0">
+        <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
+      </div>
 
       {errorMsg ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">
           <span>{errorMsg}</span>
           {verifyFailed && room?.status === 'pending_outcome' && room.pendingClaimBy !== user?.uid ? (
             <button
@@ -505,8 +510,8 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
 
       {/* Lobby */}
       {user && !activeRoomCode ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-emerald-200 bg-white p-4 shadow-sm">
+        <div className="grid shrink-0 gap-2.5 sm:grid-cols-2">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-emerald-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-emerald-800">
               <Plus className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '建立黑白棋房間' : 'Create Othello Room'}</h3>
@@ -517,7 +522,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                   key={p}
                   type="button"
                   onClick={() => setSidePref(p)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-extrabold ${
+                  className={`rounded-xl px-2.5 py-1 text-xs font-extrabold ${
                     sidePref === p ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
                   }`}
                 >
@@ -535,14 +540,14 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
               onClick={() => {
                 void handleCreate();
               }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-emerald-800 bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-800 bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50"
             >
               <Wifi className="h-4 w-4" />
               {zh ? '產生 6 碼房號並開房' : 'Create Room'}
             </button>
           </section>
 
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-sky-200 bg-white p-4 shadow-sm">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-sky-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-sky-700">
               <Users className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '輸入房號加入' : 'Join by Room Code'}</h3>
@@ -553,7 +558,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
               onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
               placeholder="AB3K9Q"
               maxLength={6}
-              className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2 text-center font-mono text-xl font-black tracking-[0.3em] uppercase outline-none focus:border-sky-500"
+              className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-1.5 text-center font-mono text-xl font-black tracking-[0.3em] uppercase outline-none focus:border-sky-500"
             />
             <button
               type="button"
@@ -561,7 +566,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
               onClick={() => {
                 void handleJoin();
               }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-sky-700 bg-sky-500 px-4 py-2 text-xs font-black text-white hover:bg-sky-400 disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-sky-700 bg-sky-500 px-4 py-2 text-xs font-black text-white hover:bg-sky-400 disabled:opacity-50"
             >
               <Users className="h-4 w-4" />
               {zh ? '加入對弈' : 'Join Match'}
@@ -572,7 +577,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
 
       {/* Waiting Room */}
       {user && room?.status === 'waiting' ? (
-        <section className="flex flex-col items-center gap-3 rounded-2xl border-2 border-emerald-300 bg-white p-6 text-center shadow-sm">
+        <section className="flex shrink-0 flex-col items-center gap-3 rounded-2xl border-2 border-emerald-300 bg-white p-5 text-center shadow-sm">
           <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">
             {zh ? '等待對手加入…' : 'Waiting for opponent…'}
           </span>
@@ -605,10 +610,10 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
 
       {/* Active / Pending / Completed Board */}
       {user && room && room.status !== 'waiting' && board ? (
-        <div className="flex flex-col gap-3">
-          <section className="rounded-2xl border border-emerald-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <section className="shrink-0 rounded-2xl border border-emerald-200 bg-white p-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black text-slate-800">
                   {room.roomCode}
                 </span>
@@ -640,7 +645,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 {needsPass ? (
                   <button
                     type="button"
@@ -652,7 +657,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                       });
                     }}
                     className={[
-                      'relative inline-flex items-center gap-1 rounded-xl border-2 border-amber-600 bg-amber-500 px-2.5 py-1 font-extrabold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45',
+                      'relative inline-flex items-center gap-1 rounded-xl border-2 border-amber-600 bg-amber-500 px-2 py-1 font-extrabold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45',
                       !(liveVerifyPending || busy) ? 'tool-ready-amber' : '',
                     ].join(' ')}
                   >
@@ -663,7 +668,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                           className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
                         />
                         <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5" aria-hidden="true">
-                          <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-ping" />
+                          <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-pulse" />
                           <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-500" />
                         </span>
                       </>
@@ -681,7 +686,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                         setErrorMsg(err instanceof Error ? err.message : String(err));
                       });
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900 transition hover:bg-amber-200"
+                    className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-100 px-2 py-1 font-extrabold text-amber-900 transition hover:bg-amber-200"
                   >
                     <Handshake className="h-3.5 w-3.5" />
                     {zh ? '提議和棋' : 'Offer Draw'}
@@ -695,7 +700,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                         setErrorMsg(err instanceof Error ? err.message : String(err));
                       });
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 font-extrabold text-rose-700 hover:bg-rose-100"
+                    className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2 py-1 font-extrabold text-rose-700 hover:bg-rose-100"
                   >
                     <Flag className="h-3.5 w-3.5" />
                     {zh ? '認輸' : 'Resign'}
@@ -706,7 +711,7 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
                   onClick={() => {
                     void leaveRoom();
                   }}
-                  className="rounded-xl bg-slate-100 px-2.5 py-1 font-extrabold text-slate-700 hover:bg-slate-200"
+                  className="rounded-xl bg-slate-100 px-2 py-1 font-extrabold text-slate-700 hover:bg-slate-200"
                 >
                   {zh ? '離開房間' : 'Leave'}
                 </button>
@@ -714,26 +719,26 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
             </div>
 
             {/* Disc Bar */}
-            <div className="mt-2.5 flex items-center gap-2 text-xs font-black sm:text-sm">
+            <div className="mt-1.5 flex items-center gap-2 text-xs font-black">
               <span className="inline-flex items-center gap-1 text-slate-900">
-                <span className="h-3.5 w-3.5 rounded-full bg-slate-900" />
+                <span className="h-3 w-3 rounded-full bg-slate-900" />
                 <span>{room.blackCount}</span>
               </span>
-              <div className="flex h-3 flex-1 overflow-hidden rounded-full border border-slate-300 bg-white shadow-inner">
+              <div className="flex h-2.5 flex-1 overflow-hidden rounded-full border border-slate-300 bg-white shadow-inner">
                 <div className="h-full bg-slate-900 transition-[width] duration-300" style={{ width: `${blackPct}%` }} />
               </div>
               <span className="inline-flex items-center gap-1 text-slate-700">
                 <span>{room.whiteCount}</span>
-                <span className="h-3.5 w-3.5 rounded-full border border-slate-400 bg-white" />
+                <span className="h-3 w-3 rounded-full border border-slate-400 bg-white" />
               </span>
             </div>
           </section>
 
           {room.status === 'active' && room.drawOfferBy !== '' && room.drawOfferBy !== user.uid ? (
-            <div className="tool-ready-amber flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-2 text-xs font-extrabold text-amber-950">
+            <div className="tool-ready-amber flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-950">
               <span className="inline-flex items-center gap-1.5">
                 <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80 motion-safe:animate-ping" />
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80 motion-safe:animate-pulse" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
                 </span>
                 {zh ? '對手提議和棋，是否同意？' : 'Opponent offered a draw.'}
@@ -770,78 +775,88 @@ export function OthelloOnlineView({ language, muted }: OthelloOnlineViewProps) {
             </div>
           ) : null}
 
-          <div className="relative mx-auto w-full max-w-[460px] rounded-3xl border-4 border-emerald-900 bg-emerald-900 p-2 shadow-xl sm:p-3">
+          <div
+            ref={boardAreaRef}
+            className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
+          >
             <div
-              className="grid aspect-square gap-[2px] bg-emerald-950/60"
-              style={{ gridTemplateColumns: `repeat(${OTHELLO_SIZE}, minmax(0, 1fr))` }}
-              role="grid"
-              aria-label={zh ? '黑白棋線上棋盤' : 'Online Othello board'}
+              className="relative rounded-3xl border-4 border-emerald-900 bg-emerald-900 p-2 shadow-xl sm:p-2.5"
+              style={{ width: boardSide, height: boardSide }}
             >
-              {board.map((row, r) =>
-                row.map((cell, c) => {
-                  const key = `${r},${c}`;
-                  const isValid = isMyTurn && !busy && !liveVerifyPending && validSet.has(key);
-                  const isLast = !room.lastMovePassed && room.lastMoveRow === r && room.lastMoveCol === c;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      disabled={!isValid}
-                      onClick={() => {
-                        void handleCellClick(r, c);
-                      }}
-                      aria-label={`${zh ? '格子' : 'Cell'} (${r + 1}, ${c + 1})`}
-                      className="relative flex aspect-square items-center justify-center bg-emerald-600 transition hover:bg-emerald-500 disabled:hover:bg-emerald-600"
-                    >
-                      {cell !== 0 ? (
-                        <span
-                          className={`flex h-[82%] w-[82%] items-center justify-center rounded-full shadow-md ${
-                            cell === 1
-                              ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
-                              : 'border border-slate-300 bg-gradient-to-br from-white via-slate-50 to-slate-200'
-                          }`}
-                        >
-                          {isLast ? <span className="h-2 w-2 rounded-full bg-rose-500" /> : null}
-                        </span>
-                      ) : isValid ? (
-                        <span className="h-[28%] w-[28%] rounded-full bg-amber-200/80" />
-                      ) : null}
-                    </button>
-                  );
-                }),
-              )}
+              <div
+                className="grid h-full w-full gap-[2px] bg-emerald-950/60"
+                style={{ gridTemplateColumns: `repeat(${OTHELLO_SIZE}, minmax(0, 1fr))` }}
+                role="grid"
+                aria-label={zh ? '黑白棋線上棋盤' : 'Online Othello board'}
+              >
+                {board.map((row, r) =>
+                  row.map((cell, c) => {
+                    const key = `${r},${c}`;
+                    const isValid = isMyTurn && !busy && !liveVerifyPending && validSet.has(key);
+                    const isLast = !room.lastMovePassed && room.lastMoveRow === r && room.lastMoveCol === c;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={!isValid}
+                        onClick={() => {
+                          void handleCellClick(r, c);
+                        }}
+                        aria-label={`${zh ? '格子' : 'Cell'} (${r + 1}, ${c + 1})`}
+                        className="relative flex aspect-square items-center justify-center bg-emerald-600 transition hover:bg-emerald-500 disabled:hover:bg-emerald-600"
+                      >
+                        {cell !== 0 ? (
+                          <span
+                            className={`flex h-[82%] w-[82%] items-center justify-center rounded-full shadow-md ${
+                              cell === 1
+                                ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
+                                : 'border border-slate-300 bg-gradient-to-br from-white via-slate-50 to-slate-200'
+                            }`}
+                          >
+                            {isLast ? <span className="h-2 w-2 rounded-full bg-rose-500" /> : null}
+                          </span>
+                        ) : isValid ? (
+                          <span className="h-[28%] w-[28%] rounded-full bg-amber-200/80" />
+                        ) : null}
+                      </button>
+                    );
+                  }),
+                )}
+              </div>
+
+              {passToast ? (
+                <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-600 px-4 py-1 text-xs font-extrabold text-white shadow-lg">
+                  {passToast}
+                </div>
+              ) : null}
             </div>
 
-            {passToast ? (
-              <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-600 px-4 py-1 text-xs font-extrabold text-white shadow-lg">
-                {passToast}
+            {room.status === 'completed' ? (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3">
+                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                  <Trophy className={`h-5 w-5 ${room.winner === user.uid ? 'text-amber-500' : 'text-slate-400'}`} />
+                  <span className="text-base font-black text-amber-950">
+                    {room.endReason === 'disputed' || room.winner === 'void'
+                      ? zh ? `對局已作廢（紀錄異常）(${room.blackCount} : ${room.whiteCount})` : `Match Voided (${room.blackCount} : ${room.whiteCount})`
+                      : room.winner === 'draw'
+                        ? zh ? `平手！(${room.blackCount} : ${room.whiteCount})` : `Draw! (${room.blackCount} : ${room.whiteCount})`
+                        : room.winner === user.uid
+                          ? zh ? `你獲勝了！(${room.blackCount} : ${room.whiteCount})` : `You Won! (${room.blackCount} : ${room.whiteCount})`
+                          : zh ? `對手獲勝 (${room.blackCount} : ${room.whiteCount})` : `Opponent Won (${room.blackCount} : ${room.whiteCount})`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void leaveRoom();
+                    }}
+                    className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-black text-white hover:bg-emerald-500"
+                  >
+                    {zh ? '回連線大廳' : 'Back to Lobby'}
+                  </button>
+                </div>
               </div>
             ) : null}
           </div>
-
-          {room.status === 'completed' ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-              <Trophy className={`h-5 w-5 ${room.winner === user.uid ? 'text-amber-500' : 'text-slate-400'}`} />
-              <span className="text-base font-black text-amber-950">
-                {room.endReason === 'disputed' || room.winner === 'void'
-                  ? zh ? `對局已作廢（紀錄異常）(${room.blackCount} : ${room.whiteCount})` : `Match Voided (${room.blackCount} : ${room.whiteCount})`
-                  : room.winner === 'draw'
-                    ? zh ? `平手！(${room.blackCount} : ${room.whiteCount})` : `Draw! (${room.blackCount} : ${room.whiteCount})`
-                    : room.winner === user.uid
-                      ? zh ? `你獲勝了！(${room.blackCount} : ${room.whiteCount})` : `You Won! (${room.blackCount} : ${room.whiteCount})`
-                      : zh ? `對手獲勝 (${room.blackCount} : ${room.whiteCount})` : `Opponent Won (${room.blackCount} : ${room.whiteCount})`}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  void leaveRoom();
-                }}
-                className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-black text-white hover:bg-emerald-500"
-              >
-                {zh ? '回連線大廳' : 'Back to Lobby'}
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : null}
     </div>

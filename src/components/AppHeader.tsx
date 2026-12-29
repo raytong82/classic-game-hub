@@ -41,14 +41,18 @@ export function AppHeader({
   onInstallApp,
 }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-sky-700/25 bg-gradient-to-r from-sky-600 via-sky-500 to-cyan-600 text-white shadow-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
+    <header className="sticky top-0 z-30 shrink-0 border-b border-sky-700/25 bg-gradient-to-r from-sky-600 via-sky-500 to-cyan-600 text-white shadow-md">
+      <div
+        className={`mx-auto flex max-w-6xl items-center justify-between gap-2 px-2.5 sm:px-5 ${
+          activeGameTitle ? 'h-11 sm:h-12' : 'h-14'
+        }`}
+      >
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {activeGameTitle ? (
             <button
               type="button"
               onClick={onGoHome}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1.5 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25 active:scale-95"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white/15 px-2 py-1 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25 active:brightness-95 sm:px-2.5 sm:py-1.5 sm:text-sm"
               aria-label={t('backToLobby', language)}
             >
               <ArrowLeft className="h-4 w-4" />
@@ -61,16 +65,22 @@ export function AppHeader({
             onClick={onGoHome}
             className="flex min-w-0 items-center gap-2 text-left transition hover:opacity-95 sm:gap-2.5"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/20 shadow-inner ring-1 ring-white/30 sm:h-9 sm:w-9">
+            <span
+              className={`flex shrink-0 items-center justify-center rounded-xl bg-white/20 shadow-inner ring-1 ring-white/30 ${
+                activeGameTitle ? 'h-7 w-7 sm:h-8 sm:w-8' : 'h-8 w-8 sm:h-9 sm:w-9'
+              }`}
+            >
               <Gamepad2 className="h-4 w-4 text-amber-200 sm:h-5 sm:w-5" />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-extrabold tracking-wide sm:text-base">
                 {activeGameTitle ?? t('appName', language)}
               </span>
-              <span className="hidden truncate text-[11px] font-medium text-sky-100 sm:block">
-                {activeGameTitle ? t('appName', language) : t('appTagline', language)}
-              </span>
+              {!activeGameTitle ? (
+                <span className="hidden truncate text-[11px] font-medium text-sky-100 sm:block">
+                  {t('appTagline', language)}
+                </span>
+              ) : null}
             </span>
           </button>
         </div>
@@ -98,7 +108,7 @@ export function AppHeader({
             <button
               type="button"
               onClick={onInstallApp}
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-2 py-1.5 text-xs font-extrabold text-emerald-950 shadow-sm transition hover:bg-emerald-300 active:scale-95"
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-2 py-1 text-xs font-extrabold text-emerald-950 shadow-sm transition hover:bg-emerald-300 active:brightness-95"
               aria-label={t('installApp', language)}
             >
               <Download className="h-3.5 w-3.5" />
@@ -109,7 +119,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={onToggleMute}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2 py-1.5 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25 active:scale-95 sm:px-2.5 sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2 py-1 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25 active:brightness-95 sm:px-2.5 sm:py-1.5 sm:text-sm"
             aria-label={muted ? t('soundOff', language) : t('soundOn', language)}
             title={muted ? t('soundOff', language) : t('soundOn', language)}
           >
@@ -122,7 +132,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={onToggleLanguage}
-            className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2 py-1.5 text-xs font-extrabold text-sky-950 shadow-sm transition hover:bg-amber-300 active:scale-95 sm:px-2.5 sm:text-sm"
+            className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2 py-1 text-xs font-extrabold text-sky-950 shadow-sm transition hover:bg-amber-300 active:brightness-95 sm:px-2.5 sm:py-1.5 sm:text-sm"
             aria-label={t('languageLabel', language)}
           >
             <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4" />

@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import {
   ArrowLeftRight,
   Heart,
+  HelpCircle,
   Lightbulb,
   Palette,
   RotateCcw,
@@ -21,6 +22,7 @@ import {
 } from '../../platform/audio';
 import { PlayingCard } from '../../platform/cards/PlayingCard';
 import type { PlayingCardData } from '../../platform/cards/deck';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import type { GameShellProps } from '../../platform/types';
 import {
   ALL_SEATS,
@@ -91,7 +93,9 @@ export function HeartsGame({ language, muted }: GameShellProps) {
 
   const [hintIds, setHintIds] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
+  const [showRules, setShowRules] = useState<boolean>(false);
   const [records, setRecords] = useState<HeartsRecords>(() => readHeartsRecords());
+  const handSize = useContainerSize<HTMLDivElement>(340, 96);
 
   const timersRef = useRef<number[]>([]);
   const toastTimerRef = useRef<number | null>(null);
@@ -391,116 +395,152 @@ export function HeartsGame({ language, muted }: GameShellProps) {
   }, [trick]);
 
   const gameWinner = phase === 'game_over' ? findHeartsWinner(totalScores) : null;
+  const handCount = hands[0].length;
+  const handAvailW = Math.max(260, handSize.width - 12);
+  const handCardW = Math.min(64, Math.max(38, Math.floor(handAvailW / Math.max(6, Math.min(handCount || 1, 9)))));
+  const handCardH = Math.min(90, Math.round(handCardW * 1.4));
+  const handStep = handCount > 1 ? Math.min(handCardW + 4, (handAvailW - handCardW) / (handCount - 1)) : handCardW;
+  const handMarginLeft = Math.min(4, Math.floor(handStep - handCardW));
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-6 sm:py-6">
-      {/* Top Controls Bar */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200/80 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {([50, 100] as HeartsTargetScore[]).map((pts) => (
+    <main className="mx-auto flex h-full w-full max-w-5xl flex-col gap-1.5 overflow-hidden px-1.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      {/* Compact Combined Controls + Status Bar */}
+      <section className="shrink-0 rounded-2xl border border-emerald-200/80 bg-white/95 px-2.5 py-1.5 shadow-sm sm:px-3 sm:py-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            {([50, 100] as HeartsTargetScore[]).map((pts) => (
+              <button
+                key={pts}
+                type="button"
+                onClick={() => startRound(1, true, pts, difficulty)}
+                className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:text-xs ${
+                  targetScore === pts
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-700 hover:bg-emerald-50'
+                }`}
+              >
+                {pts}
+              </button>
+            ))}
+            {(['easy', 'normal'] as HeartsDifficulty[]).map((diff) => (
+              <button
+                key={diff}
+                type="button"
+                onClick={() => startRound(1, true, targetScore, diff)}
+                className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:text-xs ${
+                  difficulty === diff
+                    ? 'bg-amber-500 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-700 hover:bg-amber-50'
+                }`}
+              >
+                {diff === 'easy' ? (zh ? '簡單' : 'Easy') : zh ? '普通' : 'Norm'}
+              </button>
+            ))}
             <button
-              key={pts}
               type="button"
-              onClick={() => startRound(1, true, pts, difficulty)}
-              className={`rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition ${
-                targetScore === pts
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-700 hover:bg-emerald-50'
+              onClick={() => setFourColor((v) => !v)}
+              aria-pressed={fourColor}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:text-xs ${
+                fourColor ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
-              {pts === 50 ? (zh ? '50 分速戰' : '50 pts') : zh ? '100 分經典' : '100 pts'}
+              <Palette className="h-3 w-3" />
+              {zh ? '四色' : '4C'}
             </button>
-          ))}
-          {(['easy', 'normal'] as HeartsDifficulty[]).map((diff) => (
+          </div>
+
+          <div className="flex items-center gap-1">
             <button
-              key={diff}
               type="button"
-              onClick={() => startRound(1, true, targetScore, diff)}
-              className={`rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition ${
-                difficulty === diff
-                  ? 'bg-amber-500 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-700 hover:bg-amber-50'
+              onClick={handleHint}
+              disabled={!(phase === 'passing' || (phase === 'playing' && turn === 0))}
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 hover:bg-amber-200 disabled:opacity-45 sm:text-xs"
+            >
+              <Lightbulb className="h-3 w-3" />
+              {zh ? '提示' : 'Hint'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRules((v) => !v)}
+              aria-label={zh ? '規則' : 'Rules'}
+              className="inline-flex items-center rounded-lg bg-slate-100 px-1.5 py-0.5 text-[11px] font-extrabold text-slate-700 hover:bg-slate-200 sm:text-xs"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRecords(true)}
+              className="inline-flex items-center gap-1 rounded-lg bg-sky-100 px-2 py-0.5 text-[11px] font-extrabold text-sky-900 hover:bg-sky-200 sm:text-xs"
+            >
+              <Trophy className="h-3 w-3" />
+              <span className="hidden sm:inline">{zh ? '紀錄' : 'Stats'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => startRound(1, true)}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-0.5 text-[11px] font-extrabold text-white hover:bg-slate-700 sm:text-xs"
+            >
+              <RotateCcw className="h-3 w-3" />
+              {zh ? '新局' : 'New'}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1 text-[11px] font-extrabold text-emerald-950">
+          <div className="flex items-center gap-1.5">
+            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-800">
+              {zh ? `第 ${round} 局` : `R${round}`}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">
+              <ArrowLeftRight className="h-3 w-3 text-emerald-600" />
+              {passDirLabel(passDir, zh)}
+            </span>
+            <span
+              className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 ${
+                heartsBroken ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-500'
               }`}
             >
-              {diff === 'easy' ? (zh ? '簡單 AI' : 'Easy') : zh ? '普通 AI' : 'Normal'}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setFourColor((v) => !v)}
-            aria-pressed={fourColor}
-            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition ${
-              fourColor ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <Palette className="h-3.5 w-3.5" />
-            {zh ? '四色' : '4-Color'}
-          </button>
+              <Heart className={`h-3 w-3 ${heartsBroken ? 'fill-rose-500 text-rose-600' : ''}`} />
+              {heartsBroken ? (zh ? '已破心' : 'Broken') : zh ? '未破' : 'Unbrk'}
+            </span>
+          </div>
+          <span className="text-slate-600">{zh ? `目標 ${targetScore}（低分勝）` : `Goal ${targetScore} (Low)`}</span>
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleHint}
-            disabled={!(phase === 'passing' || (phase === 'playing' && turn === 0))}
-            className="inline-flex items-center gap-1 rounded-xl bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 transition hover:bg-amber-200 disabled:opacity-45"
-          >
-            <Lightbulb className="h-3.5 w-3.5" />
-            {zh ? '提示' : 'Hint'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowRecords(true)}
-            className="inline-flex items-center gap-1 rounded-xl bg-sky-100 px-2.5 py-1.5 text-xs font-extrabold text-sky-900 transition hover:bg-sky-200"
-          >
-            <Trophy className="h-3.5 w-3.5" />
-            {zh ? '紀錄' : 'Stats'}
-          </button>
-          <button
-            type="button"
-            onClick={() => startRound(1, true)}
-            className="inline-flex items-center gap-1 rounded-xl bg-slate-800 px-2.5 py-1.5 text-xs font-extrabold text-white transition hover:bg-slate-700"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {zh ? '新局' : 'New'}
-          </button>
-        </div>
-      </div>
-
-      {/* Status Strip */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3 py-2 text-xs font-extrabold text-emerald-950">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-lg bg-white px-2 py-0.5 text-emerald-800 ring-1 ring-emerald-200">
-            {zh ? `第 ${round} 局` : `Round ${round}`}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-slate-700 ring-1 ring-slate-200">
-            <ArrowLeftRight className="h-3.5 w-3.5 text-emerald-600" />
-            {passDirLabel(passDir, zh)}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 ${
-              heartsBroken ? 'bg-rose-100 text-rose-800 ring-1 ring-rose-300' : 'bg-white/80 text-slate-500 ring-1 ring-slate-200'
-            }`}
-          >
-            <Heart className={`h-3.5 w-3.5 ${heartsBroken ? 'fill-rose-500 text-rose-600' : ''}`} />
-            {heartsBroken ? (zh ? '紅心已破' : 'Broken') : zh ? '未破心' : 'Unbroken'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 text-slate-700">
-          <span>{zh ? `目標 ${targetScore} 分（越低越好）` : `Target ${targetScore} (Low wins)`}</span>
-        </div>
-      </div>
+      </section>
 
       {/* Green Felt Table */}
-      <section className="relative overflow-hidden rounded-3xl border-4 border-emerald-900 bg-gradient-to-b from-emerald-700 via-emerald-800 to-teal-900 p-3 text-white shadow-xl sm:p-5">
+      <section className="relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden rounded-2xl border-[3px] border-emerald-900 bg-gradient-to-b from-emerald-700 via-emerald-800 to-teal-900 p-2 text-white shadow-xl sm:rounded-3xl sm:p-3">
         {toast ? (
-          <div className="mx-auto mb-2.5 w-fit max-w-full rounded-full bg-slate-900/90 px-4 py-1.5 text-center text-xs font-extrabold text-amber-200 shadow-lg ring-1 ring-amber-300/40">
+          <div
+            role="status"
+            className="animate-toast-in pointer-events-none absolute left-1/2 top-2 z-30 max-w-[92%] whitespace-nowrap rounded-full bg-slate-900/90 px-3.5 py-1 text-center text-xs font-extrabold text-amber-200 shadow-lg ring-1 ring-amber-300/40"
+          >
             {toast}
           </div>
         ) : null}
 
+        {showRules ? (
+          <div className="absolute inset-x-3 top-2 z-30 mx-auto max-w-md rounded-2xl border border-emerald-200 bg-white p-3 text-xs font-semibold text-slate-700 shadow-xl">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-emerald-900">{zh ? '紅心大戰規則' : 'Hearts Rules'}</strong>
+              <button
+                type="button"
+                onClick={() => setShowRules(false)}
+                className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700"
+              >
+                {zh ? '關閉' : 'Close'}
+              </button>
+            </div>
+            <p className="mt-1.5 leading-relaxed">
+              {zh
+                ? '避開紅心 (♥ 每張 1 分) 與黑桃 Q (♠Q = 13 分)；若獨攬全部 26 分則「豬羊變色」反讓其他三人各 +26 分！'
+                : 'Avoid Hearts (1 pt each) and Q♠ (13 pts). Take all 26 pts to Shoot the Moon (+26 to everyone else)!'}
+            </p>
+          </div>
+        ) : null}
+
         {/* North AI Seat */}
-        <div className="flex flex-col items-center">
+        <div className="flex shrink-0 flex-col items-center">
           <SeatBadge
             seat={2}
             zh={zh}
@@ -513,8 +553,7 @@ export function HeartsGame({ language, muted }: GameShellProps) {
         </div>
 
         {/* Middle Row: West AI — Trick Arena — East AI */}
-        <div className="my-3 grid grid-cols-[minmax(82px,1fr)_minmax(144px,220px)_minmax(82px,1fr)] items-center gap-1.5 sm:my-4 sm:grid-cols-[1fr_240px_1fr] sm:gap-4">
-          {/* West AI */}
+        <div className="my-1 grid min-h-0 flex-1 grid-cols-[minmax(76px,1fr)_minmax(136px,220px)_minmax(76px,1fr)] items-center gap-1.5 sm:grid-cols-[1fr_240px_1fr] sm:gap-4">
           <div className="flex justify-start sm:justify-center">
             <SeatBadge
               seat={1}
@@ -527,56 +566,42 @@ export function HeartsGame({ language, muted }: GameShellProps) {
             />
           </div>
 
-          {/* Center Trick Area */}
-          <div className="relative mx-auto flex h-44 w-full max-w-[240px] items-center justify-center rounded-2xl border border-dashed border-emerald-300/45 bg-emerald-950/35 p-2 sm:h-48">
-            {/* North played card */}
-            <div className="absolute left-1/2 top-1.5 h-[58px] w-[42px] -translate-x-1/2 sm:h-[74px] sm:w-[52px]">
-              {trickBySeat[2] ? (
-                <PlayingCard card={trickBySeat[2]} zh={zh} fourColor={fourColor} compact />
-              ) : null}
+          <div className="relative mx-auto flex h-full max-h-[196px] min-h-[132px] w-full max-w-[240px] items-center justify-center rounded-2xl border border-dashed border-emerald-300/45 bg-emerald-950/35 p-1.5">
+            <div className="absolute left-1/2 top-1 h-[54px] w-[38px] -translate-x-1/2 sm:h-[72px] sm:w-[50px]">
+              {trickBySeat[2] ? <PlayingCard card={trickBySeat[2]} zh={zh} fourColor={fourColor} compact /> : null}
             </div>
-            {/* West played card */}
-            <div className="absolute left-1.5 top-1/2 h-[58px] w-[42px] -translate-y-1/2 sm:left-4 sm:h-[74px] sm:w-[52px]">
-              {trickBySeat[1] ? (
-                <PlayingCard card={trickBySeat[1]} zh={zh} fourColor={fourColor} compact />
-              ) : null}
+            <div className="absolute left-1 top-1/2 h-[54px] w-[38px] -translate-y-1/2 sm:left-3 sm:h-[72px] sm:w-[50px]">
+              {trickBySeat[1] ? <PlayingCard card={trickBySeat[1]} zh={zh} fourColor={fourColor} compact /> : null}
             </div>
-            {/* East played card */}
-            <div className="absolute right-1.5 top-1/2 h-[58px] w-[42px] -translate-y-1/2 sm:right-4 sm:h-[74px] sm:w-[52px]">
-              {trickBySeat[3] ? (
-                <PlayingCard card={trickBySeat[3]} zh={zh} fourColor={fourColor} compact />
-              ) : null}
+            <div className="absolute right-1 top-1/2 h-[54px] w-[38px] -translate-y-1/2 sm:right-3 sm:h-[72px] sm:w-[50px]">
+              {trickBySeat[3] ? <PlayingCard card={trickBySeat[3]} zh={zh} fourColor={fourColor} compact /> : null}
             </div>
-            {/* South played card */}
-            <div className="absolute bottom-1.5 left-1/2 h-[58px] w-[42px] -translate-x-1/2 sm:h-[74px] sm:w-[52px]">
-              {trickBySeat[0] ? (
-                <PlayingCard card={trickBySeat[0]} zh={zh} fourColor={fourColor} compact />
-              ) : null}
+            <div className="absolute bottom-1 left-1/2 h-[54px] w-[38px] -translate-x-1/2 sm:h-[72px] sm:w-[50px]">
+              {trickBySeat[0] ? <PlayingCard card={trickBySeat[0]} zh={zh} fourColor={fourColor} compact /> : null}
             </div>
 
             {phase === 'passing' ? (
-              <div className="z-10 flex flex-col items-center gap-2 rounded-xl bg-emerald-950/85 px-3 py-2 text-center ring-1 ring-amber-300/50">
-                <p className="text-[11px] font-extrabold text-amber-200">
-                  {zh ? `請選 3 張牌${passDirLabel(passDir, true)}` : `Select 3 cards to pass`}
+              <div className="z-10 flex flex-col items-center gap-1.5 rounded-xl bg-emerald-950/90 px-2.5 py-2 text-center ring-1 ring-amber-300/50">
+                <p className="text-[10px] font-extrabold text-amber-200 sm:text-[11px]">
+                  {zh ? `選 3 張${passDirLabel(passDir, true)}` : 'Pick 3 to pass'}
                 </p>
                 <button
                   type="button"
                   onClick={handleConfirmPass}
                   disabled={selectedPassIds.length !== 3}
-                  className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-slate-950 shadow transition hover:bg-amber-300 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow hover:bg-amber-300 disabled:opacity-40"
                 >
-                  <Send className="h-3.5 w-3.5" />
+                  <Send className="h-3 w-3" />
                   {zh ? `傳牌 (${selectedPassIds.length}/3)` : `Pass (${selectedPassIds.length}/3)`}
                 </button>
               </div>
             ) : trick.length === 0 ? (
               <span className="text-[11px] font-bold text-emerald-200/70">
-                {zh ? `第 ${tricksCompleted + 1} / 13 墩` : `Trick ${tricksCompleted + 1}/13`}
+                {zh ? `第 ${tricksCompleted + 1}/13 墩` : `Trick ${tricksCompleted + 1}/13`}
               </span>
             ) : null}
           </div>
 
-          {/* East AI */}
           <div className="flex justify-end sm:justify-center">
             <SeatBadge
               seat={3}
@@ -590,66 +615,70 @@ export function HeartsGame({ language, muted }: GameShellProps) {
           </div>
         </div>
 
-        {/* Player Seat Header */}
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <SeatBadge
-            seat={0}
-            zh={zh}
-            active={phase === 'playing' && turn === 0}
-            wonTrick={trickWinner === 0}
-            roundPts={roundPoints[0]}
-            totalPts={totalScores[0]}
-            cardsLeft={hands[0].length}
-          />
-          <span className="text-[11px] font-bold text-emerald-100/90">
-            {phase === 'passing'
-              ? zh
-                ? `點選 3 張欲傳出的牌（已選 ${selectedPassIds.length}/3）`
-                : `Pick 3 cards to pass (${selectedPassIds.length}/3)`
-              : phase === 'playing' && turn === 0
+        {/* Player Seat Header + Single-Row Overlapping Fan Hand */}
+        <div className="flex shrink-0 flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <SeatBadge
+              seat={0}
+              zh={zh}
+              active={phase === 'playing' && turn === 0}
+              wonTrick={trickWinner === 0}
+              roundPts={roundPoints[0]}
+              totalPts={totalScores[0]}
+              cardsLeft={hands[0].length}
+            />
+            <span className="truncate text-[11px] font-bold text-emerald-100/90">
+              {phase === 'passing'
                 ? zh
-                  ? '輪到你出牌（亮色牌為可出）'
-                  : 'Your turn (lit cards are legal)'
-                : zh
-                  ? '等待對手出牌…'
-                  : 'Waiting for opponents…'}
-          </span>
-        </div>
+                  ? `點選 3 張 (${selectedPassIds.length}/3)`
+                  : `Pick 3 (${selectedPassIds.length}/3)`
+                : phase === 'playing' && turn === 0
+                  ? zh
+                    ? '輪到你出牌（亮色可出）'
+                    : 'Your turn (lit = legal)'
+                  : zh
+                    ? '等待對手…'
+                    : 'Waiting…'}
+            </span>
+          </div>
 
-        {/* Player Hand — wrapped readable grid on mobile, generous row on desktop */}
-        <div className="flex flex-wrap justify-center gap-1.5 rounded-2xl bg-emerald-950/35 p-2 sm:gap-2 sm:p-3">
-          {hands[0].map((card) => {
-            const isSelected = selectedPassIds.includes(card.id);
-            const isHinted = hintIds.includes(card.id);
-            const isReceived = receivedIds.includes(card.id);
-            const isIllegal = phase === 'playing' && turn === 0 && !playerLegalIds.has(card.id);
-            return (
-              <div
-                key={card.id}
-                className={`relative h-[74px] w-[52px] transition sm:h-[90px] sm:w-[64px] ${
-                  isSelected ? '-translate-y-1.5' : ''
-                }`}
-              >
-                <PlayingCard
-                  card={card}
-                  zh={zh}
-                  fourColor={fourColor}
-                  selected={isSelected}
-                  hinted={isHinted || isReceived}
-                  dimmed={isIllegal}
-                  compact
-                  onClick={() => handlePlayerCardClick(card)}
-                />
-              </div>
-            );
-          })}
+          <div
+            ref={handSize.ref}
+            className="flex items-center justify-center overflow-hidden rounded-2xl bg-emerald-950/35 px-1.5 py-2"
+            style={{ minHeight: handCardH + 16 }}
+          >
+            {hands[0].map((card, i) => {
+              const isSelected = selectedPassIds.includes(card.id);
+              const isHinted = hintIds.includes(card.id);
+              const isReceived = receivedIds.includes(card.id);
+              const isIllegal = phase === 'playing' && turn === 0 && !playerLegalIds.has(card.id);
+              return (
+                <div
+                  key={card.id}
+                  style={{
+                    width: handCardW,
+                    height: handCardH,
+                    marginLeft: i === 0 ? 0 : handMarginLeft,
+                    zIndex: isSelected ? 25 : i + 1,
+                    flexShrink: 0,
+                  }}
+                  className="relative"
+                >
+                  <PlayingCard
+                    card={card}
+                    zh={zh}
+                    fourColor={fourColor}
+                    selected={isSelected}
+                    hinted={isHinted || isReceived}
+                    dimmed={isIllegal}
+                    compact
+                    onClick={() => handlePlayerCardClick(card)}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
-
-        <p className="mt-2 text-center text-[11px] text-emerald-100/80">
-          {zh
-            ? '規則：避開紅心 (♥ 每張 1 分) 與黑桃 Q (♠Q = 13 分)；若獨攬全部 26 分則「豬羊變色」反讓其他三人各 +26 分！'
-            : 'Avoid Hearts (1 pt each) and Q♠ (13 pts). Take all 26 pts to Shoot the Moon (+26 to everyone else)!'}
-        </p>
       </section>
 
       {/* Round End / Game Over Modal */}
@@ -714,7 +743,7 @@ export function HeartsGame({ language, muted }: GameShellProps) {
                 <button
                   type="button"
                   onClick={() => startRound(round + 1, false)}
-                  className="rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-5 py-2 text-sm font-black text-white transition hover:bg-emerald-400"
+                  className="rounded-xl border-2 border-emerald-700 bg-emerald-500 px-5 py-2 text-sm font-black text-white transition hover:bg-emerald-400"
                 >
                   {zh ? '進入下一局' : 'Next Round'}
                 </button>
@@ -722,7 +751,7 @@ export function HeartsGame({ language, muted }: GameShellProps) {
                 <button
                   type="button"
                   onClick={() => startRound(1, true)}
-                  className="rounded-xl border-b-4 border-sky-700 bg-sky-500 px-5 py-2 text-sm font-black text-white transition hover:bg-sky-400"
+                  className="rounded-xl border-2 border-sky-700 bg-sky-500 px-5 py-2 text-sm font-black text-white transition hover:bg-sky-400"
                 >
                   {zh ? '再玩一局' : 'Play Again'}
                 </button>

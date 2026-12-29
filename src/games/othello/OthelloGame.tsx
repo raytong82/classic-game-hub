@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import confetti from 'canvas-confetti';
 import { Bot, Eye, Lightbulb, RotateCcw, Trophy, Undo2, Users, Wifi } from 'lucide-react';
 import { playGameOver, playHint, playSelect, playStageClear, unlockAudio } from '../../platform/audio';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 import {
@@ -57,6 +58,8 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
 
   const aiTimerRef = useRef<number | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
+  const { ref: boardAreaRef, size: boardAreaSize } = useContainerSize<HTMLDivElement>(340, 340);
+  const boardSide = Math.max(200, Math.min(460, boardAreaSize.width - 12, boardAreaSize.height - 12));
 
   const aiSide: Disc = playerSide === 1 ? 2 : 1;
   const isAiThinking = !onlineOpen && mode === 'ai' && !gameOver && turn === aiSide;
@@ -228,14 +231,14 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
         : zh ? '輪到白棋' : 'White Turn';
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-emerald-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      <section className="shrink-0 rounded-2xl border border-emerald-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => resetGame('ai', difficulty, playerSide)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-xs font-extrabold ${
                 !onlineOpen && mode === 'ai' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
@@ -245,7 +248,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
             <button
               type="button"
               onClick={() => resetGame('local2p', difficulty, playerSide)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-xs font-extrabold ${
                 !onlineOpen && mode === 'local2p' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
@@ -255,7 +258,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
             <button
               type="button"
               onClick={handleOpenOnline}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-xs font-extrabold ${
                 onlineOpen ? 'border-sky-600 bg-sky-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
               }`}
             >
@@ -269,7 +272,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                     key={d}
                     type="button"
                     onClick={() => resetGame('ai', d, playerSide)}
-                    className={`rounded-lg px-2 py-1 text-xs font-bold ${
+                    className={`rounded-lg px-2 py-0.5 text-xs font-bold ${
                       difficulty === d ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-600'
                     }`}
                   >
@@ -279,9 +282,9 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                 <button
                   type="button"
                   onClick={() => resetGame('ai', difficulty, playerSide === 1 ? 2 : 1)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-bold text-slate-700"
                 >
-                  <span className={`h-3 w-3 rounded-full border ${playerSide === 1 ? 'border-slate-900 bg-slate-900' : 'border-slate-400 bg-white'}`} />
+                  <span className={`h-2.5 w-2.5 rounded-full border ${playerSide === 1 ? 'border-slate-900 bg-slate-900' : 'border-slate-400 bg-white'}`} />
                   {playerSide === 1 ? (zh ? '執黑' : 'Black') : zh ? '執白' : 'White'}
                 </button>
               </>
@@ -290,14 +293,14 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
 
           {!onlineOpen && mode === 'ai' ? (
             <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-900">
-              <Trophy className="h-4 w-4 text-amber-500" />
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
               {zh ? `AI 勝場 ${totalAiWins}` : `AI Wins ${totalAiWins}`}
             </span>
           ) : null}
         </div>
 
         {offlineWarn ? (
-          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+          <div className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900">
             {zh
               ? '目前為離線狀態，無法使用線上雙人對戰；仍可離線玩人機與本機雙人模式！'
               : 'You are offline. Online 2P requires an internet connection — vs AI and Local 2P work offline.'}
@@ -307,25 +310,25 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
         {!onlineOpen ? (
           <>
             {/* Disc Score Bar */}
-            <div className="mt-2.5 flex items-center gap-2 text-xs font-black sm:text-sm">
+            <div className="mt-1.5 flex items-center gap-2 text-xs font-black">
               <span className="inline-flex items-center gap-1 text-slate-900">
-                <span className="h-3.5 w-3.5 rounded-full bg-slate-900" />
+                <span className="h-3 w-3 rounded-full bg-slate-900" />
                 <span data-testid="othello-black">{counts.black}</span>
               </span>
-              <div className="flex h-3 flex-1 overflow-hidden rounded-full border border-slate-300 bg-white shadow-inner">
+              <div className="flex h-2.5 flex-1 overflow-hidden rounded-full border border-slate-300 bg-white shadow-inner">
                 <div className="h-full bg-slate-900 transition-[width] duration-300" style={{ width: `${blackPct}%` }} />
               </div>
               <span className="inline-flex items-center gap-1 text-slate-700">
                 <span data-testid="othello-white">{counts.white}</span>
-                <span className="h-3.5 w-3.5 rounded-full border border-slate-400 bg-white" />
+                <span className="h-3 w-3 rounded-full border border-slate-400 bg-white" />
               </span>
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              <span className="text-sm font-black text-slate-800" data-testid="othello-status">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+              <span className="text-xs font-black text-slate-800 sm:text-sm" data-testid="othello-status">
                 {statusText}
               </span>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setShowGuides((v) => !v)}
@@ -334,7 +337,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                   }`}
                 >
                   <Eye className="h-3.5 w-3.5" />
-                  {zh ? '可落子提示' : 'Guides'}
+                  {zh ? '提示點' : 'Guides'}
                 </button>
                 <button
                   type="button"
@@ -343,7 +346,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                   onClick={handleHint}
                   disabled={gameOver || isAiThinking}
                   className={[
-                    'relative inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale-[40%]',
+                    'relative inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-extrabold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale-[40%]',
                     mode === 'local2p' && !gameOver && !isAiThinking
                       ? 'tool-ready-amber ring-1 ring-amber-300/80'
                       : '',
@@ -356,7 +359,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                         className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
                       />
                       <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5" aria-hidden="true">
-                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-ping" />
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-pulse" />
                         <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-500" />
                       </span>
                     </>
@@ -371,7 +374,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                   onClick={handleUndo}
                   disabled={history.length === 0}
                   className={[
-                    'relative inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale-[40%]',
+                    'relative inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale-[40%]',
                     mode === 'local2p' && history.length > 0
                       ? 'tool-ready-sky border-sky-300 bg-sky-50 text-sky-900 ring-1 ring-sky-300/80 hover:bg-sky-100'
                       : '',
@@ -384,7 +387,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                         className="tool-ready-sheen-layer pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
                       />
                       <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5" aria-hidden="true">
-                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-ping" />
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80 motion-safe:animate-pulse" />
                         <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-500" />
                       </span>
                     </>
@@ -395,7 +398,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                 <button
                   type="button"
                   onClick={() => resetGame()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800"
+                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-extrabold text-sky-800"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {zh ? '重開' : 'Restart'}
@@ -407,21 +410,29 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
       </section>
 
       {onlineOpen ? (
-        <Suspense
-          fallback={
-            <div className="rounded-2xl border border-sky-200 bg-white p-6 text-center text-xs font-bold text-sky-700">
-              {zh ? '載入線上對戰模組中…' : 'Loading online multiplayer…'}
-            </div>
-          }
-        >
-          <OthelloOnlineView language={language} muted={muted} />
-        </Suspense>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-sky-200 bg-white p-6 text-center text-xs font-bold text-sky-700">
+                {zh ? '載入線上對戰模組中…' : 'Loading online multiplayer…'}
+              </div>
+            }
+          >
+            <OthelloOnlineView language={language} muted={muted} />
+          </Suspense>
+        </div>
       ) : (
-        <>
+        <div
+          ref={boardAreaRef}
+          className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
+        >
           {/* 8x8 Board */}
-          <div className="relative mx-auto w-full max-w-[460px] rounded-3xl border-4 border-emerald-900 bg-emerald-900 p-2 shadow-xl sm:p-3">
+          <div
+            className="relative rounded-3xl border-4 border-emerald-900 bg-emerald-900 p-2 shadow-xl sm:p-2.5"
+            style={{ width: boardSide, height: boardSide }}
+          >
             <div
-              className="grid aspect-square gap-[2px] bg-emerald-950/60"
+              className="grid h-full w-full gap-[2px] bg-emerald-950/60"
               style={{ gridTemplateColumns: `repeat(${OTHELLO_SIZE}, minmax(0, 1fr))` }}
               role="grid"
               aria-label={zh ? '黑白棋棋盤' : 'Othello board'}
@@ -447,7 +458,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
                     >
                       {cell !== 0 ? (
                         <span
-                          className={`flex h-[82%] w-[82%] items-center justify-center rounded-full shadow-md transition-transform duration-150 ${
+                          className={`flex h-[82%] w-[82%] items-center justify-center rounded-full shadow-md ${
                             cell === 1
                               ? 'border border-slate-950 bg-gradient-to-br from-slate-600 via-slate-900 to-black'
                               : 'border border-slate-300 bg-gradient-to-br from-white via-slate-50 to-slate-200'
@@ -474,18 +485,20 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
           </div>
 
           {gameOver ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-              <span className="text-base font-black text-amber-950">{statusText}</span>
-              <button
-                type="button"
-                onClick={() => resetGame()}
-                className="rounded-xl border-b-2 border-emerald-800 bg-emerald-600 px-4 py-1.5 text-sm font-extrabold text-white"
-              >
-                {zh ? '再戰一局' : 'Play Again'}
-              </button>
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3">
+              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                <span className="text-base font-black text-amber-950">{statusText}</span>
+                <button
+                  type="button"
+                  onClick={() => resetGame()}
+                  className="rounded-xl border-2 border-emerald-800 bg-emerald-600 px-4 py-1.5 text-sm font-extrabold text-white"
+                >
+                  {zh ? '再戰一局' : 'Play Again'}
+                </button>
+              </div>
             </div>
           ) : null}
-        </>
+        </div>
       )}
     </main>
   );

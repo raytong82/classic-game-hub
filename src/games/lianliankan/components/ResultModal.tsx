@@ -122,7 +122,7 @@ export function ResultModal({
             <button
               type="button"
               onClick={onPrimaryAction}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-5 py-3 text-base font-extrabold text-white shadow hover:bg-sky-400 active:translate-y-0.5 active:border-b-2"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-sky-700 bg-sky-500 px-5 py-3 text-base font-extrabold text-white shadow hover:bg-sky-400 active:brightness-95"
             >
               {won && playMode === 'campaign' ? (
                 <>

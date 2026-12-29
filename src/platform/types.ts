@@ -26,7 +26,14 @@ export type GameId =
   | 'solitaire'
   | 'freecell'
   | 'spider'
-  | 'hearts';
+  | 'hearts'
+  | 'tetris'
+  | 'dotsboxes'
+  | 'banqi'
+  | 'mahjong'
+  | 'bigtwo'
+  | 'bubbleshooter'
+  | 'mastermind';
 
 export type GameCategory = 'puzzle' | 'board' | 'arcade' | 'card';
 

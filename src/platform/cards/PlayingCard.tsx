@@ -8,6 +8,7 @@ interface PlayingCardProps {
   hinted?: boolean;
   dimmed?: boolean;
   compact?: boolean;
+  micro?: boolean;
   className?: string;
   onClick?: () => void;
   onDoubleClick?: () => void;
@@ -32,6 +33,7 @@ export function PlayingCard({
   hinted = false,
   dimmed = false,
   compact = false,
+  micro = false,
   className = '',
   onClick,
   onDoubleClick,
@@ -45,11 +47,11 @@ export function PlayingCard({
         onClick={onClick}
         aria-label={zh ? '牌背' : 'Face-down card'}
         className={[
-          'relative flex h-full w-full select-none items-center justify-center overflow-hidden rounded-lg border-2 border-sky-900/60 bg-gradient-to-br from-sky-600 via-sky-500 to-indigo-600 shadow-sm',
+          'relative flex h-full w-full select-none items-center justify-center overflow-hidden rounded-md border-2 border-sky-900/60 bg-gradient-to-br from-sky-600 via-sky-500 to-indigo-600 shadow-sm sm:rounded-lg',
           className,
         ].join(' ')}
       >
-        <div className="h-[80%] w-[78%] rounded border border-dashed border-sky-100/75 bg-sky-700/35" />
+        <div className="h-[80%] w-[78%] rounded-[3px] border border-dashed border-sky-100/75 bg-sky-700/35 sm:rounded" />
       </button>
     );
   }
@@ -67,11 +69,11 @@ export function PlayingCard({
       aria-label={`${suitName(card.suit, zh)} ${label}`}
       aria-pressed={selected}
       className={[
-        'relative flex h-full w-full select-none flex-col justify-between overflow-hidden rounded-lg border bg-white text-left shadow-sm transition',
+        'relative flex h-full w-full select-none flex-col justify-between overflow-hidden rounded-md border-2 bg-white text-left shadow-sm transition-[box-shadow,border-color,opacity] sm:rounded-lg',
         selected
-          ? 'z-20 -translate-y-0.5 border-2 border-sky-500 ring-2 ring-sky-400'
+          ? 'z-20 border-sky-500 ring-2 ring-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.7)]'
           : hinted
-            ? 'z-20 border-2 border-amber-500 ring-2 ring-amber-300'
+            ? 'z-20 border-amber-500 ring-2 ring-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.65)]'
             : 'border-slate-300 border-b-slate-400 hover:border-sky-400',
         dimmed ? 'opacity-50 grayscale-[30%]' : '',
         colorCls,
@@ -79,18 +81,36 @@ export function PlayingCard({
       ].join(' ')}
     >
       {/* Top corner header strip — stays visible in stacked cascades */}
-      <div className={`flex w-full items-center justify-between px-1 pt-0.5 font-black leading-none ${compact ? 'text-[10px] sm:text-xs' : 'text-xs sm:text-sm'}`}>
+      <div
+        className={`flex w-full items-center justify-between font-black leading-none ${
+          micro
+            ? 'px-[2px] pt-[1px] text-[9px] tracking-tighter sm:px-1 sm:pt-0.5 sm:text-xs sm:tracking-normal'
+            : compact
+              ? 'px-0.5 pt-0.5 text-[10px] sm:px-1 sm:text-xs'
+              : 'px-1 pt-0.5 text-xs sm:text-sm'
+        }`}
+      >
         <span>{label}</span>
         <span>{symbol}</span>
       </div>
 
       {/* Center pip */}
       <div className="flex flex-1 items-center justify-center font-black leading-none opacity-95">
-        <span className={compact ? 'text-base sm:text-xl' : 'text-xl sm:text-3xl'}>{symbol}</span>
+        <span
+          className={
+            micro
+              ? 'text-sm sm:text-xl'
+              : compact
+                ? 'text-base sm:text-xl'
+                : 'text-xl sm:text-3xl'
+          }
+        >
+          {symbol}
+        </span>
       </div>
 
       {/* Bottom corner reversed */}
-      {!compact ? (
+      {!compact && !micro ? (
         <div className="flex w-full rotate-180 items-center justify-between px-1 pt-0.5 text-[10px] font-black leading-none opacity-75 sm:text-xs">
           <span>{label}</span>
           <span>{symbol}</span>

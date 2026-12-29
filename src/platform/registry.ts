@@ -1,12 +1,20 @@
 import { lazy } from 'react';
 import { BackgammonThumbnail } from '../games/backgammon/BackgammonThumbnail';
 import { getBgSummary } from '../games/backgammon/storage/records';
+import { BanqiThumbnail } from '../games/banqi/BanqiThumbnail';
+import { getBanqiSummary } from '../games/banqi/storage/records';
 import { BattleshipThumbnail } from '../games/battleship/BattleshipThumbnail';
 import { getBsSummary } from '../games/battleship/storage/records';
+import { BigTwoThumbnail } from '../games/bigtwo/BigTwoThumbnail';
+import { getBigTwoSummary } from '../games/bigtwo/storage/records';
+import { BubbleShooterThumbnail } from '../games/bubbleshooter/BubbleShooterThumbnail';
+import { getBubbleSummary } from '../games/bubbleshooter/storage/records';
 import { CheckersThumbnail } from '../games/checkers/CheckersThumbnail';
 import { getCheckersSummary } from '../games/checkers/storage/records';
 import { Connect4Thumbnail } from '../games/connect4/Connect4Thumbnail';
 import { getConnect4Summary } from '../games/connect4/storage/records';
+import { DotsBoxesThumbnail } from '../games/dotsboxes/DotsBoxesThumbnail';
+import { getDotsBoxesSummary } from '../games/dotsboxes/storage/records';
 import { FreeCellThumbnail } from '../games/freecell/FreeCellThumbnail';
 import { getFreeCellSummary } from '../games/freecell/storage/records';
 import { Game2048Thumbnail } from '../games/game2048/Game2048Thumbnail';
@@ -23,6 +31,10 @@ import { HexicThumbnail } from '../games/hexic/HexicThumbnail';
 import { getHexicSummary } from '../games/hexic/storage/records';
 import { LianliankanThumbnail } from '../games/lianliankan/LianliankanThumbnail';
 import { getLianliankanSummary } from '../games/lianliankan/storage/records';
+import { MahjongThumbnail } from '../games/mahjong/MahjongThumbnail';
+import { getMahjongSummary } from '../games/mahjong/storage/records';
+import { MastermindThumbnail } from '../games/mastermind/MastermindThumbnail';
+import { getMastermindSummary } from '../games/mastermind/storage/records';
 import { MemoryThumbnail } from '../games/memory/MemoryThumbnail';
 import { getMemorySummary } from '../games/memory/storage/records';
 import { MinesweeperThumbnail } from '../games/minesweeper/MinesweeperThumbnail';
@@ -35,6 +47,8 @@ import { SpiderThumbnail } from '../games/spider/SpiderThumbnail';
 import { getSpiderSummary } from '../games/spider/storage/records';
 import { SudokuThumbnail } from '../games/sudoku/SudokuThumbnail';
 import { getSudokuSummary } from '../games/sudoku/storage/records';
+import { TetrisThumbnail } from '../games/tetris/TetrisThumbnail';
+import { getTetrisSummary } from '../games/tetris/storage/records';
 import { TicTacToeThumbnail } from '../games/tictactoe/TicTacToeThumbnail';
 import { getTttSummary } from '../games/tictactoe/storage/records';
 import type { GameManifest, UpcomingGamePreview } from './types';
@@ -95,6 +109,27 @@ const SpiderGame = lazy(() =>
 );
 const HeartsGame = lazy(() =>
   import('../games/hearts/HeartsGame').then((m) => ({ default: m.HeartsGame })),
+);
+const TetrisGame = lazy(() =>
+  import('../games/tetris/TetrisGame').then((m) => ({ default: m.TetrisGame })),
+);
+const DotsBoxesGame = lazy(() =>
+  import('../games/dotsboxes/DotsBoxesGame').then((m) => ({ default: m.DotsBoxesGame })),
+);
+const BanqiGame = lazy(() =>
+  import('../games/banqi/BanqiGame').then((m) => ({ default: m.BanqiGame })),
+);
+const MahjongGame = lazy(() =>
+  import('../games/mahjong/MahjongGame').then((m) => ({ default: m.MahjongGame })),
+);
+const BigTwoGame = lazy(() =>
+  import('../games/bigtwo/BigTwoGame').then((m) => ({ default: m.BigTwoGame })),
+);
+const BubbleShooterGame = lazy(() =>
+  import('../games/bubbleshooter/BubbleShooterGame').then((m) => ({ default: m.BubbleShooterGame })),
+);
+const MastermindGame = lazy(() =>
+  import('../games/mastermind/MastermindGame').then((m) => ({ default: m.MastermindGame })),
 );
 
 export const GAME_REGISTRY: GameManifest[] = [
@@ -526,14 +561,175 @@ export const GAME_REGISTRY: GameManifest[] = [
     Component: SudokuGame,
     getSummary: getSudokuSummary,
   },
+  {
+    id: 'tetris',
+    route: '/games/tetris',
+    title: { zhTW: '經典俄羅斯方塊', en: 'Tetris' },
+    subtitle: { zhTW: '7-bag 掉落 · Hold 暫存 · 線上 120 秒競速', en: '7-Bag · Hold & Ghost · Online 120s Race' },
+    description: {
+      zhTW: '經典掉落方塊益智！支援 7-bag 公平發牌、暫存 (Hold)、落點預覽 (Ghost)、滑動與觸控按鍵，以及線上 120 秒同種子競速（休閒親友賽）。',
+      en: 'Classic falling-block puzzle with 7-bag randomization, Hold slot, Ghost piece, touch controls, and Online 2P 120s seeded race (casual friend play).',
+    },
+    category: 'arcade',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: '同種子競速', en: 'Seeded Race' },
+      { zhTW: '街機經典', en: 'Arcade' },
+    ],
+    status: 'playable',
+    accentColor: '#0891b2',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: TetrisThumbnail,
+    Component: TetrisGame,
+    getSummary: getTetrisSummary,
+  },
+  {
+    id: 'dotsboxes',
+    route: '/games/dotsboxes',
+    title: { zhTW: '點格棋', en: 'Dots and Boxes' },
+    subtitle: { zhTW: 'MSN 經典 · 4×4 / 5×5 連環圈地對戰', en: 'MSN Classic · 4×4 / 5×5 Chain Capture' },
+    description: {
+      zhTW: '懷舊 MSN 點格棋！圍成一格即得分並連續劃線，支援三段 AI、本機雙人與線上雙人對弈（4×4 支援和棋提議）。',
+      en: 'Nostalgic MSN Dots and Boxes! Complete boxes for bonus chains across 3 AI levels, Local 2P, and Online 2P (draw offers on 4×4).',
+    },
+    category: 'board',
+    msnClassic: true,
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#2563eb',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: DotsBoxesThumbnail,
+    Component: DotsBoxesGame,
+    getSummary: getDotsBoxesSummary,
+  },
+  {
+    id: 'banqi',
+    route: '/games/banqi',
+    title: { zhTW: '暗棋／象棋翻翻棋', en: 'Banqi / Half-Board' },
+    subtitle: { zhTW: '4×8 / 8×4 自適應 · 翻棋隔子跳炮', en: 'Adaptive 4×8 / 8×4 · Cannon Jump' },
+    description: {
+      zhTW: '經典 32 子台灣暗棋！支援直橫自適應棋盤、首翻定色、兵卒剋將帥、砲隔山打牛與 50 步和局，含 AI、本機與線上雙人（休閒親友賽）。',
+      en: 'Classic 32-piece Banqi with adaptive portrait/landscape grid, first-flip color assignment, cannon jumps, soldier-beats-general, and AI / Local / Online 2P.',
+    },
+    category: 'board',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'AI 對戰', en: 'Smart AI' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#b45309',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: BanqiThumbnail,
+    Component: BanqiGame,
+    getSummary: getBanqiSummary,
+  },
+  {
+    id: 'mahjong',
+    route: '/games/mahjong',
+    title: { zhTW: '麻將接龍', en: 'Mahjong Solitaire' },
+    subtitle: { zhTW: '微軟經典 · 三種立體牌局與可解保證', en: 'Windows Classic · 3 Solvable Layouts' },
+    description: {
+      zhTW: '經典 Windows 麻將接龍！42 款高辨識扁平向量牌面，提供龜陣／金字塔／堡壘三種牌局、反向建牌保證可解、提示與洗牌輔助。',
+      en: 'Classic Windows Mahjong Solitaire with 42 crisp flat SVG faces, Turtle / Pyramid / Fortress layouts guaranteed solvable by reverse construction, Hint & Shuffle.',
+    },
+    category: 'puzzle',
+    windowsClassic: true,
+    tags: [
+      { zhTW: '微軟經典', en: 'Windows' },
+      { zhTW: '立體配對', en: 'Tile Match' },
+      { zhTW: '保證可解', en: 'Solvable' },
+    ],
+    status: 'playable',
+    accentColor: '#0f766e',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: MahjongThumbnail,
+    Component: MahjongGame,
+    getSummary: getMahjongSummary,
+  },
+  {
+    id: 'bigtwo',
+    route: '/games/bigtwo',
+    title: { zhTW: '鋤大 D／大老二', en: 'Big Two' },
+    subtitle: { zhTW: '四人紙牌 · 單張對子順子鐵支同花順', en: '4-Player Card · 3♦ Leads & 5-Card Hands' },
+    description: {
+      zhTW: '超人氣四人撲克！方塊 3 先出，支援單張、對子、三條與五張牌型（順子／同花／葫蘆／鐵支／同花順），免捲動扇形手牌、排序與提示。',
+      en: 'Beloved 4-player Big Two against 3 AI opponents! 3♦ leads, singles/pairs/triples/5-card combos, zero-scroll fanned hand, Rank/Suit sort, and Hint.',
+    },
+    category: 'card',
+    tags: [
+      { zhTW: '四人紙牌', en: '4-Player' },
+      { zhTW: 'AI 對戰', en: 'Smart AI' },
+      { zhTW: '扇形手牌', en: 'Zero-Scroll' },
+    ],
+    status: 'playable',
+    accentColor: '#dc2626',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: BigTwoThumbnail,
+    Component: BigTwoGame,
+    getSummary: getBigTwoSummary,
+  },
+  {
+    id: 'bubbleshooter',
+    route: '/games/bubbleshooter',
+    title: { zhTW: '泡泡龍', en: 'Bubble Shooter' },
+    subtitle: { zhTW: 'MSN 經典 · 反彈瞄準與三消懸空墜落', en: 'MSN Classic · Wall-Bounce & Drop Pop' },
+    description: {
+      zhTW: '經典 MSN 泡泡龍！支援牆壁反彈瞄準線、交換泡泡、色盲輔助圖案與懸空墜落加分，單手觸控或滑鼠瞄準皆零捲動流暢遊玩。',
+      en: 'Classic MSN Bubble Shooter with wall-bounce aim line, Next/Swap bubble, color-blind inner icons, floating cluster drops, and zero-scroll controls.',
+    },
+    category: 'arcade',
+    msnClassic: true,
+    tags: [
+      { zhTW: 'MSN 經典', en: 'MSN Classic' },
+      { zhTW: '反彈射擊', en: 'Aim & Pop' },
+      { zhTW: '街機經典', en: 'Arcade' },
+    ],
+    status: 'playable',
+    accentColor: '#7c3aed',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: BubbleShooterThumbnail,
+    Component: BubbleShooterGame,
+    getSummary: getBubbleSummary,
+  },
+  {
+    id: 'mastermind',
+    route: '/games/mastermind',
+    title: { zhTW: '珠璣妙算／猜密碼', en: 'Mastermind' },
+    subtitle: { zhTW: '邏輯推理 · 色盲幾何符號與雙人競速', en: 'Codebreaker · Symbols & 2P 120s Race' },
+    description: {
+      zhTW: '經典密碼推理！每色配有獨立幾何符號，支援三段難度、本機雙人隱私出題對決，以及線上 120 秒同種子競速（休閒親友賽）。',
+      en: 'Classic Mastermind codebreaker with distinct geometric peg symbols, 3 difficulties, Local 2P secret-setter mode, and Online 2P 120s seeded race.',
+    },
+    category: 'puzzle',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: '邏輯推理', en: 'Logic' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#475569',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: MastermindThumbnail,
+    Component: MastermindGame,
+    getSummary: getMastermindSummary,
+  },
 ];
 
 export const UPCOMING_GAMES: UpcomingGamePreview[] = [
   {
-    id: 'upcoming-tetris',
-    title: { zhTW: '經典俄羅斯方塊', en: 'Falling Blocks' },
-    subtitle: { zhTW: '規劃中：觸控按鈕與離線排行榜', en: 'Planned: Touch controls & local highs' },
-    category: 'arcade',
+    id: 'upcoming-chess-xiangqi',
+    title: { zhTW: '西洋棋／象棋', en: 'Chess & Xiangqi' },
+    subtitle: { zhTW: '規劃中：完整棋規與線上雙人對弈', en: 'Planned: Full rules & Online 2P' },
+    category: 'board',
     accentColor: '#0284c7',
     iconName: 'grid',
   },

@@ -1028,33 +1028,45 @@ export function LianliankanOnlineView({
   const oppProgressPct = Math.round(((totalPairs - oppPairsLeft) / Math.max(1, totalPairs)) * 100);
   const myProgressPct = Math.round(((totalPairs - myPairsLeft) / Math.max(1, totalPairs)) * 100);
 
+  const isActiveStage = Boolean(user && room && room.status === 'playing');
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-gradient-to-b from-sky-50 via-white to-cyan-50 p-3 sm:p-5">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
+    <div
+      className={`fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-sky-50 via-white to-cyan-50 p-2 sm:p-3 ${
+        isActiveStage ? 'h-[100dvh] overflow-hidden' : 'overflow-y-auto'
+      }`}
+    >
+      <div
+        className={`mx-auto flex w-full max-w-5xl flex-col gap-1.5 sm:gap-2 ${
+          isActiveStage ? 'min-h-0 flex-1 overflow-hidden' : ''
+        }`}
+      >
         {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-white p-3 shadow-sm">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-white px-2.5 py-1.5 shadow-sm sm:px-3 sm:py-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-600 text-white">
-              <Wifi className="h-5 w-5" />
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-600 text-white sm:h-8 sm:w-8 sm:rounded-xl">
+              <Wifi className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-base font-black text-slate-900 sm:text-lg">
+              <h2 className="text-sm font-black text-slate-900 sm:text-base">
                 {zh ? '連連看線上雙人競速 (模式 A)' : 'Lianliankan Online 2P Race'}
               </h2>
-              <p className="text-[11px] font-semibold text-slate-500">
-                {zh ? '同種子公平開盤 · 連擊互丟冰凍與重列干擾' : 'Mirrored-seed race · Freeze & Shuffle disrupt items'}
-              </p>
+              {!isActiveStage ? (
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {zh ? '同種子公平開盤 · 連擊互丟冰凍與重列干擾' : 'Mirrored-seed race · Freeze & Shuffle disrupt items'}
+                </p>
+              ) : null}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {room && (room.status === 'playing' || room.status === 'pending_outcome') ? (
               <button
                 type="button"
                 onClick={() => {
                   void handleLeaveOrCancel();
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-extrabold text-rose-700 hover:bg-rose-100"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-extrabold text-rose-700 hover:bg-rose-100"
               >
                 <Flag className="h-3.5 w-3.5" />
                 {zh ? '認輸離開' : 'Resign'}
@@ -1063,7 +1075,7 @@ export function LianliankanOnlineView({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-200"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-extrabold text-slate-700 hover:bg-slate-200"
             >
               <X className="h-3.5 w-3.5" />
               {zh ? '返回單機' : 'Solo Mode'}
@@ -1074,7 +1086,7 @@ export function LianliankanOnlineView({
         <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
 
         {errorMsg ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">
             <span>{errorMsg}</span>
             {finishFailed && room?.status === 'playing' && !isExpired ? (
               <button
@@ -1140,7 +1152,7 @@ export function LianliankanOnlineView({
                 onClick={() => {
                   void handleCreateRoom();
                 }}
-                className="mt-auto inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-4 py-2.5 text-sm font-black text-white shadow hover:bg-sky-400 disabled:opacity-50"
+                className="mt-auto inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-sky-700 bg-sky-500 px-4 py-2.5 text-sm font-black text-white shadow hover:bg-sky-400 disabled:opacity-50"
               >
                 <Plus className="h-4 w-4" />
                 {zh ? '產生 6 碼房號並開房' : 'Create 6-Char Room'}
@@ -1169,7 +1181,7 @@ export function LianliankanOnlineView({
                 onClick={() => {
                   void handleJoinRoom();
                 }}
-                className="mt-auto inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2.5 text-sm font-black text-white shadow hover:bg-emerald-400 disabled:opacity-50"
+                className="mt-auto inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2.5 text-sm font-black text-white shadow hover:bg-emerald-400 disabled:opacity-50"
               >
                 <Users className="h-4 w-4" />
                 {zh ? '加入對戰房間' : 'Join Race Room'}
@@ -1218,31 +1230,31 @@ export function LianliankanOnlineView({
 
         {/* Active Race */}
         {user && room && room.status === 'playing' ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden sm:gap-2">
             {/* Dual Progress HUD */}
-            <section className="grid gap-2.5 rounded-2xl border border-sky-200 bg-white p-3 shadow-sm sm:grid-cols-2">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-extrabold text-sky-900">
-                  <span>{myDisplayName} ({zh ? '你' : 'You'})</span>
-                  <span>
-                    {zh ? `剩 ${myPairsLeft} 對` : `${myPairsLeft} left`} · {score} {zh ? '分' : 'pts'}
+            <section className="grid shrink-0 gap-1.5 rounded-2xl border border-sky-200 bg-white p-2 shadow-sm sm:grid-cols-2 sm:p-2.5">
+              <div className="space-y-0.5">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-sky-900 sm:text-xs">
+                  <span className="truncate">{myDisplayName} ({zh ? '你' : 'You'})</span>
+                  <span className="shrink-0 tabular-nums">
+                    {zh ? `剩 ${myPairsLeft}` : `${myPairsLeft} left`} · {score}
                   </span>
                 </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-[width] duration-200"
                     style={{ width: `${myProgressPct}%` }}
                   />
                 </div>
               </div>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-extrabold text-rose-800">
-                  <span>{opponentDoc?.displayName ?? (zh ? '對手' : 'Opponent')}</span>
-                  <span>
-                    {zh ? `剩 ${oppPairsLeft} 對` : `${oppPairsLeft} left`} · {opponentDoc?.score ?? 0} {zh ? '分' : 'pts'}
+              <div className="space-y-0.5">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-rose-800 sm:text-xs">
+                  <span className="truncate">{opponentDoc?.displayName ?? (zh ? '對手' : 'Opponent')}</span>
+                  <span className="shrink-0 tabular-nums">
+                    {zh ? `剩 ${oppPairsLeft}` : `${oppPairsLeft} left`} · {opponentDoc?.score ?? 0}
                   </span>
                 </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400 transition-[width] duration-200"
                     style={{ width: `${oppProgressPct}%` }}
@@ -1250,13 +1262,13 @@ export function LianliankanOnlineView({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2 border-t border-slate-100 pt-2 sm:col-span-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-slate-700">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono">
+              <div className="flex flex-col gap-1.5 border-t border-slate-100 pt-1.5 sm:col-span-2">
+                <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-700">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-[11px]">
                       {room.roomCode}
                     </span>
-                    <span className={`rounded-lg px-2 py-0.5 tabular-nums ${timeLeftSec <= 20 ? 'bg-rose-100 text-rose-700' : 'bg-sky-50 text-sky-800'}`}>
+                    <span className={`rounded-lg px-2 py-0.5 text-[11px] tabular-nums ${timeLeftSec <= 20 ? 'bg-rose-100 text-rose-700' : 'bg-sky-50 text-sky-800'}`}>
                       {zh ? `倒數 ${Math.ceil(timeLeftSec)}s` : `${Math.ceil(timeLeftSec)}s left`}
                     </span>
                   </div>
@@ -1267,7 +1279,7 @@ export function LianliankanOnlineView({
                       onClick={() => {
                         void handleClaimTimeout();
                       }}
-                      className="rounded-xl bg-amber-500 px-2.5 py-1 text-xs font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                      className="rounded-lg bg-amber-500 px-2.5 py-0.5 text-[11px] font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50"
                     >
                       {zh ? '結算對局' : 'Settle Timeout'}
                     </button>
@@ -1291,31 +1303,8 @@ export function LianliankanOnlineView({
               </div>
             </section>
 
-            {isExpired ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-extrabold text-amber-950 shadow-sm">
-                <span>
-                  {zh ? '時間已到！請點擊結算對局以判定勝負。' : 'Time is up! Settle the match to record the winner.'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleClaimTimeout();
-                  }}
-                  className="rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-black text-slate-950 hover:bg-amber-400"
-                >
-                  {zh ? '結算對局' : 'Settle Timeout'}
-                </button>
-              </div>
-            ) : null}
-
-            {toast ? (
-              <div className="mx-auto w-fit rounded-full bg-slate-900/90 px-4 py-1 text-xs font-extrabold text-amber-200 shadow">
-                {toast}
-              </div>
-            ) : null}
-
-            {/* Frozen Overlay + Board */}
-            <div className="relative">
+            {/* Frozen / Toast / Expired Overlays + Zero-Scroll Board */}
+            <div className="relative flex min-h-0 flex-1 flex-col">
               {board.length > 0 ? (
                 <GameBoard
                   board={board}
@@ -1331,10 +1320,38 @@ export function LianliankanOnlineView({
                 />
               ) : null}
 
+              {toast ? (
+                <div
+                  role="status"
+                  className="animate-toast-in pointer-events-none absolute left-1/2 top-2 z-30 max-w-[92%] whitespace-nowrap rounded-full bg-slate-900/90 px-3.5 py-1 text-xs font-extrabold text-amber-200 shadow-lg"
+                >
+                  {toast}
+                </div>
+              ) : null}
+
+              {isExpired ? (
+                <div className="absolute inset-0 z-30 flex items-center justify-center rounded-2xl bg-slate-900/45 p-3 backdrop-blur-[1px]">
+                  <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-4 text-center text-xs font-extrabold text-amber-950 shadow-xl">
+                    <span>
+                      {zh ? '時間已到！請點擊結算對局以判定勝負。' : 'Time is up! Settle the match to record the winner.'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleClaimTimeout();
+                      }}
+                      className="rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-black text-slate-950 hover:bg-amber-400"
+                    >
+                      {zh ? '結算對局' : 'Settle Timeout'}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
               {isFrozen ? (
-                <div className="absolute inset-0 z-30 flex items-center justify-center rounded-3xl bg-cyan-500/35 backdrop-blur-[2px]">
-                  <div className="flex items-center gap-2 rounded-2xl bg-white/95 px-5 py-3 text-sm font-black text-cyan-800 shadow-xl ring-2 ring-cyan-400">
-                    <Snowflake className="h-5 w-5 animate-spin text-cyan-600" />
+                <div className="absolute inset-0 z-30 flex items-center justify-center rounded-2xl bg-cyan-500/35 backdrop-blur-[2px]">
+                  <div className="flex items-center gap-2 rounded-2xl bg-white/95 px-5 py-3 text-sm font-black text-cyan-800 shadow-[0_0_24px_rgba(6,182,212,0.6)] ring-2 ring-cyan-400">
+                    <Snowflake className="h-5 w-5 text-cyan-600" />
                     {zh ? `冰凍中 ${frozenRemaining.toFixed(1)}s` : `Frozen ${frozenRemaining.toFixed(1)}s`}
                   </div>
                 </div>
@@ -1467,7 +1484,7 @@ export function LianliankanOnlineView({
                   setAttacks([]);
                   setActiveRoomCode(null);
                 }}
-                className="rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-5 py-2 text-sm font-black text-white hover:bg-sky-400"
+                className="rounded-2xl border-2 border-sky-700 bg-sky-500 px-5 py-2 text-sm font-black text-white hover:bg-sky-400"
               >
                 {zh ? '再戰一局（回連線大廳）' : 'Play Again (Lobby)'}
               </button>

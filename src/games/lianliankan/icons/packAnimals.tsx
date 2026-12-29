@@ -3,37 +3,43 @@ import type { TileIconDef } from './types';
 export const ANIMAL_ICONS: TileIconDef[] = [
   {
     id: 'an-cat',
-    name: { zhTW: '小橘貓', en: 'Cat' },
-    tileBg: '#ffedd5',
-    tileBorder: '#f97316',
-    tileShadow: '#c2410c',
+    name: { zhTW: '灰花貓', en: 'Tabby Cat' },
+    tileBg: '#e0f2fe',
+    tileBorder: '#0284c7',
+    tileShadow: '#075985',
+    frameAccent: '#0369a1',
+    cornerMark: 'dot',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
-        <polygon points="12,21 13,9 22,16" fill="#fb923c" stroke="#9a3412" strokeWidth="2.4" strokeLinejoin="round" />
-        <polygon points="36,21 35,9 26,16" fill="#fb923c" stroke="#9a3412" strokeWidth="2.4" strokeLinejoin="round" />
-        <ellipse cx="24" cy="27" rx="14" ry="12" fill="#fdba74" stroke="#9a3412" strokeWidth="2.5" />
-        <circle cx="18.5" cy="25" r="2.2" fill="#1e293b" />
-        <circle cx="29.5" cy="25" r="2.2" fill="#1e293b" />
-        <polygon points="22,29 26,29 24,32" fill="#f43f5e" />
-        <path d="M10 27 H15 M10 31 H15 M33 27 H38 M33 31 H38" stroke="#9a3412" strokeWidth="1.8" strokeLinecap="round" />
+        <polygon points="12,21 14,9 22,16" fill="#64748b" stroke="#1e293b" strokeWidth="2.3" strokeLinejoin="round" />
+        <polygon points="36,21 34,9 26,16" fill="#64748b" stroke="#1e293b" strokeWidth="2.3" strokeLinejoin="round" />
+        <ellipse cx="24" cy="27" rx="14" ry="12" fill="#94a3b8" stroke="#1e293b" strokeWidth="2.5" />
+        <path d="M21 16 V21 M24 15 V22 M27 16 V21" stroke="#334155" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="18.5" cy="26" r="2.2" fill="#0f172a" />
+        <circle cx="29.5" cy="26" r="2.2" fill="#0f172a" />
+        <polygon points="22,29.5 26,29.5 24,32.5" fill="#f43f5e" />
+        <path d="M9 28 H15 M9 32 H15 M33 28 H39 M33 32 H39" stroke="#1e293b" strokeWidth="1.8" strokeLinecap="round" />
       </svg>
     ),
   },
   {
     id: 'an-dog',
-    name: { zhTW: '小狗', en: 'Puppy' },
-    tileBg: '#fef3c7',
-    tileBorder: '#d97706',
-    tileShadow: '#92400e',
+    name: { zhTW: '棕耳小狗', en: 'Puppy' },
+    tileBg: '#ffedd5',
+    tileBorder: '#78350f',
+    tileShadow: '#451a03',
+    frameAccent: '#78350f',
+    cornerMark: 'bar',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
-        <ellipse cx="10" cy="24" rx="4.5" ry="9" transform="rotate(14 10 24)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
-        <ellipse cx="38" cy="24" rx="4.5" ry="9" transform="rotate(-14 38 24)" fill="#92400e" stroke="#451a03" strokeWidth="2" />
-        <circle cx="24" cy="25" r="13" fill="#fde68a" stroke="#78350f" strokeWidth="2.5" />
+        <ellipse cx="9" cy="25" rx="4.8" ry="10" transform="rotate(14 9 25)" fill="#78350f" stroke="#451a03" strokeWidth="2.2" />
+        <ellipse cx="39" cy="25" rx="4.8" ry="10" transform="rotate(-14 39 25)" fill="#78350f" stroke="#451a03" strokeWidth="2.2" />
+        <circle cx="24" cy="25" r="13" fill="#d97706" stroke="#451a03" strokeWidth="2.5" />
+        <ellipse cx="24" cy="30" rx="6.5" ry="5" fill="#fef3c7" />
         <circle cx="19" cy="22" r="2.2" fill="#1e293b" />
         <circle cx="29" cy="22" r="2.2" fill="#1e293b" />
         <ellipse cx="24" cy="27.5" rx="3.4" ry="2.5" fill="#451a03" />
-        <path d="M21 32 Q24 35 27 32" fill="none" stroke="#ef4444" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M21 32 Q24 35 27 32" fill="none" stroke="#dc2626" strokeWidth="2.6" strokeLinecap="round" />
       </svg>
     ),
   },
@@ -41,8 +47,10 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     id: 'an-panda',
     name: { zhTW: '熊貓', en: 'Panda' },
     tileBg: '#f1f5f9',
-    tileBorder: '#475569',
-    tileShadow: '#1e293b',
+    tileBorder: '#334155',
+    tileShadow: '#0f172a',
+    frameAccent: '#0f172a',
+    cornerMark: 'diamond',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <circle cx="13" cy="14" r="5.5" fill="#1e293b" />
@@ -62,6 +70,8 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     tileBg: '#fce7f3',
     tileBorder: '#ec4899',
     tileShadow: '#be185d',
+    frameAccent: '#be185d',
+    cornerMark: 'tri',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <ellipse cx="18" cy="13" rx="4.2" ry="9" fill="#ffffff" stroke="#be185d" strokeWidth="2.2" />
@@ -78,9 +88,11 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   {
     id: 'an-bear',
     name: { zhTW: '棕熊', en: 'Bear' },
-    tileBg: '#f5f0eb',
+    tileBg: '#fef3c7',
     tileBorder: '#92400e',
-    tileShadow: '#78350f',
+    tileShadow: '#451a03',
+    frameAccent: '#b45309',
+    cornerMark: 'dot',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <circle cx="13" cy="15" r="5" fill="#b45309" stroke="#451a03" strokeWidth="2.3" />
@@ -99,6 +111,8 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     tileBg: '#dcfce7',
     tileBorder: '#16a34a',
     tileShadow: '#15803d',
+    frameAccent: '#16a34a',
+    cornerMark: 'diamond',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <circle cx="15" cy="16" r="5.5" fill="#4ade80" stroke="#14532d" strokeWidth="2.4" />
@@ -114,19 +128,21 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   },
   {
     id: 'an-fox',
-    name: { zhTW: '狐狸', en: 'Fox' },
-    tileBg: '#ffedd5',
-    tileBorder: '#ea580c',
-    tileShadow: '#9a3412',
+    name: { zhTW: '紅狐狸', en: 'Fox' },
+    tileBg: '#ecfdf5',
+    tileBorder: '#c2410c',
+    tileShadow: '#7c2d12',
+    frameAccent: '#c2410c',
+    cornerMark: 'tri',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
-        <polygon points="10,22 12,8 22,16" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
-        <polygon points="38,22 36,8 26,16" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
-        <polygon points="24,40 9,23 16,15 32,15 39,23" fill="#f97316" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
-        <polygon points="24,40 12,26 24,29 36,26" fill="#fff7ed" />
+        <polygon points="8,22 12,7 22,16" fill="#c2410c" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
+        <polygon points="40,22 36,7 26,16" fill="#c2410c" stroke="#7c2d12" strokeWidth="2.3" strokeLinejoin="round" />
+        <polygon points="24,41 8,23 16,15 32,15 40,23" fill="#ea580c" stroke="#7c2d12" strokeWidth="2.4" strokeLinejoin="round" />
+        <polygon points="24,41 11,26 24,29 37,26" fill="#ffffff" />
         <circle cx="18" cy="23" r="2" fill="#1e293b" />
         <circle cx="30" cy="23" r="2" fill="#1e293b" />
-        <circle cx="24" cy="36" r="2.5" fill="#1e293b" />
+        <circle cx="24" cy="37" r="2.6" fill="#1e293b" />
       </svg>
     ),
   },
@@ -136,6 +152,8 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     tileBg: '#ffe4e6',
     tileBorder: '#f43f5e',
     tileShadow: '#be123c',
+    frameAccent: '#e11d48',
+    cornerMark: 'bar',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <polygon points="11,20 10,10 19,14" fill="#fb7185" stroke="#9f1239" strokeWidth="2.2" strokeLinejoin="round" />
@@ -151,10 +169,12 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   },
   {
     id: 'an-chick',
-    name: { zhTW: '小雞', en: 'Chick' },
-    tileBg: '#fef9c3',
+    name: { zhTW: '小黃雞', en: 'Chick' },
+    tileBg: '#f0f9ff',
     tileBorder: '#eab308',
     tileShadow: '#a16207',
+    frameAccent: '#ca8a04',
+    cornerMark: 'dot',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <path d="M21 12 Q24 6 27 12" fill="none" stroke="#ca8a04" strokeWidth="3" strokeLinecap="round" />
@@ -173,6 +193,8 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     tileBg: '#ede9fe',
     tileBorder: '#7c3aed',
     tileShadow: '#5b21b6',
+    frameAccent: '#6d28d9',
+    cornerMark: 'diamond',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <polygon points="13,18 11,9 20,14" fill="#6d28d9" stroke="#3b0764" strokeWidth="2" />
@@ -189,9 +211,11 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   {
     id: 'an-whale',
     name: { zhTW: '藍鯨', en: 'Whale' },
-    tileBg: '#e0f2fe',
+    tileBg: '#e0e7ff',
     tileBorder: '#0284c7',
     tileShadow: '#075985',
+    frameAccent: '#0284c7',
+    cornerMark: 'bar',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <path d="M23 15 C21 10 18 10 17 12 M25 15 C27 10 30 10 31 12" fill="none" stroke="#38bdf8" strokeWidth="2.6" strokeLinecap="round" />
@@ -207,6 +231,8 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     tileBg: '#cffafe',
     tileBorder: '#0891b2',
     tileShadow: '#155e75',
+    frameAccent: '#0891b2',
+    cornerMark: 'tri',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <polygon points="31,24 41,14 41,34" fill="#fb923c" stroke="#9a3412" strokeWidth="2.4" strokeLinejoin="round" />
@@ -221,9 +247,11 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   {
     id: 'an-crab',
     name: { zhTW: '螃蟹', en: 'Crab' },
-    tileBg: '#fee2e2',
+    tileBg: '#fef9c3',
     tileBorder: '#dc2626',
     tileShadow: '#991b1b',
+    frameAccent: '#dc2626',
+    cornerMark: 'bar',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <path d="M12 22 C8 16 10 10 15 11 C13 15 15 17 17 15" fill="#ef4444" stroke="#7f1d1d" strokeWidth="2" strokeLinejoin="round" />
@@ -238,9 +266,11 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   {
     id: 'an-turtle',
     name: { zhTW: '海龜', en: 'Turtle' },
-    tileBg: '#ecfccb',
-    tileBorder: '#65a30d',
-    tileShadow: '#3f6212',
+    tileBg: '#f0fdfa',
+    tileBorder: '#0d9488',
+    tileShadow: '#115e59',
+    frameAccent: '#0d9488',
+    cornerMark: 'diamond',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <circle cx="38" cy="24" r="5" fill="#84cc16" stroke="#3f6212" strokeWidth="2.2" />
@@ -257,9 +287,11 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   {
     id: 'an-bee',
     name: { zhTW: '蜜蜂', en: 'Bee' },
-    tileBg: '#fefce8',
-    tileBorder: '#ca8a04',
-    tileShadow: '#854d0e',
+    tileBg: '#f3e8ff',
+    tileBorder: '#1e293b',
+    tileShadow: '#020617',
+    frameAccent: '#ca8a04',
+    cornerMark: 'bar',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <ellipse cx="19" cy="16" rx="7" ry="4.5" transform="rotate(-25 19 16)" fill="#e0f2fe" stroke="#0284c7" strokeWidth="2" />
@@ -274,9 +306,11 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   {
     id: 'an-butterfly',
     name: { zhTW: '蝴蝶', en: 'Butterfly' },
-    tileBg: '#f3e8ff',
+    tileBg: '#fdf4ff',
     tileBorder: '#a855f7',
     tileShadow: '#6b21a8',
+    frameAccent: '#9333ea',
+    cornerMark: 'dot',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <ellipse cx="15" cy="19" rx="8.5" ry="7" transform="rotate(-20 15 19)" fill="#c084fc" stroke="#581c87" strokeWidth="2.2" />
@@ -294,6 +328,8 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     tileBg: '#dbeafe',
     tileBorder: '#1d4ed8',
     tileShadow: '#1e3a8a',
+    frameAccent: '#1d4ed8',
+    cornerMark: 'tri',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <ellipse cx="24" cy="25" rx="12" ry="15" fill="#1e293b" />
@@ -310,20 +346,23 @@ export const ANIMAL_ICONS: TileIconDef[] = [
   },
   {
     id: 'an-ladybug',
-    name: { zhTW: '瓢蟲', en: 'Ladybug' },
-    tileBg: '#fee2e2',
-    tileBorder: '#b91c1c',
-    tileShadow: '#7f1d1d',
+    name: { zhTW: '七星瓢蟲', en: 'Ladybug' },
+    tileBg: '#ecfccb',
+    tileBorder: '#15803d',
+    tileShadow: '#14532d',
+    frameAccent: '#b91c1c',
+    cornerMark: 'dot',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
-        <path d="M24 12 C18 12 18 8 24 8 C30 8 30 12 24 12 Z" fill="#1e293b" />
-        <circle cx="24" cy="16" r="6" fill="#1e293b" />
-        <ellipse cx="24" cy="29" rx="12.5" ry="11.5" fill="#ef4444" stroke="#7f1d1d" strokeWidth="2.4" />
-        <line x1="24" y1="18" x2="24" y2="40" stroke="#1e293b" strokeWidth="2.6" />
-        <circle cx="18" cy="25" r="2.5" fill="#1e293b" />
-        <circle cx="30" cy="25" r="2.5" fill="#1e293b" />
-        <circle cx="17" cy="33" r="2.1" fill="#1e293b" />
-        <circle cx="31" cy="33" r="2.1" fill="#1e293b" />
+        <path d="M13 22 L7 19 M11 29 L5 29 M13 35 L7 39 M35 22 L41 19 M37 29 L43 29 M35 35 L41 39" stroke="#1e293b" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="24" cy="14" r="6" fill="#1e293b" />
+        <path d="M21 9 L18 5 M27 9 L30 5" stroke="#1e293b" strokeWidth="2" strokeLinecap="round" />
+        <ellipse cx="24" cy="29" rx="11.5" ry="12" fill="#dc2626" stroke="#1e293b" strokeWidth="2.4" />
+        <line x1="24" y1="17" x2="24" y2="41" stroke="#1e293b" strokeWidth="2.6" />
+        <circle cx="18.5" cy="24" r="2.3" fill="#1e293b" />
+        <circle cx="29.5" cy="24" r="2.3" fill="#1e293b" />
+        <circle cx="18.5" cy="33" r="2.1" fill="#1e293b" />
+        <circle cx="29.5" cy="33" r="2.1" fill="#1e293b" />
       </svg>
     ),
   },
@@ -333,6 +372,8 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     tileBg: '#fdf2f8',
     tileBorder: '#db2777',
     tileShadow: '#9d174d',
+    frameAccent: '#be185d',
+    cornerMark: 'diamond',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <path d="M13 30 Q10 38 14 39 M19 31 Q18 39 21 39 M29 31 Q30 39 27 39 M35 30 Q38 38 34 39" fill="none" stroke="#ec4899" strokeWidth="4.5" strokeLinecap="round" />
@@ -351,6 +392,8 @@ export const ANIMAL_ICONS: TileIconDef[] = [
     tileBg: '#d1fae5',
     tileBorder: '#059669',
     tileShadow: '#065f46',
+    frameAccent: '#f59e0b',
+    cornerMark: 'tri',
     renderSvg: (c) => (
       <svg viewBox="0 0 48 48" className={c} aria-hidden="true">
         <path d="M18 11 L21 15 L15 16 Z M24 9 L27 14 L22 14 Z M31 12 L32 17 L27 15 Z" fill="#f59e0b" />

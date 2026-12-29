@@ -30,6 +30,7 @@ export function BackgammonBoard({
   validTargets,
   disabled,
   zh,
+  halfHeight,
   onSelectPoint,
   onBearOff,
 }: {
@@ -41,9 +42,11 @@ export function BackgammonBoard({
   validTargets: Set<number>;
   disabled: boolean;
   zh: boolean;
+  halfHeight?: number;
   onSelectPoint: (pt: number) => void;
   onBearOff: () => void;
 }) {
+  const rowStyle = halfHeight ? { height: halfHeight } : undefined;
   const renderPoint = (pt: number, isTop: boolean) => {
     if (pt === -100 || pt === -101) {
       const barCount = pt === -100 ? state.bar2 : state.bar1;
@@ -57,9 +60,10 @@ export function BackgammonBoard({
           disabled={!barSelectable}
           onClick={() => onSelectPoint(-1)}
           aria-label={`Bar P${barPlayer}`}
+          style={rowStyle}
           className={[
-            'flex h-28 flex-col items-center justify-center gap-0.5 bg-amber-950/85 px-0.5 transition sm:h-36',
-            isBarSelected ? 'ring-2 ring-inset ring-sky-400' : barSelectable ? 'ring-2 ring-inset ring-amber-300' : '',
+            'flex min-h-[96px] flex-col items-center justify-center gap-0.5 bg-amber-950/85 px-0.5 transition-colors',
+            isBarSelected ? 'shadow-[inset_0_0_0_2px_rgba(56,189,248,0.95)]' : barSelectable ? 'shadow-[inset_0_0_0_2px_rgba(252,211,77,0.9)]' : '',
           ].join(' ')}
         >
           {barCount > 0 ? (
@@ -87,10 +91,11 @@ export function BackgammonBoard({
         disabled={disabled || (!canSelect && !canTarget)}
         onClick={() => onSelectPoint(pt)}
         aria-label={`Point ${pt + 1}`}
+        style={rowStyle}
         className={[
-          'relative flex h-28 flex-col items-center px-[1px] py-1 transition sm:h-36',
+          'relative flex min-h-[96px] flex-col items-center px-[1px] py-1 transition-colors',
           isTop ? 'justify-start' : 'justify-end',
-          isSel ? 'bg-sky-400/35 ring-2 ring-inset ring-sky-400' : canTarget ? 'bg-emerald-400/30 ring-2 ring-inset ring-emerald-400' : canSelect ? 'ring-1 ring-inset ring-amber-300/70' : '',
+          isSel ? 'bg-sky-400/35 shadow-[inset_0_0_0_2px_rgba(56,189,248,0.95)]' : canTarget ? 'bg-emerald-400/30 shadow-[inset_0_0_0_2px_rgba(52,211,153,0.9)]' : canSelect ? 'shadow-[inset_0_0_0_1px_rgba(252,211,77,0.7)]' : '',
         ].join(' ')}
       >
         <svg viewBox="0 0 24 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
@@ -115,7 +120,7 @@ export function BackgammonBoard({
             </span>
           ))}
         </div>
-        {canTarget ? <span className={`relative z-10 mt-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 shadow ring-1 ring-white`} /> : null}
+        {canTarget ? <span className="pointer-events-none absolute bottom-1 h-2.5 w-2.5 rounded-full bg-emerald-400 shadow ring-1 ring-white" style={isTop ? { bottom: 6, top: 'auto' } : { top: 6, bottom: 'auto' }} /> : null}
       </button>
     );
   };
@@ -123,31 +128,32 @@ export function BackgammonBoard({
   const canBearOff = !disabled && validTargets.has(24);
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Dice + Bear Off Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-white px-3 py-2 shadow-sm">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-extrabold text-amber-900">{zh ? '骰子' : 'Dice'}:</span>
+    <div className="flex w-full min-h-0 flex-col gap-1.5">
+      {/* Dice + Bear Off Bar (fixed slot reserved to avoid shifting) */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-amber-200 bg-white px-2.5 py-1.5 shadow-sm">
+        <div className="flex min-h-[28px] items-center gap-1.5">
+          <span className="text-[11px] font-extrabold text-amber-900 sm:text-xs">{zh ? '骰子' : 'Dice'}:</span>
           {dice.length > 0 ? dice.map((d, i) => <DiceFace key={i} value={d} />) : <span className="text-xs font-bold text-slate-400">—</span>}
         </div>
-        <div className="flex items-center gap-2 text-xs font-extrabold">
-          <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-slate-800">{zh ? `白方已收 ${state.off1}/15` : `W ${state.off1}/15`}</span>
-          <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-white">{zh ? `黑方已收 ${state.off2}/15` : `B ${state.off2}/15`}</span>
-          {canBearOff ? (
-            <button
-              type="button"
-              data-testid="bg-bear-off"
-              onClick={onBearOff}
-              className="tool-ready-amber rounded-xl border border-amber-500 bg-amber-400 px-2.5 py-1 text-xs font-black text-slate-950"
-            >
-              {zh ? '收子離盤' : 'Bear Off'}
-            </button>
-          ) : null}
+        <div className="flex items-center gap-1.5 text-[11px] font-extrabold sm:text-xs">
+          <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-slate-800 tabular-nums">{zh ? `白 ${state.off1}/15` : `W ${state.off1}/15`}</span>
+          <span className="rounded-lg bg-slate-800 px-2 py-0.5 text-white tabular-nums">{zh ? `黑 ${state.off2}/15` : `B ${state.off2}/15`}</span>
+          <button
+            type="button"
+            data-testid="bg-bear-off"
+            disabled={!canBearOff}
+            onClick={onBearOff}
+            className={`rounded-xl border border-amber-500 bg-amber-400 px-2 py-0.5 text-[11px] font-black text-slate-950 sm:text-xs ${
+              canBearOff ? 'tool-ready-amber opacity-100' : 'invisible pointer-events-none'
+            }`}
+          >
+            {zh ? '收子離盤' : 'Bear Off'}
+          </button>
         </div>
       </div>
 
       {/* 24-Point Board */}
-      <div className="mx-auto w-full max-w-[540px] rounded-2xl border-4 border-amber-950 bg-amber-100 p-1 shadow-xl sm:rounded-3xl sm:p-2">
+      <div className="mx-auto w-full max-w-[560px] rounded-2xl border-4 border-amber-950 bg-amber-100 p-1 shadow-xl sm:rounded-3xl sm:p-1.5">
         <div className="grid border-b-2 border-amber-950/25" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr)) 0.65fr repeat(6, minmax(0, 1fr))' }}>
           {TOP_POINTS.map((pt) => renderPoint(pt, true))}
         </div>

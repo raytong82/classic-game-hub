@@ -18,6 +18,7 @@ import {
   type BoardRoomDoc,
   type BoardSidePref,
 } from '../../../platform/online/boardRoomService';
+import { useContainerSize } from '../../../platform/layout/useContainerSize';
 import { auth } from '../../../platform/online/firebaseClient';
 import { buildInviteUrl, isValidRoomCode, normalizeRoomCode, readRoomCodeFromUrl } from '../../../platform/online/roomCode';
 import type { Language } from '../../../platform/types';
@@ -52,6 +53,8 @@ export function GobbletOnlineView({ language, muted }: { language: Language; mut
   const celebratedRef = useRef<string | null>(null);
   const verifiedKeyRef = useRef<string | null>(null);
   const liveVerifiedTurnRef = useRef(-1);
+  const { ref: boardAreaRef, size: boardAreaSize } = useContainerSize<HTMLDivElement>(300, 300);
+  const boardSide = Math.max(168, Math.min(330, boardAreaSize.width - 12, boardAreaSize.height - 12));
 
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); setAuthLoading(false); }), []);
 
@@ -227,13 +230,15 @@ export function GobbletOnlineView({ language, muted }: { language: Language; mut
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
-      {errorMsg ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{errorMsg}</div> : null}
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
+      <div className="shrink-0">
+        <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
+      </div>
+      {errorMsg ? <div className="shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">{errorMsg}</div> : null}
 
       {user && !activeRoomCode ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-amber-200 bg-white p-4 shadow-sm">
+        <div className="grid shrink-0 gap-2.5 sm:grid-cols-2">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-amber-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-amber-800">
               <Plus className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '建立奇雞連連房間' : 'Create Gobblet Room'}</h3>
@@ -245,19 +250,19 @@ export function GobbletOnlineView({ language, muted }: { language: Language; mut
                 </button>
               ))}
             </div>
-            <button type="button" disabled={busy} onClick={() => { void handleCreate(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-b-4 border-amber-700 bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => { void handleCreate(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-2 border-amber-700 bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 disabled:opacity-50">
               <Wifi className="h-4 w-4" />
               {zh ? '產生房號開房' : 'Create Room'}
             </button>
           </section>
 
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-emerald-200 bg-white p-4 shadow-sm">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-emerald-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-emerald-800">
               <Users className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '輸入房號加入' : 'Join by Code'}</h3>
             </div>
-            <input type="text" value={joinCode} onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))} placeholder="AB3K9Q" maxLength={6} className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2 text-center font-mono text-xl font-black tracking-[0.3em] uppercase" />
-            <button type="button" disabled={busy || joinCode.length !== 6} onClick={() => { void handleJoin(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50">
+            <input type="text" value={joinCode} onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))} placeholder="AB3K9Q" maxLength={6} className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-1.5 text-center font-mono text-xl font-black tracking-[0.3em] uppercase" />
+            <button type="button" disabled={busy || joinCode.length !== 6} onClick={() => { void handleJoin(); }} className="mt-auto inline-flex items-center justify-center gap-1 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50">
               <Users className="h-4 w-4" />
               {zh ? '加入對戰' : 'Join Match'}
             </button>
@@ -266,7 +271,7 @@ export function GobbletOnlineView({ language, muted }: { language: Language; mut
       ) : null}
 
       {user && room?.status === 'waiting' ? (
-        <section className="flex flex-col items-center gap-3 rounded-2xl border-2 border-amber-300 bg-white p-6 text-center shadow-sm">
+        <section className="flex shrink-0 flex-col items-center gap-3 rounded-2xl border-2 border-amber-300 bg-white p-5 text-center shadow-sm">
           <div className="font-mono text-4xl font-black tracking-[0.35em] text-amber-700">{room.roomCode}</div>
           <div className="flex gap-2">
             <button type="button" onClick={() => { void navigator.clipboard.writeText(buildInviteUrl('/games/gobblet', room.roomCode)).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1800); }); }} className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-extrabold text-white">
@@ -279,9 +284,9 @@ export function GobbletOnlineView({ language, muted }: { language: Language; mut
       ) : null}
 
       {user && room && room.status !== 'waiting' && state && myPlayer ? (
-        <div className="flex flex-col gap-3">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <section className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-amber-200 bg-white p-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black">{room.roomCode}</span>
               <span className="font-extrabold">{myPlayer === 1 ? (zh ? '你是藍雞 P1' : 'You: Blue P1') : zh ? '你是橘雞 P2' : 'You: Amber P2'}</span>
               <span className={`rounded-lg px-2 py-0.5 font-extrabold ${isMyTurn ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
@@ -290,49 +295,59 @@ export function GobbletOnlineView({ language, muted }: { language: Language; mut
                   : isMyTurn ? (zh ? '輪到你！' : 'Your Turn!') : zh ? '對手思考中…' : 'Opponent…'}
               </span>
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex gap-1">
               {room.status === 'active' || room.status === 'pending_outcome' ? (
-                <button type="button" onClick={() => { void resignBoardRoom(user, room); }} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 font-extrabold text-rose-700"><Flag className="h-3.5 w-3.5" />{zh ? '認輸' : 'Resign'}</button>
+                <button type="button" onClick={() => { void resignBoardRoom(user, room); }} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2 py-1 font-extrabold text-rose-700"><Flag className="h-3.5 w-3.5" />{zh ? '認輸' : 'Resign'}</button>
               ) : null}
-              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-slate-100 px-2.5 py-1 font-extrabold text-slate-700">{zh ? '離開' : 'Leave'}</button>
+              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-slate-100 px-2 py-1 font-extrabold text-slate-700">{zh ? '離開' : 'Leave'}</button>
             </div>
           </section>
 
-          <div className="mx-auto grid aspect-square w-full max-w-[360px] grid-cols-3 gap-2.5 rounded-3xl border-4 border-amber-300 bg-amber-100/90 p-3 shadow-lg">
-            {state.cells.map((stack, idx) => {
-              const top = stack.length > 0 ? stack[stack.length - 1] : null;
-              const isSel = selected?.source === idx;
-              const isWin = winSet.has(idx);
-              return (
-                <button key={idx} type="button" disabled={!isMyTurn || busy || liveVerifyPending} onClick={() => { void handleCellClick(idx); }} className={`relative flex aspect-square items-center justify-center rounded-2xl border-2 border-b-4 transition ${isWin ? 'border-emerald-500 bg-emerald-100' : isSel ? 'border-sky-500 bg-sky-100' : 'border-amber-200 bg-white'}`}>
-                  {top ? <ChickenIcon player={top.player} size={top.size} className="h-[82%] w-[82%]" /> : null}
-                  {stack.length > 1 ? (
-                    <span className="absolute bottom-1 right-1.5 flex gap-0.5">
-                      {stack.slice(0, -1).map((p, k) => <span key={k} className={`h-2 w-2 rounded-full border border-white ${p.player === 1 ? 'bg-sky-500' : 'bg-amber-500'}`} />)}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
+          <div ref={boardAreaRef} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+            <div
+              className="grid grid-cols-3 gap-2 rounded-3xl border-4 border-amber-300 bg-amber-100/90 p-2 shadow-lg"
+              style={{ width: boardSide, height: boardSide }}
+            >
+              {state.cells.map((stack, idx) => {
+                const top = stack.length > 0 ? stack[stack.length - 1] : null;
+                const isSel = selected?.source === idx;
+                const isWin = winSet.has(idx);
+                return (
+                  <button key={idx} type="button" disabled={!isMyTurn || busy || liveVerifyPending} onClick={() => { void handleCellClick(idx); }} className={`relative flex aspect-square items-center justify-center rounded-2xl border-2 transition ${isWin ? 'border-emerald-500 bg-emerald-100' : isSel ? 'border-sky-500 bg-sky-100' : 'border-amber-200 bg-white'}`}>
+                    {top ? <ChickenIcon player={top.player} size={top.size} className="h-[82%] w-[82%]" /> : null}
+                    {stack.length > 1 ? (
+                      <span className="absolute bottom-1 right-1.5 flex gap-0.5">
+                        {stack.slice(0, -1).map((p, k) => <span key={k} className={`h-2 w-2 rounded-full border border-white ${p.player === 1 ? 'bg-sky-500' : 'bg-amber-500'}`} />)}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white p-2.5">
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white p-1.5">
             {([1, 2, 3] as GobbletSize[]).map((sz) => {
               const cnt = state.reserves[myPlayer][sz];
               const isSel = selected?.source === 'reserve' && selected.size === sz;
               return (
-                <button key={sz} type="button" disabled={!isMyTurn || cnt <= 0 || busy || liveVerifyPending} onClick={() => { unlockAudio(); setSelected(isSel ? null : { source: 'reserve', size: sz }); }} className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 bg-white disabled:opacity-30 ${isSel ? 'border-emerald-500 ring-2 ring-emerald-300' : 'border-slate-200'}`}>
-                  <ChickenIcon player={myPlayer} size={sz} className="h-9 w-9" />
-                  <span className="absolute -right-1 -top-1 rounded-full bg-slate-800 px-1 text-[10px] font-black text-white">{cnt}</span>
+                <button key={sz} type="button" disabled={!isMyTurn || cnt <= 0 || busy || liveVerifyPending} onClick={() => { unlockAudio(); setSelected(isSel ? null : { source: 'reserve', size: sz }); }} className={`relative flex h-10 w-10 items-center justify-center rounded-xl border-2 bg-white disabled:opacity-30 sm:h-11 sm:w-11 ${isSel ? 'border-emerald-500 ring-2 ring-emerald-300' : 'border-slate-200'}`}>
+                  <ChickenIcon player={myPlayer} size={sz} className="h-8 w-8" />
+                  <span className="absolute -right-1 -top-1 rounded-full bg-slate-800 px-1 text-[9px] font-black text-white">{cnt}</span>
                 </button>
               );
             })}
           </div>
 
           {room.status === 'completed' ? (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-2 text-sm font-black text-amber-950">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span>{room.winner === 'void' ? (zh ? '對局作廢' : 'Voided') : room.winner === user.uid ? (zh ? '恭喜獲勝！' : 'You Won!') : zh ? '對手獲勝' : 'Opponent Won'}</span>
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3">
+              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 text-sm font-black text-amber-950 shadow-xl backdrop-blur-sm">
+                <Trophy className="h-5 w-5 text-amber-500" />
+                <span>{room.winner === 'void' ? (zh ? '對局作廢' : 'Voided') : room.winner === user.uid ? (zh ? '恭喜獲勝！' : 'You Won!') : zh ? '對手獲勝' : 'Opponent Won'}</span>
+                <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-amber-500 px-3 py-1 text-xs font-black text-slate-950">
+                  {zh ? '回大廳' : 'Lobby'}
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

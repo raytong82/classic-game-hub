@@ -21,6 +21,7 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import type { GameShellProps } from '../../platform/types';
 import {
   BS_SIZE,
@@ -101,7 +102,9 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
   const [lastMsg, setLastMsg] = useState<string>('');
   const [turnShotDone, setTurnShotDone] = useState<boolean>(false);
   const [winner, setWinner] = useState<1 | 2 | null>(null);
+  const [mobileTab, setMobileTab] = useState<'enemy' | 'own'>('enemy');
   const [records, setRecords] = useState<BsRecords>(() => readBsRecords());
+  const boardSize = useContainerSize<HTMLDivElement>(340, 320);
 
   const aiTimerRef = useRef<number | null>(null);
   const recordedRef = useRef(false);
@@ -307,16 +310,21 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
   const mySunkList = turn === 1 ? p1Sunk : p2Sunk;
   const myHits = countHits(targetGrid);
   const oppHits = countHits(incomingGrid);
+  const isNarrow = boardSize.width < 640;
+  const setupGridSide = Math.max(190, Math.min(360, boardSize.width - 28, boardSize.height - 16));
+  const battleGridSide = isNarrow
+    ? Math.max(200, Math.min(340, boardSize.width - 28, boardSize.height - 58))
+    : Math.max(220, Math.min(360, Math.floor((boardSize.width - 56) / 2), boardSize.height - 68));
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-sky-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      <section className="shrink-0 rounded-2xl border border-sky-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => resetGame('ai', difficulty)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 !onlineOpen && mode === 'ai'
                   ? 'border-sky-600 bg-sky-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -328,7 +336,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
             <button
               type="button"
               onClick={() => resetGame('local2p', difficulty)}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 !onlineOpen && mode === 'local2p'
                   ? 'border-sky-600 bg-sky-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -347,7 +355,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
                 setOfflineWarn(false);
                 setOnlineOpen(true);
               }}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 onlineOpen
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
@@ -358,15 +366,15 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
             </button>
           </div>
           {!onlineOpen ? (
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800">
-                <Trophy className="h-4 w-4 text-amber-500" />
-                {zh ? `AI 勝場 ${records.aiWins}` : `AI Wins ${records.aiWins}`}
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 sm:text-xs">
+                <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                {zh ? `AI 勝 ${records.aiWins}` : `AI ${records.aiWins}`}
               </span>
               <button
                 type="button"
                 onClick={() => resetGame()}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 hover:bg-slate-100"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 active:brightness-95 sm:text-xs"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 {zh ? '重開' : 'Restart'}
@@ -376,7 +384,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
         </div>
 
         {offlineWarn ? (
-          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+          <div className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
             {zh
               ? '目前為離線模式，線上雙人需要網路；人機與本機雙人可離線遊玩。'
               : 'Offline mode — Online 2P needs internet (AI & Local 2P remain offline).'}
@@ -384,13 +392,13 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
         ) : null}
 
         {!onlineOpen && mode === 'ai' && phase === 'setup_p1' ? (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-1.5">
             {(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => setDifficulty(d)}
-                className={`rounded-lg px-2 py-1 text-xs font-bold ${
+                className={`rounded-lg px-2 py-0.5 text-[11px] font-bold sm:py-1 sm:text-xs ${
                   difficulty === d ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-600'
                 }`}
               >
@@ -402,21 +410,23 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
       </section>
 
       {onlineOpen ? (
-        <Suspense
-          fallback={
-            <div className="rounded-2xl border border-sky-200 bg-white p-8 text-center text-sm font-bold text-sky-700">
-              {zh ? '載入線上對戰模組中…' : 'Loading Online 2P…'}
-            </div>
-          }
-        >
-          <BattleshipOnlineView language={language} muted={muted} />
-        </Suspense>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-sky-200 bg-white p-8 text-center text-sm font-bold text-sky-700">
+                {zh ? '載入線上對戰模組中…' : 'Loading Online 2P…'}
+              </div>
+            }
+          >
+            <BattleshipOnlineView language={language} muted={muted} />
+          </Suspense>
+        </div>
       ) : phase === 'setup_p1' || phase === 'setup_p2' ? (
-        <section className="flex flex-col items-center gap-3 rounded-3xl border-2 border-sky-200 bg-white p-3 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 self-stretch">
-            <div className="flex items-center gap-2">
-              <Anchor className="h-5 w-5 text-sky-700" />
-              <h2 className="text-sm font-black text-slate-900">
+        <section className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-hidden rounded-3xl border-2 border-sky-200 bg-white p-2 shadow-sm sm:gap-2 sm:p-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 self-stretch">
+            <div className="flex items-center gap-1.5">
+              <Anchor className="h-4 w-4 text-sky-700" />
+              <h2 className="text-xs font-black text-slate-900 sm:text-sm">
                 {phase === 'setup_p1'
                   ? mode === 'local2p'
                     ? zh ? '玩家 1：部署艦隊' : 'Player 1: Deploy Fleet'
@@ -424,13 +434,13 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
                   : zh ? '玩家 2：部署艦隊' : 'Player 2: Deploy Fleet'}
               </h2>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               <button
                 type="button"
                 onClick={() => setHorizontal((h) => !h)}
-                className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800"
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-800 sm:py-1 sm:text-xs"
               >
-                <RotateCw className="h-3.5 w-3.5" />
+                <RotateCw className="h-3 w-3" />
                 {horizontal ? (zh ? '橫放' : 'Horiz') : zh ? '直放' : 'Vert'}
               </button>
               <button
@@ -439,9 +449,9 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
                   setActiveSetupFleet(randomFleet());
                   playSelect(muted);
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-extrabold text-slate-700 sm:py-1 sm:text-xs"
               >
-                <Shuffle className="h-3.5 w-3.5" />
+                <Shuffle className="h-3 w-3" />
                 {zh ? '隨機' : 'Random'}
               </button>
               <button
@@ -451,15 +461,15 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
                   setSelectedShipId('carrier');
                   playSelect(muted);
                 }}
-                className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-extrabold text-rose-700"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-rose-700 sm:py-1 sm:text-xs"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3 w-3" />
                 {zh ? '清空' : 'Clear'}
               </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap justify-center gap-1.5">
+          <div className="flex shrink-0 flex-wrap justify-center gap-1">
             {FLEET_SPECS.map((sp) => {
               const placed = activeSetupFleet.some((s) => s.id === sp.id);
               const active = selectedShipId === sp.id;
@@ -468,7 +478,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
                   key={sp.id}
                   type="button"
                   onClick={() => setSelectedShipId(sp.id)}
-                  className={`rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+                  className={`rounded-lg border-2 px-1.5 py-0.5 text-[10px] font-extrabold transition sm:px-2 sm:text-xs ${
                     active
                       ? 'border-sky-600 bg-sky-600 text-white'
                       : placed
@@ -482,40 +492,47 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
             })}
           </div>
 
-          <div
-            className="grid w-full max-w-[380px] gap-0.5 rounded-2xl border-4 border-slate-800 bg-sky-900 p-1.5"
-            style={{ gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))` }}
-            onMouseLeave={() => setHoverCell(null)}
-            role="grid"
-            aria-label={zh ? '艦隊部署棋盤' : 'Fleet deployment grid'}
-          >
-            {Array.from({ length: BS_SIZE }, (_, r) =>
-              Array.from({ length: BS_SIZE }, (_, c) => {
-                const key = `${r},${c}`;
-                const shipId = setupMap.get(key);
-                const isPrev = previewShipCells.keys.has(key);
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    data-testid={`bs-setup-${r}-${c}`}
-                    onMouseEnter={() => setHoverCell({ r, c })}
-                    onClick={() => handlePlaceCell(r, c)}
-                    aria-label={`${r + 1},${c + 1}`}
-                    className={[
-                      'aspect-square rounded-[4px] border transition',
-                      isPrev
-                        ? previewShipCells.ok
-                          ? 'border-emerald-300 bg-emerald-400/80'
-                          : 'border-rose-300 bg-rose-400/80'
-                        : shipId
-                          ? 'border-slate-900 bg-slate-500 shadow-inner'
-                          : 'border-sky-800 bg-sky-500/75 hover:bg-sky-400',
-                    ].join(' ')}
-                  />
-                );
-              }),
-            )}
+          <div ref={boardSize.ref} className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+            <div
+              className="grid gap-0.5 rounded-2xl border-4 border-slate-800 bg-sky-900 p-1"
+              style={{
+                width: setupGridSide,
+                height: setupGridSide,
+                gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+              }}
+              onMouseLeave={() => setHoverCell(null)}
+              role="grid"
+              aria-label={zh ? '艦隊部署棋盤' : 'Fleet deployment grid'}
+            >
+              {Array.from({ length: BS_SIZE }, (_, r) =>
+                Array.from({ length: BS_SIZE }, (_, c) => {
+                  const key = `${r},${c}`;
+                  const shipId = setupMap.get(key);
+                  const isPrev = previewShipCells.keys.has(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      data-testid={`bs-setup-${r}-${c}`}
+                      onMouseEnter={() => setHoverCell({ r, c })}
+                      onClick={() => handlePlaceCell(r, c)}
+                      aria-label={`${r + 1},${c + 1}`}
+                      className={[
+                        'h-full w-full rounded-[3px] border transition-colors',
+                        isPrev
+                          ? previewShipCells.ok
+                            ? 'border-emerald-300 bg-emerald-400/80'
+                            : 'border-rose-300 bg-rose-400/80'
+                          : shipId
+                            ? 'border-slate-900 bg-slate-500 shadow-inner'
+                            : 'border-sky-800 bg-sky-500/75 hover:bg-sky-400',
+                      ].join(' ')}
+                    />
+                  );
+                }),
+              )}
+            </div>
           </div>
 
           <button
@@ -523,7 +540,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
             data-testid="bs-start-btn"
             disabled={!validateFleet(activeSetupFleet)}
             onClick={handleConfirmSetup}
-            className="rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-6 py-2.5 text-sm font-black text-white shadow disabled:opacity-45"
+            className="shrink-0 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-6 py-1.5 text-xs font-black text-white shadow active:brightness-95 disabled:opacity-45 sm:py-2 sm:text-sm"
           >
             {phase === 'setup_p1' && mode === 'local2p'
               ? zh ? '完成部署，交給玩家 2' : 'Lock Fleet & Hand Off to P2'
@@ -531,7 +548,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
           </button>
         </section>
       ) : phase === 'handoff_setup_p2' || phase === 'handoff_turn' ? (
-        <section className="flex flex-col items-center gap-4 rounded-3xl border-2 border-amber-300 bg-amber-50 p-8 text-center shadow-sm">
+        <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-3xl border-2 border-amber-300 bg-amber-50 p-6 text-center shadow-sm">
           <Eye className="h-10 w-10 text-amber-600" />
           <h2 className="text-lg font-black text-amber-950">
             {phase === 'handoff_setup_p2'
@@ -541,63 +558,93 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
           <button
             type="button"
             onClick={() => setPhase(phase === 'handoff_setup_p2' ? 'setup_p2' : 'playing')}
-            className="rounded-xl border-b-4 border-sky-800 bg-sky-600 px-6 py-2.5 text-sm font-black text-white"
+            className="rounded-xl border-2 border-sky-800 bg-sky-600 px-6 py-2.5 text-sm font-black text-white active:brightness-95"
           >
             {zh ? '我準備好了' : "I'm Ready"}
           </button>
         </section>
       ) : (
-        <div className="flex flex-col gap-3">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-white px-3.5 py-2.5 text-xs shadow-sm sm:text-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <section className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-sky-200 bg-white px-2.5 py-1.5 text-[11px] shadow-sm sm:text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span
                 data-testid="bs-status"
-                className="rounded-lg bg-sky-100 px-2.5 py-1 font-black text-sky-900"
+                className="rounded-lg bg-sky-100 px-2 py-0.5 font-black text-sky-900"
               >
                 {phase === 'ended'
                   ? mode === 'local2p'
-                    ? zh ? `玩家 ${winner} 擊沉全部敵艦獲勝！` : `Player ${winner} Wins!`
+                    ? zh ? `玩家 ${winner} 獲勝！` : `Player ${winner} Wins!`
                     : winner === 1
-                      ? zh ? '勝利！全數擊沉敵方艦隊' : 'Victory! Enemy fleet sunk'
-                      : zh ? '戰敗！你的艦隊已被擊沉' : 'Defeat! Your fleet was sunk'
+                      ? zh ? '勝利！全數擊沉' : 'Victory!'
+                      : zh ? '戰敗！' : 'Defeat!'
                   : mode === 'ai' && turn === 2
-                    ? zh ? '電腦瞄準開砲中…' : 'AI Firing…'
+                    ? zh ? '電腦瞄準中…' : 'AI Firing…'
                     : zh ? `玩家 ${turn} 回合` : `Player ${turn} Turn`}
               </span>
-              {lastMsg ? <span className="font-bold text-slate-700">{lastMsg}</span> : null}
+              {lastMsg ? <span className="truncate font-bold text-slate-700">{lastMsg}</span> : null}
             </div>
-            <div className="flex items-center gap-2 font-black text-slate-700">
-              <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-emerald-800">
-                {zh ? `命中 ${myHits}/${BS_TOTAL_SHIP_CELLS}` : `Hits ${myHits}/${BS_TOTAL_SHIP_CELLS}`}
+            <div className="flex items-center gap-1.5 font-black text-slate-700">
+              <span className="rounded-lg bg-emerald-50 px-1.5 py-0.5 text-emerald-800 tabular-nums">
+                {zh ? `中 ${myHits}/${BS_TOTAL_SHIP_CELLS}` : `Hit ${myHits}/${BS_TOTAL_SHIP_CELLS}`}
               </span>
-              <span className="rounded-lg bg-rose-50 px-2 py-0.5 text-rose-800">
-                {zh ? `受擊 ${oppHits}/${BS_TOTAL_SHIP_CELLS}` : `Taken ${oppHits}/${BS_TOTAL_SHIP_CELLS}`}
+              <span className="rounded-lg bg-rose-50 px-1.5 py-0.5 text-rose-800 tabular-nums">
+                {zh ? `損 ${oppHits}/${BS_TOTAL_SHIP_CELLS}` : `Tkn ${oppHits}/${BS_TOTAL_SHIP_CELLS}`}
               </span>
             </div>
           </section>
 
           {turnShotDone && mode === 'local2p' && phase === 'playing' ? (
-            <div className="flex items-center justify-center">
+            <div className="flex shrink-0 items-center justify-center">
               <button
                 type="button"
                 onClick={handlePassTurn}
-                className="rounded-xl border-b-4 border-amber-600 bg-amber-400 px-5 py-2 text-sm font-black text-amber-950 shadow"
+                className="rounded-xl border-2 border-amber-600 bg-amber-400 px-5 py-1.5 text-xs font-black text-amber-950 shadow active:brightness-95"
               >
                 {zh ? `交給玩家 ${turn === 1 ? 2 : 1}` : `Pass to Player ${turn === 1 ? 2 : 1}`}
               </button>
             </div>
           ) : null}
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileTab('enemy')}
+              className={`inline-flex items-center justify-center gap-1 rounded-xl border-2 py-1 text-xs font-black ${
+                mobileTab === 'enemy' ? 'border-rose-500 bg-rose-500 text-white' : 'border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+              {zh ? '敵方海域' : 'Enemy'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('own')}
+              className={`inline-flex items-center justify-center gap-1 rounded-xl border-2 py-1 text-xs font-black ${
+                mobileTab === 'own' ? 'border-sky-600 bg-sky-600 text-white' : 'border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              <Anchor className="h-3.5 w-3.5" />
+              {zh ? '我方艦隊' : 'My Fleet'}
+            </button>
+          </div>
+
+          <div ref={boardSize.ref} className="relative flex min-h-0 flex-1 items-center justify-center gap-3 overflow-hidden">
             {/* Enemy radar (fire target) */}
-            <section className="flex flex-col items-center gap-2 rounded-3xl border-2 border-rose-200 bg-white p-3 shadow-sm">
-              <div className="flex items-center gap-1.5 text-xs font-black text-rose-800">
-                <Crosshair className="h-4 w-4" />
+            <section
+              className={`${mobileTab === 'enemy' ? 'flex' : 'hidden'} flex-col items-center gap-1.5 rounded-2xl border-2 border-rose-200 bg-white p-2 shadow-sm md:flex`}
+            >
+              <div className="hidden items-center gap-1 text-xs font-black text-rose-800 md:flex">
+                <Crosshair className="h-3.5 w-3.5" />
                 <span>{zh ? '敵方海域（點擊開砲）' : 'Enemy Waters (Tap to Fire)'}</span>
               </div>
               <div
-                className="grid w-full max-w-[360px] gap-0.5 rounded-2xl border-4 border-slate-800 bg-slate-900 p-1.5"
-                style={{ gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))` }}
+                className="grid gap-0.5 rounded-2xl border-4 border-slate-800 bg-slate-900 p-1"
+                style={{
+                  width: battleGridSide,
+                  height: battleGridSide,
+                  gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                }}
                 role="grid"
                 aria-label={zh ? '敵方雷達棋盤' : 'Enemy radar grid'}
               >
@@ -615,7 +662,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
                         onClick={() => handleFire(r, c)}
                         aria-label={`${zh ? '射擊' : 'Fire'} ${r + 1},${c + 1}`}
                         className={[
-                          'flex aspect-square items-center justify-center rounded-[4px] border text-[10px] font-black transition',
+                          'flex h-full w-full items-center justify-center rounded-[3px] border text-[10px] font-black transition-colors',
                           ch === '2'
                             ? 'border-rose-300 bg-rose-600 text-white'
                             : ch === '1'
@@ -647,14 +694,21 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
             </section>
 
             {/* Own fleet */}
-            <section className="flex flex-col items-center gap-2 rounded-3xl border-2 border-sky-200 bg-white p-3 shadow-sm">
-              <div className="flex items-center gap-1.5 text-xs font-black text-sky-800">
-                <Anchor className="h-4 w-4" />
+            <section
+              className={`${mobileTab === 'own' ? 'flex' : 'hidden'} flex-col items-center gap-1.5 rounded-2xl border-2 border-sky-200 bg-white p-2 shadow-sm md:flex`}
+            >
+              <div className="hidden items-center gap-1 text-xs font-black text-sky-800 md:flex">
+                <Anchor className="h-3.5 w-3.5" />
                 <span>{zh ? '我方海域' : 'Your Fleet'}</span>
               </div>
               <div
-                className="grid w-full max-w-[360px] gap-0.5 rounded-2xl border-4 border-sky-900 bg-sky-950 p-1.5"
-                style={{ gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))` }}
+                className="grid gap-0.5 rounded-2xl border-4 border-sky-900 bg-sky-950 p-1"
+                style={{
+                  width: battleGridSide,
+                  height: battleGridSide,
+                  gridTemplateColumns: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${BS_SIZE}, minmax(0, 1fr))`,
+                }}
                 aria-label={zh ? '我方艦隊棋盤' : 'Own fleet grid'}
               >
                 {Array.from({ length: BS_SIZE }, (_, r) =>
@@ -665,7 +719,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
                       <div
                         key={`${r}-${c}`}
                         className={[
-                          'flex aspect-square items-center justify-center rounded-[4px] border text-[10px] font-black',
+                          'flex h-full w-full items-center justify-center rounded-[3px] border text-[10px] font-black',
                           ch === '2'
                             ? 'border-rose-300 bg-rose-600 text-white'
                             : ch === '1'
@@ -682,27 +736,29 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
                 )}
               </div>
             </section>
-          </div>
 
-          {phase === 'ended' ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span className="text-sm font-black text-amber-950">
-                {mode === 'local2p'
-                  ? zh ? `玩家 ${winner} 獲勝！` : `Player ${winner} Wins!`
-                  : winner === 1
-                    ? zh ? '恭喜你贏得海戰！' : 'You won the battle!'
-                    : zh ? '再接再厲！' : 'Better luck next time!'}
-              </span>
-              <button
-                type="button"
-                onClick={() => resetGame()}
-                className="rounded-xl bg-sky-600 px-4 py-1.5 text-xs font-black text-white"
-              >
-                {zh ? '再玩一局' : 'Play Again'}
-              </button>
-            </div>
-          ) : null}
+            {phase === 'ended' ? (
+              <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+                <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <span className="text-sm font-black text-amber-950">
+                    {mode === 'local2p'
+                      ? zh ? `玩家 ${winner} 獲勝！` : `Player ${winner} Wins!`
+                      : winner === 1
+                        ? zh ? '恭喜你贏得海戰！' : 'You won the battle!'
+                        : zh ? '再接再厲！' : 'Better luck next time!'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => resetGame()}
+                    className="rounded-xl bg-sky-600 px-4 py-1.5 text-xs font-black text-white"
+                  >
+                    {zh ? '再玩一局' : 'Play Again'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       )}
     </main>

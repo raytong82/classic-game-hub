@@ -9,9 +9,11 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 import { ICON_PACK_LIST } from '../lianliankan/config';
+import { TileCornerMark } from '../lianliankan/icons/cornerMark';
 import { resolveIconDef } from '../lianliankan/icons/iconPacks';
 import type { IconPackId } from '../lianliankan/types';
 import {
@@ -59,6 +61,7 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
   const [p1Score, setP1Score] = useState<number>(0);
   const [p2Score, setP2Score] = useState<number>(0);
   const [bonusToast, setBonusToast] = useState<string | null>(null);
+  const boardSize = useContainerSize<HTMLDivElement>(340, 320);
 
   const busyRef = useRef(false);
   const mismatchTimerRef = useRef<number | null>(null);
@@ -239,15 +242,27 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
   const diffLabel = (d: MemoryDifficulty) =>
     d === 'easy' ? (zh ? '簡單' : 'Easy') : d === 'normal' ? (zh ? '普通' : 'Normal') : zh ? '困難' : 'Hard';
 
+  const cellGap = cfg.cols >= 6 ? 6 : 8;
+  const maxBoardW = Math.max(180, boardSize.width - 24);
+  const maxBoardH = Math.max(180, boardSize.height - 24);
+  const cellSide = Math.max(
+    40,
+    Math.min(
+      110,
+      Math.floor(Math.min((maxBoardW - (cfg.cols - 1) * cellGap) / cfg.cols, (maxBoardH - (cfg.rows - 1) * cellGap) / cfg.rows)),
+    ),
+  );
+  const gridW = cellSide * cfg.cols + (cfg.cols - 1) * cellGap;
+
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-emerald-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      <section className="shrink-0 rounded-2xl border border-emerald-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => startGame(difficulty, iconPack, startPeek, 'solo')}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 !onlineOpen && mode === 'solo'
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -259,7 +274,7 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
             <button
               type="button"
               onClick={() => startGame(difficulty, iconPack, false, 'local2p')}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 !onlineOpen && mode === 'local2p'
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -271,7 +286,7 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
             <button
               type="button"
               onClick={handleOpenOnline}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 onlineOpen
                   ? 'border-sky-600 bg-sky-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
@@ -283,8 +298,8 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
           </div>
 
           {!onlineOpen && mode === 'solo' ? (
-            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-              <Trophy className="h-4 w-4 text-amber-500" />
+            <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-800 sm:text-xs">
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
               <span>
                 {best.bestMoves !== null
                   ? zh ? `最少 ${best.bestMoves} 步` : `Best ${best.bestMoves} moves`
@@ -295,7 +310,7 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
         </div>
 
         {offlineWarn ? (
-          <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+          <div className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
             {zh
               ? '目前為離線狀態，無法使用線上雙人對戰；仍可離線玩單人與本機雙人模式！'
               : 'You are offline. Online 2P requires an internet connection — Solo and Local 2P work offline.'}
@@ -304,13 +319,13 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
 
         {!onlineOpen ? (
           <>
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-1.5">
               {(['easy', 'normal', 'hard'] as MemoryDifficulty[]).map((d) => (
                 <button
                   key={d}
                   type="button"
                   onClick={() => startGame(d, iconPack, startPeek, mode)}
-                  className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
+                  className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
                     difficulty === d
                       ? 'bg-emerald-500 text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -320,13 +335,13 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
                 </button>
               ))}
 
-              <label className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-900">
-                <Palette className="h-3.5 w-3.5 text-emerald-600" />
+              <label className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-bold text-emerald-900 sm:text-xs">
+                <Palette className="h-3 w-3 text-emerald-600" />
                 <select
                   value={iconPack}
                   onChange={(e) => setIconPack(e.target.value as IconPackId)}
                   aria-label={zh ? '圖案主題' : 'Icon Theme'}
-                  className="bg-transparent text-xs font-bold text-emerald-900 outline-none"
+                  className="bg-transparent text-[11px] font-bold text-emerald-900 outline-none sm:text-xs"
                 >
                   {ICON_PACK_LIST.map((pack) => (
                     <option key={pack.id} value={pack.id}>
@@ -343,21 +358,21 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
               <button
                 type="button"
                 onClick={() => setStartPeek((p) => !p)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold transition sm:text-xs ${
                   startPeek
                     ? 'border-amber-300 bg-amber-50 text-amber-900'
                     : 'border-slate-200 bg-slate-50 text-slate-500'
                 }`}
               >
-                <Eye className="h-3.5 w-3.5" />
-                {zh ? '開局速記' : 'Start Peek'}
+                <Eye className="h-3 w-3" />
+                {zh ? '開局速記' : 'Peek'}
               </button>
             </div>
 
             {mode === 'local2p' ? (
-              <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 text-xs font-black sm:text-sm">
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-1.5 text-[11px] font-black sm:text-xs">
                 <div
-                  className={`flex items-center justify-between rounded-xl border-2 px-3 py-1.5 ${
+                  className={`flex items-center justify-between rounded-xl border-2 px-2.5 py-1 ${
                     !won && localTurn === 1
                       ? 'border-sky-500 bg-sky-50 text-sky-900'
                       : 'border-slate-200 bg-slate-50 text-slate-600'
@@ -367,7 +382,7 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
                   <span data-testid="memory-p1-score" className="tabular-nums">{p1Score}</span>
                 </div>
                 <div
-                  className={`flex items-center justify-between rounded-xl border-2 px-3 py-1.5 ${
+                  className={`flex items-center justify-between rounded-xl border-2 px-2.5 py-1 ${
                     !won && localTurn === 2
                       ? 'border-rose-500 bg-rose-50 text-rose-900'
                       : 'border-slate-200 bg-slate-50 text-slate-600'
@@ -379,46 +394,46 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
               </div>
             ) : null}
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 sm:text-sm">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-700 sm:text-xs">
                 {mode === 'local2p' ? (
                   <span
                     data-testid="memory-turn"
-                    className={`rounded-lg px-2.5 py-1 font-extrabold ${
+                    className={`rounded-lg px-2 py-0.5 font-extrabold ${
                       localTurn === 1 ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'
                     }`}
                   >
                     {won
                       ? zh ? '對局結束' : 'Match Over'
-                      : zh ? `輪到 P${localTurn} 翻兩張` : `P${localTurn} Turn`}
+                      : zh ? `輪到 P${localTurn}` : `P${localTurn} Turn`}
                   </span>
                 ) : (
                   <>
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1">
+                    <span className="rounded-lg bg-slate-100 px-2 py-0.5">
                       {zh ? '步數' : 'Moves'}: <strong data-testid="memory-moves">{moves}</strong>
                     </span>
-                    <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-sky-800">
+                    <span className="rounded-lg bg-sky-50 px-2 py-0.5 text-sky-800 tabular-nums">
                       {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, '0')}
                     </span>
                   </>
                 )}
-                <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-800">
-                  {zh ? '剩餘' : 'Left'}: <strong>{pairsLeft}</strong>
+                <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-emerald-800">
+                  {zh ? '剩' : 'Left'}: <strong>{pairsLeft}</strong>
                 </span>
                 {peeking ? (
-                  <span className="animate-pulse rounded-lg bg-amber-100 px-2.5 py-1 text-amber-900">
+                  <span className="animate-pulse rounded-lg bg-amber-100 px-2 py-0.5 text-amber-900">
                     {zh ? '速記中…' : 'Memorize!'}
                   </span>
                 ) : null}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 {mode === 'solo' ? (
                   <button
                     type="button"
                     onClick={handleHint}
                     disabled={won || peeking || hintsLeft <= 0}
-                    className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 transition hover:bg-amber-100 disabled:opacity-45"
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-extrabold text-amber-900 transition-colors hover:bg-amber-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
                   >
                     <Lightbulb className="h-3.5 w-3.5" />
                     {zh ? '提示' : 'Hint'} ({hintsLeft})
@@ -427,7 +442,7 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
                 <button
                   type="button"
                   onClick={() => startGame(difficulty, iconPack, startPeek, mode)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 transition hover:bg-sky-100"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 transition-colors hover:bg-sky-100 active:brightness-95 sm:text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {zh ? '重開' : 'Restart'}
@@ -439,33 +454,39 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
       </section>
 
       {onlineOpen ? (
-        <Suspense
-          fallback={
-            <div className="rounded-2xl border border-sky-200 bg-white p-6 text-center text-xs font-bold text-sky-700">
-              {zh ? '載入線上對戰模組中…' : 'Loading online multiplayer…'}
-            </div>
-          }
-        >
-          <MemoryOnlineView
-            language={language}
-            muted={muted}
-            initialDifficulty={difficulty}
-            initialIconPack={iconPack}
-          />
-        </Suspense>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-sky-200 bg-white p-6 text-center text-xs font-bold text-sky-700">
+                {zh ? '載入線上對戰模組中…' : 'Loading online multiplayer…'}
+              </div>
+            }
+          >
+            <MemoryOnlineView
+              language={language}
+              muted={muted}
+              initialDifficulty={difficulty}
+              initialIconPack={iconPack}
+            />
+          </Suspense>
+        </div>
       ) : (
-        <>
+        <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
           {bonusToast ? (
-            <div className="mx-auto w-fit rounded-full bg-amber-500 px-4 py-1 text-xs font-black text-slate-950 shadow">
+            <div className="animate-toast-in pointer-events-none absolute left-1/2 top-2 z-30 whitespace-nowrap rounded-full bg-amber-500 px-3.5 py-1 text-xs font-black text-slate-950 shadow-lg">
               {bonusToast}
             </div>
           ) : null}
 
           {/* Card Grid */}
-          <div className="mx-auto w-full max-w-2xl rounded-3xl border-2 border-emerald-200 bg-gradient-to-b from-emerald-50/90 to-teal-50/80 p-3 shadow-inner sm:p-5">
+          <div className="rounded-3xl border-2 border-emerald-200 bg-gradient-to-b from-emerald-50/90 to-teal-50/80 p-2 shadow-inner sm:p-3">
             <div
-              className="grid gap-2 sm:gap-3"
-              style={{ gridTemplateColumns: `repeat(${cfg.cols}, minmax(0, 1fr))` }}
+              className="grid"
+              style={{
+                width: gridW,
+                gap: cellGap,
+                gridTemplateColumns: `repeat(${cfg.cols}, ${cellSide}px)`,
+              }}
               role="grid"
               aria-label={zh ? '記憶翻翻樂牌面' : 'Memory cards grid'}
             >
@@ -483,8 +504,10 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
                     data-flipped={isFaceUp ? 'true' : 'false'}
                     onClick={() => handleCardClick(card)}
                     aria-label={isFaceUp ? iconDef.name[language] : `${zh ? '翻牌' : 'Card'} ${idx + 1}`}
-                    style={
-                      isFaceUp
+                    style={{
+                      width: cellSide,
+                      height: cellSide,
+                      ...(isFaceUp
                         ? {
                             backgroundColor: iconDef.tileBg,
                             borderColor: isHinted
@@ -493,34 +516,28 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
                                 ? '#0284c7'
                                 : owner === 2
                                   ? '#e11d48'
-                                  : iconDef.tileBorder,
-                            borderBottomColor: isHinted
-                              ? '#d97706'
-                              : owner === 1
-                                ? '#0369a1'
-                                : owner === 2
-                                  ? '#be123c'
-                                  : iconDef.tileShadow,
+                                  : iconDef.frameAccent,
                           }
-                        : undefined
-                    }
+                        : undefined),
+                    }}
                     className={[
-                      'relative flex aspect-square items-center justify-center rounded-2xl border-2 border-b-4 p-2 transition duration-150 sm:p-3',
+                      'relative flex items-center justify-center rounded-2xl border-2 p-1.5 transition-[box-shadow,filter,border-color,background-color] duration-150 sm:p-2',
                       isFaceUp
                         ? card.matched
                           ? owner === 1
-                            ? 'opacity-90 ring-2 ring-sky-400'
+                            ? 'opacity-90 shadow-[0_0_0_2px_rgba(56,189,248,0.8)]'
                             : owner === 2
-                              ? 'opacity-90 ring-2 ring-rose-400'
-                              : 'opacity-80 ring-2 ring-emerald-400'
+                              ? 'opacity-90 shadow-[0_0_0_2px_rgba(251,113,133,0.8)]'
+                              : 'opacity-85 shadow-[0_0_0_2px_rgba(52,211,153,0.75)]'
                           : isHinted
-                            ? 'scale-105 ring-2 ring-amber-400'
+                            ? 'animate-tile-hint'
                             : 'shadow-sm'
-                        : 'border-emerald-700 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0.5',
+                        : 'border-emerald-700 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow hover:brightness-105 active:brightness-95',
                     ].join(' ')}
                   >
                     {isFaceUp ? (
                       <>
+                        <TileCornerMark kind={iconDef.cornerMark} color={iconDef.frameAccent} />
                         {iconDef.renderSvg('block h-full w-full pointer-events-none')}
                         {owner ? (
                           <span
@@ -533,7 +550,7 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
                         ) : null}
                       </>
                     ) : (
-                      <span className="text-xl font-black text-emerald-100 sm:text-3xl">?</span>
+                      <span className="text-xl font-black text-emerald-100 sm:text-2xl">?</span>
                     )}
                   </button>
                 );
@@ -542,35 +559,37 @@ export function MemoryGame({ language, muted, isOnline = true }: GameShellProps)
           </div>
 
           {won ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-              {mode === 'solo' ? (
-                <div className="flex items-center gap-0.5 text-amber-500">
-                  {[1, 2, 3].map((n) => (
-                    <Star key={n} className={`h-5 w-5 ${n <= stars ? 'fill-amber-400' : 'text-amber-200'}`} />
-                  ))}
-                </div>
-              ) : (
-                <Trophy className="h-5 w-5 text-amber-500" />
-              )}
-              <span className="text-base font-black text-amber-950">
-                {mode === 'local2p'
-                  ? p1Score === p2Score
-                    ? zh ? `平手！(${p1Score} : ${p2Score})` : `Draw! (${p1Score} : ${p2Score})`
-                    : p1Score > p2Score
-                      ? zh ? `P1 藍方獲勝！(${p1Score} : ${p2Score})` : `P1 Blue Wins! (${p1Score} : ${p2Score})`
-                      : zh ? `P2 紅方獲勝！(${p2Score} : ${p1Score})` : `P2 Rose Wins! (${p2Score} : ${p1Score})`
-                  : zh ? `全部配對完成！共 ${moves} 步` : `All matched in ${moves} moves!`}
-              </span>
-              <button
-                type="button"
-                onClick={() => startGame(difficulty, iconPack, startPeek, mode)}
-                className="rounded-xl border-b-2 border-emerald-700 bg-emerald-500 px-4 py-1.5 text-sm font-extrabold text-white hover:bg-emerald-400"
-              >
-                {zh ? '再玩一局' : 'Play Again'}
-              </button>
+            <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+              <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                {mode === 'solo' ? (
+                  <div className="flex items-center gap-0.5 text-amber-500">
+                    {[1, 2, 3].map((n) => (
+                      <Star key={n} className={`h-5 w-5 ${n <= stars ? 'fill-amber-400' : 'text-amber-200'}`} />
+                    ))}
+                  </div>
+                ) : (
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                )}
+                <span className="text-base font-black text-amber-950">
+                  {mode === 'local2p'
+                    ? p1Score === p2Score
+                      ? zh ? `平手！(${p1Score} : ${p2Score})` : `Draw! (${p1Score} : ${p2Score})`
+                      : p1Score > p2Score
+                        ? zh ? `P1 藍方獲勝！(${p1Score} : ${p2Score})` : `P1 Blue Wins! (${p1Score} : ${p2Score})`
+                        : zh ? `P2 紅方獲勝！(${p2Score} : ${p1Score})` : `P2 Rose Wins! (${p2Score} : ${p1Score})`
+                    : zh ? `全部配對完成！共 ${moves} 步` : `All matched in ${moves} moves!`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => startGame(difficulty, iconPack, startPeek, mode)}
+                  className="rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-1.5 text-sm font-extrabold text-white active:brightness-95"
+                >
+                  {zh ? '再玩一局' : 'Play Again'}
+                </button>
+              </div>
             </div>
           ) : null}
-        </>
+        </div>
       )}
     </main>
   );

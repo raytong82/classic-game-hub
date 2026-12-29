@@ -90,8 +90,8 @@ export function OnlineAuthCard({
         </h3>
         <p className="text-xs leading-relaxed text-slate-600">
           {zh
-            ? '所有 19 款單機／離線遊戲皆免登入；只有建立或加入「線上雙人房間」時需要 Google 登入以確保房號與勝負紀錄安全（不讀取／公開你的 Email）。'
-            : 'All 19 offline games require no sign-in. Google Sign-In is only used when creating or joining an online 2P room (your email is never shared or stored).'}
+            ? '所有 26 款單機／離線遊戲皆免登入；只有建立或加入「線上雙人房間」時需要 Google 登入以確保房號與勝負紀錄安全（不讀取／公開你的 Email）。'
+            : 'All 26 offline games require no sign-in. Google Sign-In is only used when creating or joining an online 2P room (your email is never shared or stored).'}
         </p>
       </div>
 
@@ -101,7 +101,7 @@ export function OnlineAuthCard({
         onClick={() => {
           void handleSignIn();
         }}
-        className="inline-flex items-center gap-2 rounded-2xl border-b-4 border-sky-700 bg-sky-500 px-5 py-2.5 text-sm font-extrabold text-white shadow-md transition hover:bg-sky-400 disabled:opacity-50"
+        className="inline-flex items-center gap-2 rounded-2xl border-2 border-sky-700 bg-sky-500 px-5 py-2.5 text-sm font-extrabold text-white shadow-md transition hover:bg-sky-400 disabled:opacity-50"
       >
         <LogIn className="h-4 w-4" />
         {signingIn ? (zh ? '登入中…' : 'Signing in…') : zh ? '使用 Google 帳號登入' : 'Sign in with Google'}

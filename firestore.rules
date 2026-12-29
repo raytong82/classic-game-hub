@@ -43,8 +43,8 @@ rules_version = '2';
 //    revealedMask [0123], p1Score/p2Score, lastMoveRow/Col/HitMine/By, moveCount (0..256),
 //    pending*, winner, endReason (''|'win'|'resignation'|'disputed').
 // 10. /boardRooms/{roomCode} + /moves/{turnIndex} (immutable append-only)
-//     gameType ('checkers'|'connect4'|'tictactoe'|'gobblet'|'backgammon'), variant,
-//     seed, p1Id/p2Id, turn, boardState (<=1024), lastMoveBy, turnCount (0..500),
+//     gameType ('checkers'|'connect4'|'tictactoe'|'gobblet'|'backgammon'|'dotsboxes'|'banqi'), variant,
+//     seed, p1Id/p2Id, turn, boardState (<=1024, regex-validated per game), lastMoveBy, turnCount (0..500),
 //     drawOfferBy, pending*, winner, endReason (''|'win'|'draw'|'resignation'|'disputed').
 // 11. /battleshipRooms/{roomCode} + /shots/{turnIndex} (immutable append-only)
 //     status ('waiting'|'setup'|'active'|'reveal'|'completed'), phase, p1Id/p2Id,
@@ -52,7 +52,7 @@ rules_version = '2';
 //     p1Hits/p2Hits (0..17), pendingRow/Col, lastMoveBy, turnCount (0..200),
 //     pendingClaimBy/Winner, winner, endReason (''|'sunk_all'|'resignation'|'disputed').
 // 12. /raceRooms/{roomCode} + /players/{uid} + /moves/{uid}_{moveIndex} (immutable append-only)
-//     gameType ('hexic'|'gemswap'), difficulty ('easy'|'normal'|'hard'), seed,
+//     gameType ('hexic'|'gemswap'|'tetris'|'mastermind'), difficulty ('easy'|'normal'|'hard'), seed,
 //     status ('waiting'|'playing'|'pending_outcome'|'completed'), startedAt, pending*, winnerId,
 //     endReason (''|'timeout'|'resignation'|'disputed'); player score 0..500000, moves 0..300.
 //
@@ -62,15 +62,15 @@ rules_version = '2';
 //     list: authenticated hostId or guestId only
 //     delete: host only while waiting with empty guestId (atomic with host player doc for llkRooms/raceRooms)
 // - /gomokuRooms/{roomCode}: join, single-stone move + move doc, confirm pending,
-//     reject->completed/void/disputed, resign, draw
+//     reject or 20s stall-void->completed/void/disputed, resign, draw
 // - /llkRooms/{roomCode}: join + fresh player doc, claim cleared or timeout -> pending_outcome,
 //     confirm or reject->disputed/void (two-party /clears prefix replay), self-resign,
 //     void timeout (pairsLeft == 0 or pending_outcome + 15s grace)
 // - /othelloRooms, /memoryRooms, /mineFlagsRooms, /boardRooms: join, turn-gated move + immutable log doc,
-//     confirm pending_outcome, dispute->completed/void/disputed (non-claimant on pending_outcome
-//     or non-last-mover on active), self-resign (plus draw offer/decline/accept on othelloRooms/boardRooms).
+//     confirm pending_outcome, dispute->completed/void/disputed (non-claimant or 20s stall on pending_outcome,
+//     or non-last-mover on active), self-resign (plus draw offer/decline/accept on othelloRooms and eligible boardRooms).
 // - /battleshipRooms: join, SHA-256 commit once, fire/reply single-cell delta + /shots doc, reveal once,
-//     non-winner confirm sunk_all, dispute after dual reveal or 20s stall, self-resign.
+//     non-winner confirm sunk_all, dispute after dual reveal or 20s/120s stall, self-resign.
 // - /raceRooms: join + fresh player doc, 150ms rate-limited score/moves sync + /moves doc,
 //     server-clock 120s timeout claim -> pending_outcome, confirm or reject/15s-grace void, self-resign.
 // - All move/turn/shot/clear/attack subcollections: get/list participants only, append-only create
@@ -79,10 +79,10 @@ rules_version = '2';
 // Prototype Note: Client-direct rules (Spark free tier, no backend Admin SDK).
 // All 8 online room collections rely on client-side replay verification and two-party outcome
 // confirmation rather than server-side adjudication. Seed-based Lianliankan, Memory Flip,
-// Minesweeper Flags, Backgammon, Hexic, and Gem Swap rooms expose `seed` to participants so
-// clients can reconstruct boards/dice and verify moves locally; these rooms are strictly for
-// casual friend play only. Migrate adjudication and hidden state to a backend (e.g. Cloud
-// Functions / Admin SDK) before broad public or ranked launch.
+// Minesweeper Flags, Backgammon, Hexic, Gem Swap, Banqi, Tetris, and Mastermind rooms expose
+// `seed` to participants so clients can reconstruct boards/dice/pieces/codes and verify moves locally;
+// these rooms are strictly for casual friend play only. Migrate adjudication and hidden state to a
+// backend (e.g. Cloud Functions / Admin SDK) before broad public or ranked launch.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -252,7 +252,8 @@ service cloud.firestore {
     function validGomokuRejectOutcome(prev, next) {
       return isGomokuParticipant(prev)
         && prev.pendingClaimBy in [prev.hostId, prev.guestId]
-        && prev.pendingClaimBy != request.auth.uid
+        && (prev.pendingClaimBy != request.auth.uid
+          || request.time.toMillis() >= prev.updatedAt.toMillis() + 20000)
         && next.status == 'completed'
         && next.winner == 'void'
         && next.endReason == 'disputed'
@@ -445,6 +446,7 @@ service cloud.firestore {
         && (data.aRow != data.bRow || data.aCol != data.bCol)
         && isValidLlkClearCoords(data, difficulty)
         && data.iconId is string && data.iconId.size() >= 1 && data.iconId.size() <= 40
+        && data.iconId.trim().size() >= 1
         && data.viaBomb is bool
         && data.shufflesBefore is int && data.shufflesBefore >= 0 && data.shufflesBefore <= 12
         && data.createdAt is timestamp;
@@ -1142,7 +1144,8 @@ service cloud.firestore {
     function validOthelloDispute(prev, next) {
       let fromPending = prev.status == 'pending_outcome'
         && prev.pendingClaimBy in [prev.hostId, prev.guestId]
-        && prev.pendingClaimBy != request.auth.uid;
+        && (prev.pendingClaimBy != request.auth.uid
+          || request.time.toMillis() >= prev.updatedAt.toMillis() + 20000);
       let fromActive = prev.status == 'active'
         && prev.turnCount >= 1
         && prev.lastMoveBy in [prev.hostId, prev.guestId]
@@ -1540,7 +1543,8 @@ service cloud.firestore {
     function validMemoryDispute(prev, next) {
       let fromPending = prev.status == 'pending_outcome'
         && prev.pendingClaimBy in [prev.hostId, prev.guestId]
-        && prev.pendingClaimBy != request.auth.uid;
+        && (prev.pendingClaimBy != request.auth.uid
+          || request.time.toMillis() >= prev.updatedAt.toMillis() + 20000);
       let fromActive = prev.status == 'active'
         && prev.turnCount >= 1
         && prev.lastFlipBy in [prev.hostId, prev.guestId]
@@ -1906,7 +1910,8 @@ service cloud.firestore {
     function validMineFlagsDispute(prev, next) {
       let fromPending = prev.status == 'pending_outcome'
         && prev.pendingClaimBy in [prev.hostId, prev.guestId]
-        && prev.pendingClaimBy != request.auth.uid;
+        && (prev.pendingClaimBy != request.auth.uid
+          || request.time.toMillis() >= prev.updatedAt.toMillis() + 20000);
       let fromActive = prev.status == 'active'
         && prev.moveCount >= 1
         && prev.lastMoveBy in [prev.hostId, prev.guestId]
@@ -2064,7 +2069,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Shared Board Rooms (checkers, connect4, tictactoe, gobblet, backgammon)
+    // Shared Board Rooms (checkers, connect4, tictactoe, gobblet, backgammon, dotsboxes, banqi)
     // -------------------------------------------------------------------------
     function boardRoomPath(roomCode) {
       return /databases/$(database)/documents/boardRooms/$(roomCode);
@@ -2081,21 +2086,39 @@ service cloud.firestore {
 
     function isValidBoardVariant(gameType, variant) {
       return (gameType == 'tictactoe' && variant in ['classic', 'infinity'])
-        || (gameType in ['checkers', 'connect4', 'gobblet', 'backgammon'] && variant == 'standard');
+        || (gameType == 'dotsboxes' && variant in ['4x4', '5x5'])
+        || (gameType in ['checkers', 'connect4', 'gobblet', 'backgammon', 'banqi'] && variant == 'standard');
     }
 
-    function validBoardMinWinTurns(gameType, turnCount) {
+    function validBoardMinWinTurns(gameType, variant, turnCount) {
       return (gameType in ['tictactoe', 'gobblet'] && turnCount >= 5)
         || (gameType == 'connect4' && turnCount >= 7)
+        || (gameType == 'banqi' && turnCount >= 16)
+        || (gameType == 'dotsboxes' && variant == '4x4' && turnCount >= 25)
+        || (gameType == 'dotsboxes' && variant == '5x5' && turnCount >= 36)
         || (gameType in ['checkers', 'backgammon'] && turnCount >= 1);
     }
 
-    function isValidInitialBoardState(gameType, boardState) {
+    function isValidInitialBoardState(gameType, variant, boardState) {
       return (gameType == 'checkers' && boardState == '0202020220202020020202020000000000000000101010100101010110101010|0')
         || (gameType == 'connect4' && boardState.matches('^0{42}$'))
         || (gameType == 'tictactoe' && boardState == '000000000||')
         || (gameType == 'gobblet' && boardState == ',,,,,,,,|222|222')
-        || (gameType == 'backgammon' && boardState == '-2,0,0,0,0,5,0,3,0,0,0,-5,5,0,0,0,-3,0,-5,0,0,0,0,2|0,0,0,0');
+        || (gameType == 'backgammon' && boardState == '-2,0,0,0,0,5,0,3,0,0,0,-5,5,0,0,0,-3,0,-5,0,0,0,0,2|0,0,0,0')
+        || (gameType == 'dotsboxes' && variant == '4x4' && boardState.matches('^0{20}\\|0{20}\\|0{16}$'))
+        || (gameType == 'dotsboxes' && variant == '5x5' && boardState.matches('^0{30}\\|0{30}\\|0{25}$'))
+        || (gameType == 'banqi' && boardState.matches('^H{64}\\|0\\|0$'));
+    }
+
+    function isValidBoardStateFormat(gameType, variant, boardState) {
+      return (gameType == 'checkers' && boardState.matches('^[0-4]{64}\\|[0-9]{1,3}$'))
+        || (gameType == 'connect4' && boardState.matches('^[012]{42}$'))
+        || (gameType == 'tictactoe' && boardState.matches('^[012]{9}\\|[0-8]{0,5}\\|[0-8]{0,5}$'))
+        || (gameType == 'gobblet' && boardState.matches('^([12][123]){0,3}(,([12][123]){0,3}){8}\\|[012]{3}\\|[012]{3}$'))
+        || (gameType == 'backgammon' && boardState.matches('^-?[0-9]{1,2}(,-?[0-9]{1,2}){23}\\|[0-9]{1,2}(,[0-9]{1,2}){3}$'))
+        || (gameType == 'dotsboxes' && variant == '4x4' && boardState.matches('^[012]{20}\\|[012]{20}\\|[012]{16}$'))
+        || (gameType == 'dotsboxes' && variant == '5x5' && boardState.matches('^[012]{30}\\|[012]{30}\\|[012]{25}$'))
+        || (gameType == 'banqi' && boardState.matches('^(\\.\\.|HH|[RB][GAERHCS]){32}\\|[012]\\|[0-9]{1,3}$'));
     }
 
     function isValidBoardRoom(data) {
@@ -2114,7 +2137,7 @@ service cloud.firestore {
           'winner', 'endReason', 'createdAt', 'updatedAt'
         ])
         && isValidRoomCode(data.roomCode)
-        && data.gameType in ['checkers', 'connect4', 'tictactoe', 'gobblet', 'backgammon']
+        && data.gameType in ['checkers', 'connect4', 'tictactoe', 'gobblet', 'backgammon', 'dotsboxes', 'banqi']
         && data.variant is string && isValidBoardVariant(data.gameType, data.variant)
         && data.status in ['waiting', 'active', 'pending_outcome', 'completed']
         && data.seed is int && data.seed >= 1 && data.seed <= 2147483647
@@ -2127,6 +2150,8 @@ service cloud.firestore {
         && data.hostSidePref in ['p1', 'p2', 'random']
         && data.turn in ['p1', 'p2']
         && data.boardState is string && data.boardState.size() >= 1 && data.boardState.size() <= 1024
+        && data.boardState.trim().size() >= 1
+        && isValidBoardStateFormat(data.gameType, data.variant, data.boardState)
         && isValidUidOrEmpty(data.lastMoveBy)
         && data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 500
         && isValidUidOrEmpty(data.drawOfferBy)
@@ -2145,7 +2170,9 @@ service cloud.firestore {
         && data.turnIndex is int && data.turnIndex >= 0 && data.turnIndex <= 499
         && isValidUidOrEmpty(data.playerId) && data.playerId.size() >= 1
         && data.payload is string && data.payload.size() >= 1 && data.payload.size() <= 256
+        && data.payload.trim().size() >= 1
         && data.stateAfter is string && data.stateAfter.size() >= 1 && data.stateAfter.size() <= 1024
+        && data.stateAfter.trim().size() >= 1
         && data.createdAt is timestamp;
     }
 
@@ -2169,12 +2196,13 @@ service cloud.firestore {
     function validBoardMove(roomCode, prev, next) {
       let moveDocPath = /databases/$(database)/documents/boardRooms/$(roomCode)/moves/$(string(prev.turnCount));
       let winOk = next.pendingEndReason == 'win'
-        && ((prev.gameType == 'gobblet' && next.pendingWinner in [prev.p1Id, prev.p2Id])
-          || (prev.gameType != 'gobblet' && next.pendingWinner == request.auth.uid));
+        && ((prev.gameType in ['gobblet', 'dotsboxes'] && next.pendingWinner in [prev.p1Id, prev.p2Id])
+          || (!(prev.gameType in ['gobblet', 'dotsboxes']) && next.pendingWinner == request.auth.uid));
       let drawOk = next.pendingEndReason == 'draw'
         && next.pendingWinner == 'draw'
-        && (prev.gameType in ['checkers', 'connect4']
-          || (prev.gameType == 'tictactoe' && prev.variant == 'classic'));
+        && (prev.gameType in ['checkers', 'connect4', 'banqi']
+          || (prev.gameType == 'tictactoe' && prev.variant == 'classic')
+          || (prev.gameType == 'dotsboxes' && prev.variant == '4x4'));
       let stateValid = (next.status == 'active'
           && next.turnCount < 500
           && next.diff(prev).affectedKeys().hasOnly([
@@ -2182,7 +2210,7 @@ service cloud.firestore {
           ]))
         || (next.status == 'pending_outcome'
           && next.pendingClaimBy == request.auth.uid
-          && validBoardMinWinTurns(prev.gameType, next.turnCount)
+          && validBoardMinWinTurns(prev.gameType, prev.variant, next.turnCount)
           && (winOk || drawOk)
           && next.diff(prev).affectedKeys().hasOnly([
             'turn', 'boardState', 'lastMoveBy', 'turnCount', 'drawOfferBy',
@@ -2220,7 +2248,8 @@ service cloud.firestore {
     function validBoardDispute(prev, next) {
       let fromPending = prev.status == 'pending_outcome'
         && prev.pendingClaimBy in [prev.hostId, prev.guestId]
-        && prev.pendingClaimBy != request.auth.uid;
+        && (prev.pendingClaimBy != request.auth.uid
+          || request.time.toMillis() >= prev.updatedAt.toMillis() + 20000);
       let fromActive = prev.status == 'active'
         && prev.turnCount >= 1
         && prev.lastMoveBy in [prev.hostId, prev.guestId]
@@ -2241,6 +2270,9 @@ service cloud.firestore {
     }
 
     function validBoardDrawAction(prev, next) {
+      let drawAllowed = prev.gameType in ['checkers', 'connect4', 'banqi']
+        || (prev.gameType == 'tictactoe' && prev.variant == 'classic')
+        || (prev.gameType == 'dotsboxes' && prev.variant == '4x4');
       let offerOk = prev.drawOfferBy == ''
         && next.status == 'active'
         && next.drawOfferBy == request.auth.uid
@@ -2263,6 +2295,7 @@ service cloud.firestore {
           'pendingClaimBy', 'pendingWinner', 'pendingEndReason', 'updatedAt'
         ]);
       return isBoardParticipant(prev)
+        && drawAllowed
         && next.updatedAt == request.time
         && (offerOk || declineOk || acceptOk);
     }
@@ -2302,7 +2335,7 @@ service cloud.firestore {
         && request.resource.data.p1Id == ''
         && request.resource.data.p2Id == ''
         && request.resource.data.turn == 'p1'
-        && isValidInitialBoardState(request.resource.data.gameType, request.resource.data.boardState)
+        && isValidInitialBoardState(request.resource.data.gameType, request.resource.data.variant, request.resource.data.boardState)
         && request.resource.data.lastMoveBy == ''
         && request.resource.data.turnCount == 0
         && request.resource.data.drawOfferBy == ''
@@ -2453,6 +2486,7 @@ service cloud.firestore {
         && data.col is int && data.col >= 0 && data.col <= 9
         && data.hit is bool
         && data.sunkShip in ['', 'carrier', 'battleship', 'cruiser', 'submarine', 'destroyer']
+        && (data.hit == true || data.sunkShip == '')
         && data.createdAt is timestamp;
     }
 
@@ -2663,12 +2697,12 @@ service cloud.firestore {
         && ((request.auth.uid == resource.data.p1Id
             && resource.data.p1Reveal == ''
             && request.resource.data.p1Reveal.size() >= 10
-            && request.resource.data.p1Reveal.matches('^\\{.+\\}$')
+            && request.resource.data.p1Reveal.matches('^\\{"fleet":\\[.+\\],"salt":"[0-9a-f]{24}"\\}$')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p1Reveal', 'updatedAt']))
           || (request.auth.uid == resource.data.p2Id
             && resource.data.p2Reveal == ''
             && request.resource.data.p2Reveal.size() >= 10
-            && request.resource.data.p2Reveal.matches('^\\{.+\\}$')
+            && request.resource.data.p2Reveal.matches('^\\{"fleet":\\[.+\\],"salt":"[0-9a-f]{24}"\\}$')
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p2Reveal', 'updatedAt'])));
 
       // Confirm outcome (reveal -> completed, non-winner only after both reveals)
@@ -2763,7 +2797,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Race Rooms (hexic, gemswap 120s mirrored-seed score race)
+    // Race Rooms (hexic, gemswap, tetris, mastermind 120s mirrored-seed score race)
     // -------------------------------------------------------------------------
     function raceRoomPath(roomCode) {
       return /databases/$(database)/documents/raceRooms/$(roomCode);
@@ -2795,7 +2829,7 @@ service cloud.firestore {
           'winnerId', 'endReason', 'createdAt', 'startedAt', 'updatedAt'
         ])
         && isValidRoomCode(data.roomCode)
-        && data.gameType in ['hexic', 'gemswap']
+        && data.gameType in ['hexic', 'gemswap', 'tetris', 'mastermind']
         && data.difficulty in ['easy', 'normal', 'hard']
         && data.status in ['waiting', 'playing', 'pending_outcome', 'completed']
         && data.seed is int && data.seed >= 1 && data.seed <= 2147483647
@@ -2831,7 +2865,15 @@ service cloud.firestore {
         && isValidUidOrEmpty(data.uid) && data.uid.size() >= 1
         && data.moveIndex is int && data.moveIndex >= 1 && data.moveIndex <= 300
         && data.payload is string && data.payload.size() >= 1 && data.payload.size() <= 64
+        && data.payload.trim().size() >= 1
         && data.createdAt is timestamp;
+    }
+
+    function validRaceScoreDelta(gameType, prevScore, nextScore) {
+      return nextScore >= prevScore
+        && ((gameType == 'mastermind' && nextScore <= prevScore + 3000)
+          || (gameType == 'tetris' && nextScore <= prevScore + 12000)
+          || (gameType in ['hexic', 'gemswap'] && nextScore <= prevScore + 25000));
     }
 
     function validRaceTimeoutWinner(roomCode, prev, winnerId) {
@@ -2996,8 +3038,7 @@ service cloud.firestore {
           && request.resource.data.displayName == resource.data.displayName
           && request.resource.data.moves == resource.data.moves + 1
           && request.resource.data.moves <= 300
-          && request.resource.data.score >= resource.data.score
-          && request.resource.data.score <= resource.data.score + 25000
+          && validRaceScoreDelta(get(raceRoomPath(roomCode)).data.gameType, resource.data.score, request.resource.data.score)
           && request.resource.data.score <= 500000
           && request.resource.data.maxCombo >= resource.data.maxCombo
           && request.resource.data.maxCombo <= 50

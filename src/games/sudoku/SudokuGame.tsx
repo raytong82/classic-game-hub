@@ -15,6 +15,7 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import type { GameShellProps } from '../../platform/types';
 import {
   cloneSudokuGrid,
@@ -50,6 +51,7 @@ export function SudokuGame({ language, muted }: GameShellProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [won, setWon] = useState<boolean>(false);
   const [records, setRecords] = useState<SudokuRecords>(() => readSudokuRecords());
+  const boardSize = useContainerSize<HTMLDivElement>(340, 340);
 
   const startNewGame = useCallback(
     (nextDiff: SudokuDifficulty = difficulty) => {
@@ -231,17 +233,19 @@ export function SudokuGame({ language, muted }: GameShellProps) {
   const diffLabel = (d: SudokuDifficulty) =>
     d === 'easy' ? (zh ? '簡單' : 'Easy') : d === 'normal' ? (zh ? '普通' : 'Normal') : zh ? '困難' : 'Hard';
 
+  const boardSide = Math.max(210, Math.min(420, boardSize.width - 12, boardSize.height - 12));
+
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-indigo-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      <section className="shrink-0 rounded-2xl border border-indigo-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             {(['easy', 'normal', 'hard'] as SudokuDifficulty[]).map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => startNewGame(d)}
-                className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
+                className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
                   difficulty === d
                     ? 'bg-indigo-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -252,22 +256,22 @@ export function SudokuGame({ language, muted }: GameShellProps) {
             ))}
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
-            <span className="rounded-lg bg-indigo-50 px-2.5 py-1 tabular-nums">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-900 sm:text-xs">
+            <span className="rounded-lg bg-indigo-50 px-2 py-0.5 tabular-nums">
               {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, '0')}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Trophy className="h-4 w-4 text-amber-500" />
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
               {bestTime !== null ? `${bestTime}s` : '—'}
             </span>
           </div>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-100 pt-2.5">
+        <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1 border-t border-slate-100 pt-1.5">
           <button
             type="button"
             onClick={() => setNotesMode((m) => !m)}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition ${
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-extrabold transition sm:text-xs ${
               notesMode
                 ? 'border-indigo-500 bg-indigo-600 text-white'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -280,7 +284,7 @@ export function SudokuGame({ language, muted }: GameShellProps) {
             type="button"
             onClick={handleHint}
             disabled={won || hintsLeft <= 0}
-            className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 disabled:opacity-45"
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
           >
             <Lightbulb className="h-3.5 w-3.5" />
             {zh ? '提示' : 'Hint'} ({hintsLeft})
@@ -289,7 +293,7 @@ export function SudokuGame({ language, muted }: GameShellProps) {
             type="button"
             onClick={handleUndo}
             disabled={undoStack.length === 0 || won}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100 disabled:opacity-45"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
           >
             <Undo2 className="h-3.5 w-3.5" />
             {zh ? '撤銷' : 'Undo'}
@@ -298,7 +302,7 @@ export function SudokuGame({ language, muted }: GameShellProps) {
             type="button"
             onClick={() => placeDigit(0)}
             disabled={won || !selected || initialState.puzzle[selected.r][selected.c] !== 0}
-            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-45"
+            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
           >
             <Eraser className="h-3.5 w-3.5" />
             {zh ? '清除' : 'Erase'}
@@ -306,7 +310,7 @@ export function SudokuGame({ language, muted }: GameShellProps) {
           <button
             type="button"
             onClick={() => startNewGame()}
-            className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 hover:bg-sky-100"
+            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 hover:bg-sky-100 active:brightness-95 sm:text-xs"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {zh ? '新題' : 'New'}
@@ -315,83 +319,105 @@ export function SudokuGame({ language, muted }: GameShellProps) {
       </section>
 
       {/* 9x9 Sudoku Grid */}
-      <div className="mx-auto w-full max-w-[460px] rounded-2xl border-[3px] border-indigo-900 bg-indigo-900 p-1 shadow-xl">
+      <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
         <div
-          className="grid aspect-square w-full grid-cols-9 bg-indigo-300"
-          role="grid"
-          aria-label={zh ? '數獨棋盤' : 'Sudoku board'}
+          style={{ width: boardSide, height: boardSide }}
+          className="rounded-2xl border-[3px] border-indigo-900 bg-indigo-900 p-1 shadow-xl"
         >
-          {grid.map((row, r) =>
-            row.map((val, c) => {
-              const key = `${r},${c}`;
-              const isGiven = initialState.puzzle[r][c] !== 0;
-              const isSelected = selected !== null && selected.r === r && selected.c === c;
-              const isPeer =
-                selected !== null &&
-                !isSelected &&
-                (selected.r === r ||
-                  selected.c === c ||
-                  (Math.floor(selected.r / 3) === Math.floor(r / 3) &&
-                    Math.floor(selected.c / 3) === Math.floor(c / 3)));
-              const isSameDigit = selectedVal > 0 && val === selectedVal && !isSelected;
-              const isConflict = conflicts.has(key);
-              const cellNotes = notes[key] ?? [];
+          <div
+            className="grid h-full w-full grid-cols-9 grid-rows-9 bg-indigo-300"
+            role="grid"
+            aria-label={zh ? '數獨棋盤' : 'Sudoku board'}
+          >
+            {grid.map((row, r) =>
+              row.map((val, c) => {
+                const key = `${r},${c}`;
+                const isGiven = initialState.puzzle[r][c] !== 0;
+                const isSelected = selected !== null && selected.r === r && selected.c === c;
+                const isPeer =
+                  selected !== null &&
+                  !isSelected &&
+                  (selected.r === r ||
+                    selected.c === c ||
+                    (Math.floor(selected.r / 3) === Math.floor(r / 3) &&
+                      Math.floor(selected.c / 3) === Math.floor(c / 3)));
+                const isSameDigit = selectedVal > 0 && val === selectedVal && !isSelected;
+                const isConflict = conflicts.has(key);
+                const cellNotes = notes[key] ?? [];
 
-              const borderR = c === 2 || c === 5 ? 'border-r-2 border-r-indigo-900' : c < 8 ? 'border-r border-r-indigo-200' : '';
-              const borderB = r === 2 || r === 5 ? 'border-b-2 border-b-indigo-900' : r < 8 ? 'border-b border-b-indigo-200' : '';
+                const borderR = c === 2 || c === 5 ? 'border-r-2 border-r-indigo-900' : c < 8 ? 'border-r border-r-indigo-200' : '';
+                const borderB = r === 2 || r === 5 ? 'border-b-2 border-b-indigo-900' : r < 8 ? 'border-b border-b-indigo-200' : '';
 
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  data-testid={`sudoku-cell-${r}-${c}`}
-                  onClick={() => setSelected({ r, c })}
-                  aria-label={`${zh ? '數獨格' : 'Cell'} (${r + 1}, ${c + 1}) ${val || (zh ? '空白' : 'empty')}`}
-                  className={[
-                    'relative flex aspect-square items-center justify-center transition focus:outline-none',
-                    borderR,
-                    borderB,
-                    isConflict
-                      ? 'bg-rose-100 text-rose-700'
-                      : isSelected
-                        ? 'bg-sky-200 ring-2 ring-inset ring-sky-600'
-                        : isSameDigit
-                          ? 'bg-indigo-100'
-                          : isPeer
-                            ? 'bg-sky-50'
-                            : 'bg-white',
-                  ].join(' ')}
-                >
-                  {val > 0 ? (
-                    <span
-                      className={`text-lg font-black sm:text-2xl ${
-                        isConflict
-                          ? 'text-rose-700'
-                          : isGiven
-                            ? 'text-slate-900'
-                            : 'text-sky-700'
-                      }`}
-                    >
-                      {val}
-                    </span>
-                  ) : cellNotes.length > 0 ? (
-                    <span className="grid h-full w-full grid-cols-3 grid-rows-3 p-[1px] text-[8px] font-bold leading-none text-slate-500 sm:text-[9px]">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
-                        <span key={d} className="flex items-center justify-center">
-                          {cellNotes.includes(d) ? d : ''}
-                        </span>
-                      ))}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            }),
-          )}
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    data-testid={`sudoku-cell-${r}-${c}`}
+                    onClick={() => setSelected({ r, c })}
+                    aria-label={`${zh ? '數獨格' : 'Cell'} (${r + 1}, ${c + 1}) ${val || (zh ? '空白' : 'empty')}`}
+                    className={[
+                      'relative flex h-full w-full items-center justify-center transition-colors focus:outline-none',
+                      borderR,
+                      borderB,
+                      isConflict
+                        ? 'bg-rose-100 text-rose-700'
+                        : isSelected
+                          ? 'bg-sky-200 shadow-[inset_0_0_0_2px_rgba(2,132,199,0.95)]'
+                          : isSameDigit
+                            ? 'bg-indigo-100'
+                            : isPeer
+                              ? 'bg-sky-50'
+                              : 'bg-white',
+                    ].join(' ')}
+                  >
+                    {val > 0 ? (
+                      <span
+                        className={`text-base font-black sm:text-xl ${
+                          isConflict
+                            ? 'text-rose-700'
+                            : isGiven
+                              ? 'text-slate-900'
+                              : 'text-sky-700'
+                        }`}
+                      >
+                        {val}
+                      </span>
+                    ) : cellNotes.length > 0 ? (
+                      <span className="grid h-full w-full grid-cols-3 grid-rows-3 p-[1px] text-[7px] font-bold leading-none text-slate-500 sm:text-[9px]">
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
+                          <span key={d} className="flex items-center justify-center">
+                            {cellNotes.includes(d) ? d : ''}
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              }),
+            )}
+          </div>
         </div>
+
+        {won ? (
+          <div className="absolute inset-0 z-20 flex items-center justify-center p-4">
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+              <span className="text-base font-black text-amber-950">
+                {zh ? `數獨完成！耗時 ${elapsedSeconds} 秒` : `Solved in ${elapsedSeconds}s!`}
+              </span>
+              <button
+                type="button"
+                onClick={() => startNewGame()}
+                className="rounded-xl border-2 border-indigo-800 bg-indigo-600 px-4 py-1.5 text-sm font-extrabold text-white active:brightness-95"
+              >
+                {zh ? '再玩一局' : 'Play Again'}
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Number Pad 1-9 */}
-      <div className="mx-auto grid w-full max-w-[460px] grid-cols-9 gap-1 sm:gap-1.5">
+      <div className="mx-auto grid w-full max-w-[420px] shrink-0 grid-cols-9 gap-1 pb-0.5 sm:gap-1.5">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => {
           const left = Math.max(0, 9 - digitCounts[digit]);
           return (
@@ -401,7 +427,7 @@ export function SudokuGame({ language, muted }: GameShellProps) {
               data-testid={`sudoku-num-${digit}`}
               onClick={() => placeDigit(digit)}
               disabled={won}
-              className={`flex flex-col items-center justify-center rounded-xl border-2 border-b-4 py-1.5 shadow-sm transition active:translate-y-0.5 disabled:opacity-45 sm:py-2 ${
+              className={`flex flex-col items-center justify-center rounded-xl border-2 py-1 shadow-sm transition-colors active:brightness-95 disabled:opacity-45 sm:py-1.5 ${
                 left === 0
                   ? 'border-slate-200 bg-slate-100 text-slate-400'
                   : notesMode
@@ -409,33 +435,14 @@ export function SudokuGame({ language, muted }: GameShellProps) {
                     : 'border-sky-300 bg-white text-sky-900 hover:bg-sky-50'
               }`}
             >
-              <span className="text-base font-black leading-none sm:text-xl">{digit}</span>
-              <span className="mt-0.5 text-[9px] font-bold leading-none text-slate-400 sm:text-[10px]">
+              <span className="text-base font-black leading-none sm:text-lg">{digit}</span>
+              <span className="mt-0.5 text-[9px] font-bold leading-none text-slate-400">
                 {left}
               </span>
             </button>
           );
         })}
       </div>
-
-      {won ? (
-        <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-          <span className="text-base font-black text-amber-950">
-            {zh ? `數獨完成！耗時 ${elapsedSeconds} 秒` : `Solved in ${elapsedSeconds}s!`}
-          </span>
-          <button
-            type="button"
-            onClick={() => startNewGame()}
-            className="rounded-xl border-b-2 border-indigo-800 bg-indigo-600 px-4 py-1.5 text-sm font-extrabold text-white"
-          >
-            {zh ? '再玩一局' : 'Play Again'}
-          </button>
-        </div>
-      ) : (
-        <p className="text-center text-xs text-slate-500">
-          {zh ? '支援鍵盤 1–9、方向鍵、Backspace 清除、[N] 切換筆記模式。' : 'Use keys 1–9, arrows, Backspace, and [N] for Notes mode.'}
-        </p>
-      )}
     </main>
   );
 }

@@ -26,6 +26,7 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../platform/audio';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import { readStorage, writeStorage } from '../../platform/storage';
 import type { GameShellProps } from '../../platform/types';
 import {
@@ -111,6 +112,7 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
   const [phase, setPhase] = useState<'playing' | 'won' | 'lost' | 'duel_done'>('playing');
   const [toast, setToast] = useState<string | null>(null);
   const [records, setRecords] = useState<GemRecords>(() => readGemRecords());
+  const boardSize = useContainerSize<HTMLDivElement>(340, 340);
 
   // FX States
   const [particles, setParticles] = useState<ParticleFx[]>([]);
@@ -513,16 +515,17 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
   );
   const diffLabel = (d: GemDifficulty) =>
     d === 'easy' ? (zh ? '簡單' : 'Easy') : d === 'normal' ? (zh ? '普通' : 'Normal') : zh ? '困難' : 'Hard';
+  const boardSide = Math.max(200, Math.min(460, boardSize.width - 12, boardSize.height - 12));
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-violet-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      <section className="shrink-0 rounded-2xl border border-violet-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => resetGame(difficulty, endless, 'solo')}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 !onlineOpen && mode === 'solo'
                   ? 'border-violet-600 bg-violet-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -535,7 +538,7 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
               type="button"
               data-testid="gem-mode-local2p"
               onClick={() => resetGame(difficulty, false, 'local2p')}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 !onlineOpen && mode === 'local2p'
                   ? 'border-violet-600 bg-violet-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700'
@@ -554,7 +557,7 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
                 setOfflineWarn(false);
                 setOnlineOpen(true);
               }}
-              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
+              className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold transition sm:px-2.5 sm:text-xs ${
                 onlineOpen
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'
@@ -565,15 +568,15 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
             </button>
           </div>
           {!onlineOpen ? (
-            <div className="flex items-center gap-1.5 text-xs font-bold text-violet-900">
-              <Trophy className="h-4 w-4 text-amber-500" />
-              <span>{records[difficulty].bestScore}</span>
+            <div className="flex items-center gap-1 text-xs font-bold text-violet-900">
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
+              <span className="tabular-nums">{records[difficulty].bestScore}</span>
             </div>
           ) : null}
         </div>
 
         {offlineWarn ? (
-          <div className="mb-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">
+          <div className="mb-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
             {zh
               ? '目前為離線模式，線上雙人競速需要網路；單人與本機雙人可離線遊玩。'
               : 'Offline mode — Online 2P race needs internet (Solo & Local 2P remain offline).'}
@@ -582,14 +585,14 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
 
         {!onlineOpen ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+              <div className="flex flex-wrap items-center gap-1">
                 {(['easy', 'normal', 'hard'] as GemDifficulty[]).map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => resetGame(d, endless, mode)}
-                    className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition ${
+                    className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
                       difficulty === d
                         ? 'bg-violet-600 text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -602,13 +605,13 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
                   <button
                     type="button"
                     onClick={() => resetGame(difficulty, !endless, 'solo')}
-                    className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
+                    className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold transition sm:px-2 sm:py-1 sm:text-xs ${
                       endless
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
                         : 'border-slate-200 bg-slate-50 text-slate-600'
                     }`}
                   >
-                    <InfinityIcon className="h-3.5 w-3.5" />
+                    <InfinityIcon className="h-3 w-3" />
                     {zh ? '無盡' : 'Endless'}
                   </button>
                 ) : null}
@@ -617,25 +620,25 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
                   onClick={toggleReducedFx}
                   data-testid="gem-fx-toggle"
                   aria-pressed={!reducedFx}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold transition sm:px-2 sm:py-1 sm:text-xs ${
                     reducedFx
                       ? 'border-slate-300 bg-slate-100 text-slate-600'
                       : 'border-amber-300 bg-amber-50 text-amber-900'
                   }`}
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3 w-3" />
                   {reducedFx ? (zh ? '精簡特效' : 'Reduced FX') : zh ? '炫彩特效' : 'Full FX'}
                 </button>
               </div>
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-black sm:text-sm">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black sm:text-xs">
                 {mode === 'local2p' ? (
                   <>
                     <span
                       data-testid="gem-duel-p1"
-                      className={`rounded-lg px-2.5 py-1 ${
+                      className={`rounded-lg px-2 py-0.5 tabular-nums ${
                         duelTurn === 0 && phase === 'playing'
                           ? 'bg-rose-600 text-white'
                           : 'bg-rose-50 text-rose-800'
@@ -645,7 +648,7 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
                     </span>
                     <span
                       data-testid="gem-duel-p2"
-                      className={`rounded-lg px-2.5 py-1 ${
+                      className={`rounded-lg px-2 py-0.5 tabular-nums ${
                         duelTurn === 1 && phase === 'playing'
                           ? 'bg-sky-600 text-white'
                           : 'bg-sky-50 text-sky-800'
@@ -653,35 +656,38 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
                     >
                       P2: {duelScores[1]}
                     </span>
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700">
-                      {zh ? '剩餘' : 'Left'}: <span data-testid="gem-moves">{movesLeft}</span>
+                    <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-slate-700 tabular-nums">
+                      {zh ? '剩' : 'Left'}: <span data-testid="gem-moves">{movesLeft}</span>
                     </span>
                   </>
                 ) : (
                   <>
-                    <span className="rounded-lg bg-violet-50 px-2.5 py-1 text-violet-900">
+                    <span className="rounded-lg bg-violet-50 px-2 py-0.5 text-violet-900 tabular-nums">
                       {zh ? '分數' : 'Score'}: <span data-testid="gem-score">{score}</span>
                     </span>
                     {!endless ? (
-                      <span className="rounded-lg bg-sky-50 px-2.5 py-1 text-sky-800">
+                      <span className="rounded-lg bg-sky-50 px-2 py-0.5 text-sky-800 tabular-nums">
                         {zh ? '步數' : 'Moves'}: <span data-testid="gem-moves">{movesLeft}</span>
                       </span>
                     ) : null}
                   </>
                 )}
-                {combo > 1 ? (
-                  <span className="inline-flex animate-pulse items-center gap-0.5 rounded-lg bg-amber-100 px-2 py-1 text-orange-700">
-                    <Flame className="h-3.5 w-3.5" />×{combo}
-                  </span>
-                ) : null}
+                <span
+                  aria-hidden={combo <= 1}
+                  className={`inline-flex min-w-[46px] items-center justify-center gap-0.5 rounded-lg bg-amber-100 px-1.5 py-0.5 text-orange-700 tabular-nums ${
+                    combo > 1 ? 'animate-pulse opacity-100' : 'opacity-0'
+                  }`}
+                >
+                  <Flame className="h-3 w-3" />×{Math.max(2, combo)}
+                </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={handleHint}
                   disabled={phase !== 'playing'}
-                  className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-100 disabled:opacity-45"
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
                 >
                   <Lightbulb className="h-3.5 w-3.5" />
                   {zh ? '提示' : 'Hint'}
@@ -690,7 +696,7 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
                   type="button"
                   onClick={handleShuffle}
                   disabled={phase !== 'playing' || shufflesLeft <= 0}
-                  className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-extrabold text-sky-800 hover:bg-sky-100 disabled:opacity-45"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 hover:bg-sky-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
                 >
                   <Shuffle className="h-3.5 w-3.5" />
                   {zh ? '洗牌' : 'Shuffle'} ({shufflesLeft})
@@ -698,7 +704,7 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
                 <button
                   type="button"
                   onClick={() => resetGame()}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 active:brightness-95 sm:text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {zh ? '重開' : 'Restart'}
@@ -707,15 +713,15 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
             </div>
 
             {mode === 'solo' && !endless ? (
-              <div className="mt-2 flex items-center gap-2 text-[11px] font-bold text-slate-500">
-                <span>{zh ? `目標 ${cfg.targetScore}` : `Goal ${cfg.targetScore}`}</span>
-                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+              <div className="mt-1.5 flex items-center gap-2 text-[11px] font-bold text-slate-500">
+                <span className="shrink-0 tabular-nums">{zh ? `目標 ${cfg.targetScore}` : `Goal ${cfg.targetScore}`}</span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-[width] duration-200"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
-                <span>{progressPct}%</span>
+                <span className="shrink-0 tabular-nums">{progressPct}%</span>
               </div>
             ) : null}
           </>
@@ -723,208 +729,205 @@ export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps
       </section>
 
       {onlineOpen ? (
-        <Suspense
-          fallback={
-            <div className="rounded-2xl border border-violet-200 bg-white p-8 text-center text-sm font-bold text-violet-700">
-              {zh ? '載入線上競速模組中…' : 'Loading Online 2P Race…'}
-            </div>
-          }
-        >
-          <GemSwapOnlineView language={language} muted={muted} />
-        </Suspense>
-      ) : (
-      <>
-      {/* Gem Board with Arcade FX Layer */}
-      <div className="relative mx-auto w-full max-w-[460px]">
-        <div
-          style={{ touchAction: 'none' }}
-          className={[
-            'relative overflow-hidden rounded-3xl border-2 border-violet-300 bg-gradient-to-b from-violet-100 to-fuchsia-100 p-2 shadow-inner sm:p-3',
-            shaking && !reducedFx ? 'animate-fx-board-shake' : '',
-          ].join(' ')}
-        >
-          <div
-            className="relative grid aspect-square gap-1 sm:gap-1.5"
-            style={{ gridTemplateColumns: `repeat(${cfg.size}, minmax(0, 1fr))` }}
-            role="grid"
-            aria-label={zh ? '寶石對對碰棋盤' : 'Gem Swap board'}
-          >
-            {board.map((row, r) =>
-              row.map((cell, c) => {
-                const key = `${r},${c}`;
-                const isSelected = selected !== null && selected.r === r && selected.c === c;
-                const isHinted = hintSet.has(key);
-                const isInvalid = invalidKeys.has(key);
-                const isDropped = droppedUids.has(cell.uid);
-                const visual = GEM_VISUALS[cell.color % GEM_VISUALS.length];
-
-                return (
-                  <button
-                    key={cell.uid}
-                    type="button"
-                    data-testid={`gem-cell-${r}-${c}`}
-                    data-hinted={isHinted ? 'true' : undefined}
-                    onClick={() => handleCellClick(r, c)}
-                    onPointerDown={(e) => handlePointerDown(e, r, c)}
-                    onPointerUp={handlePointerUp}
-                    aria-label={`${zh ? visual.nameZh : visual.nameEn} (${r + 1}, ${c + 1})`}
-                    style={{
-                      backgroundColor: cell.special === 'rainbow' ? '#fef9c3' : visual.bg,
-                      borderColor: isSelected ? '#0284c7' : isHinted ? '#f59e0b' : visual.border,
-                    }}
-                    className={[
-                      'relative flex aspect-square items-center justify-center rounded-xl border-2 border-b-[3px] p-1 transition-transform duration-100 select-none',
-                      isSelected ? 'z-10 scale-110 ring-2 ring-sky-500' : 'hover:scale-105',
-                      isHinted ? 'animate-tile-hint z-10 ring-2 ring-amber-400' : '',
-                      isInvalid ? 'animate-tile-shake ring-2 ring-rose-500' : '',
-                      isDropped && !reducedFx ? 'animate-fx-gem-drop' : '',
-                    ].join(' ')}
-                  >
-                    {renderGemIcon(cell.color, cell.special, 'block h-full w-full pointer-events-none')}
-                    {cell.special === 'row' ? (
-                      <MoveHorizontal className="pointer-events-none absolute bottom-0.5 h-3 w-3 rounded bg-white/85 text-slate-900" />
-                    ) : null}
-                    {cell.special === 'col' ? (
-                      <MoveVertical className="pointer-events-none absolute right-0.5 h-3 w-3 rounded bg-white/85 text-slate-900" />
-                    ) : null}
-                  </button>
-                );
-              }),
-            )}
-
-            {/* FX Overlay Layer (Lasers, Lightning, Particles, Float Scores) */}
-            {!reducedFx ? (
-              <div className="pointer-events-none absolute inset-0 z-20 overflow-visible" aria-hidden="true">
-                {lasers.map((l) =>
-                  l.orientation === 'h' ? (
-                    <div
-                      key={l.id}
-                      className="animate-fx-laser-h absolute left-0 right-0 h-5 rounded-full bg-gradient-to-r from-amber-300 via-white to-sky-300 shadow-[0_0_16px_rgba(250,204,21,0.95)]"
-                      style={{ top: `${((l.index + 0.5) / cfg.size) * 100}%` }}
-                    />
-                  ) : (
-                    <div
-                      key={l.id}
-                      className="animate-fx-laser-v absolute bottom-0 top-0 w-5 rounded-full bg-gradient-to-b from-amber-300 via-white to-sky-300 shadow-[0_0_16px_rgba(250,204,21,0.95)]"
-                      style={{ left: `${((l.index + 0.5) / cfg.size) * 100}%` }}
-                    />
-                  ),
-                )}
-
-                {lightning ? (
-                  <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
-                    {lightning.targets.map((target, idx) => {
-                      const x1 = ((lightning.origin.c + 0.5) / cfg.size) * 100;
-                      const y1 = ((lightning.origin.r + 0.5) / cfg.size) * 100;
-                      const x2 = ((target.c + 0.5) / cfg.size) * 100;
-                      const y2 = ((target.r + 0.5) / cfg.size) * 100;
-                      const mx = (x1 + x2) / 2 + (idx % 2 === 0 ? 4 : -4);
-                      const my = (y1 + y2) / 2 + (idx % 2 === 0 ? -4 : 4);
-                      return (
-                        <path
-                          key={`${lightning.id}-${idx}`}
-                          d={`M ${x1} ${y1} L ${mx} ${my} L ${x2} ${y2}`}
-                          fill="none"
-                          stroke="#fde047"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="animate-fx-lightning"
-                        />
-                      );
-                    })}
-                  </svg>
-                ) : null}
-
-                {particles.map((p) => (
-                  <span
-                    key={p.id}
-                    className="animate-fx-particle absolute h-2.5 w-2.5 rounded-full shadow-sm"
-                    style={
-                      {
-                        left: `${p.xPct}%`,
-                        top: `${p.yPct}%`,
-                        backgroundColor: p.color,
-                        '--tx': `${p.tx}px`,
-                        '--ty': `${p.ty}px`,
-                      } as CSSProperties
-                    }
-                  />
-                ))}
-
-                {floatTexts.map((f) => (
-                  <div
-                    key={f.id}
-                    className="animate-fx-float-score absolute text-center"
-                    style={{ left: `${f.xPct}%`, top: `${f.yPct}%` }}
-                  >
-                    <span
-                      className={`block whitespace-nowrap font-black drop-shadow-[0_2px_4px_rgba(15,23,42,0.75)] ${
-                        f.isSpecial ? 'text-xl text-amber-300 sm:text-2xl' : 'text-lg text-white'
-                      }`}
-                    >
-                      {f.text}
-                    </span>
-                    {f.subText ? (
-                      <span className="block whitespace-nowrap rounded-full bg-violet-900/85 px-2 py-0.5 text-[10px] font-black text-amber-200 shadow">
-                        {f.subText}
-                      </span>
-                    ) : null}
-                  </div>
-                ))}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-violet-200 bg-white p-8 text-center text-sm font-bold text-violet-700">
+                {zh ? '載入線上競速模組中…' : 'Loading Online 2P Race…'}
               </div>
-            ) : null}
-          </div>
-        </div>
-
-        {toast ? (
-          <div
-            role="status"
-            className="animate-toast-in pointer-events-none absolute left-1/2 top-2.5 z-30 whitespace-nowrap rounded-full bg-violet-800 px-3.5 py-1 text-xs font-extrabold text-white shadow-lg"
+            }
           >
-            {toast}
-          </div>
-        ) : null}
-      </div>
-
-      {phase !== 'playing' ? (
-        <div
-          className={`flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 px-5 py-3 shadow-sm ${
-            phase === 'won' || phase === 'duel_done'
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-              : 'border-rose-300 bg-rose-50 text-rose-950'
-          }`}
-        >
-          <span className="text-base font-black">
-            {phase === 'duel_done'
-              ? duelScores[0] === duelScores[1]
-                ? zh ? `平手！(${duelScores[0]} : ${duelScores[1]})` : `Draw! (${duelScores[0]} : ${duelScores[1]})`
-                : duelScores[0] > duelScores[1]
-                  ? zh ? `玩家 1 獲勝！(${duelScores[0]} : ${duelScores[1]})` : `P1 Wins! (${duelScores[0]} : ${duelScores[1]})`
-                  : zh ? `玩家 2 獲勝！(${duelScores[1]} : ${duelScores[0]})` : `P2 Wins! (${duelScores[1]} : ${duelScores[0]})`
-              : phase === 'won'
-                ? zh ? `達成目標！總分 ${score}` : `Goal reached! Score ${score}`
-                : zh ? `步數用完！總分 ${score}` : `Out of moves! Score ${score}`}
-          </span>
-          <button
-            type="button"
-            onClick={() => resetGame()}
-            className="rounded-xl border-b-2 border-violet-700 bg-violet-600 px-4 py-1.5 text-sm font-extrabold text-white"
-          >
-            {zh ? '再玩一局' : 'Play Again'}
-          </button>
+            <GemSwapOnlineView language={language} muted={muted} />
+          </Suspense>
         </div>
       ) : (
-        <p className="text-center text-xs text-slate-500">
-          {mode === 'local2p'
-            ? zh
-              ? '本機雙人輪流交換！共 20 步（每人 10 回），連鎖分數全歸當回合玩家。'
-              : 'Local 2P shared board! 20 total moves (10 each); cascades count for the active player.'
-            : zh
-              ? '點擊或滑動相鄰寶石交換。4 連消產生雷射光束，5 連消或 T/L 型產生彩虹閃電炸彈！'
-              : 'Tap or swipe adjacent gems. Match 4 for laser beams, 5 or T/L for rainbow lightning!'}
-        </p>
-      )}
-      </>
+        <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+          {/* Gem Board with Arcade FX Layer */}
+          <div
+            style={{ width: boardSide, height: boardSide, touchAction: 'none' }}
+            className={[
+              'relative overflow-hidden rounded-3xl border-2 border-violet-300 bg-gradient-to-b from-violet-100 to-fuchsia-100 p-1.5 shadow-inner sm:p-2.5',
+              shaking && !reducedFx ? 'animate-fx-board-shake' : '',
+            ].join(' ')}
+          >
+            <div
+              className="relative grid h-full w-full gap-1 sm:gap-1.5"
+              style={{
+                gridTemplateColumns: `repeat(${cfg.size}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${cfg.size}, minmax(0, 1fr))`,
+              }}
+              role="grid"
+              aria-label={zh ? '寶石對對碰棋盤' : 'Gem Swap board'}
+            >
+              {board.map((row, r) =>
+                row.map((cell, c) => {
+                  const key = `${r},${c}`;
+                  const isSelected = selected !== null && selected.r === r && selected.c === c;
+                  const isHinted = hintSet.has(key);
+                  const isInvalid = invalidKeys.has(key);
+                  const isDropped = droppedUids.has(cell.uid);
+                  const visual = GEM_VISUALS[cell.color % GEM_VISUALS.length];
+
+                  return (
+                    <button
+                      key={cell.uid}
+                      type="button"
+                      data-testid={`gem-cell-${r}-${c}`}
+                      data-hinted={isHinted ? 'true' : undefined}
+                      onClick={() => handleCellClick(r, c)}
+                      onPointerDown={(e) => handlePointerDown(e, r, c)}
+                      onPointerUp={handlePointerUp}
+                      aria-label={`${zh ? visual.nameZh : visual.nameEn} (${r + 1}, ${c + 1})`}
+                      style={{
+                        backgroundColor: cell.special === 'rainbow' ? '#fef9c3' : visual.bg,
+                        borderColor: isSelected ? '#0284c7' : isHinted ? '#f59e0b' : visual.border,
+                      }}
+                      className={[
+                        'relative flex h-full w-full items-center justify-center rounded-xl border-2 p-0.5 transition-[box-shadow,filter,border-color] duration-100 select-none sm:p-1',
+                        isSelected
+                          ? 'z-10 shadow-[0_0_0_2px_rgba(14,165,233,0.9),0_0_14px_rgba(14,165,233,0.55)] brightness-105'
+                          : 'hover:brightness-[1.03]',
+                        isHinted ? 'animate-tile-hint z-10' : '',
+                        isInvalid ? 'animate-tile-shake' : '',
+                        isDropped && !reducedFx ? 'animate-fx-gem-drop' : '',
+                      ].join(' ')}
+                    >
+                      {renderGemIcon(cell.color, cell.special, 'block h-full w-full pointer-events-none')}
+                      {cell.special === 'row' ? (
+                        <MoveHorizontal className="pointer-events-none absolute bottom-0.5 h-3 w-3 rounded bg-white/85 text-slate-900" />
+                      ) : null}
+                      {cell.special === 'col' ? (
+                        <MoveVertical className="pointer-events-none absolute right-0.5 h-3 w-3 rounded bg-white/85 text-slate-900" />
+                      ) : null}
+                    </button>
+                  );
+                }),
+              )}
+
+              {/* FX Overlay Layer (Lasers, Lightning, Particles, Float Scores) */}
+              {!reducedFx ? (
+                <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
+                  {lasers.map((l) =>
+                    l.orientation === 'h' ? (
+                      <div
+                        key={l.id}
+                        className="animate-fx-laser-h absolute left-0 right-0 h-5 rounded-full bg-gradient-to-r from-amber-300 via-white to-sky-300 shadow-[0_0_16px_rgba(250,204,21,0.95)]"
+                        style={{ top: `${((l.index + 0.5) / cfg.size) * 100}%` }}
+                      />
+                    ) : (
+                      <div
+                        key={l.id}
+                        className="animate-fx-laser-v absolute bottom-0 top-0 w-5 rounded-full bg-gradient-to-b from-amber-300 via-white to-sky-300 shadow-[0_0_16px_rgba(250,204,21,0.95)]"
+                        style={{ left: `${((l.index + 0.5) / cfg.size) * 100}%` }}
+                      />
+                    ),
+                  )}
+
+                  {lightning ? (
+                    <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+                      {lightning.targets.map((target, idx) => {
+                        const x1 = ((lightning.origin.c + 0.5) / cfg.size) * 100;
+                        const y1 = ((lightning.origin.r + 0.5) / cfg.size) * 100;
+                        const x2 = ((target.c + 0.5) / cfg.size) * 100;
+                        const y2 = ((target.r + 0.5) / cfg.size) * 100;
+                        const mx = (x1 + x2) / 2 + (idx % 2 === 0 ? 4 : -4);
+                        const my = (y1 + y2) / 2 + (idx % 2 === 0 ? -4 : 4);
+                        return (
+                          <path
+                            key={`${lightning.id}-${idx}`}
+                            d={`M ${x1} ${y1} L ${mx} ${my} L ${x2} ${y2}`}
+                            fill="none"
+                            stroke="#fde047"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="animate-fx-lightning"
+                          />
+                        );
+                      })}
+                    </svg>
+                  ) : null}
+
+                  {particles.map((p) => (
+                    <span
+                      key={p.id}
+                      className="animate-fx-particle absolute h-2.5 w-2.5 rounded-full shadow-sm"
+                      style={
+                        {
+                          left: `${p.xPct}%`,
+                          top: `${p.yPct}%`,
+                          backgroundColor: p.color,
+                          '--tx': `${p.tx}px`,
+                          '--ty': `${p.ty}px`,
+                        } as CSSProperties
+                      }
+                    />
+                  ))}
+
+                  {floatTexts.map((f) => (
+                    <div
+                      key={f.id}
+                      className="animate-fx-float-score absolute text-center"
+                      style={{ left: `${f.xPct}%`, top: `${f.yPct}%` }}
+                    >
+                      <span
+                        className={`block whitespace-nowrap font-black drop-shadow-[0_2px_4px_rgba(15,23,42,0.75)] ${
+                          f.isSpecial ? 'text-xl text-amber-300 sm:text-2xl' : 'text-lg text-white'
+                        }`}
+                      >
+                        {f.text}
+                      </span>
+                      {f.subText ? (
+                        <span className="block whitespace-nowrap rounded-full bg-violet-900/85 px-2 py-0.5 text-[10px] font-black text-amber-200 shadow">
+                          {f.subText}
+                        </span>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {toast ? (
+            <div
+              role="status"
+              className="animate-toast-in pointer-events-none absolute left-1/2 top-2 z-30 whitespace-nowrap rounded-full bg-violet-800 px-3.5 py-1 text-xs font-extrabold text-white shadow-lg"
+            >
+              {toast}
+            </div>
+          ) : null}
+
+          {phase !== 'playing' ? (
+            <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+              <div
+                className={`flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 px-5 py-3 shadow-xl backdrop-blur-sm ${
+                  phase === 'won' || phase === 'duel_done'
+                    ? 'border-emerald-300 bg-emerald-50/95 text-emerald-950'
+                    : 'border-rose-300 bg-rose-50/95 text-rose-950'
+                }`}
+              >
+                <span className="text-base font-black">
+                  {phase === 'duel_done'
+                    ? duelScores[0] === duelScores[1]
+                      ? zh ? `平手！(${duelScores[0]} : ${duelScores[1]})` : `Draw! (${duelScores[0]} : ${duelScores[1]})`
+                      : duelScores[0] > duelScores[1]
+                        ? zh ? `玩家 1 獲勝！(${duelScores[0]} : ${duelScores[1]})` : `P1 Wins! (${duelScores[0]} : ${duelScores[1]})`
+                        : zh ? `玩家 2 獲勝！(${duelScores[1]} : ${duelScores[0]})` : `P2 Wins! (${duelScores[1]} : ${duelScores[0]})`
+                    : phase === 'won'
+                      ? zh ? `達成目標！總分 ${score}` : `Goal reached! Score ${score}`
+                      : zh ? `步數用完！總分 ${score}` : `Out of moves! Score ${score}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => resetGame()}
+                  className="rounded-xl border-2 border-violet-700 bg-violet-600 px-4 py-1.5 text-sm font-extrabold text-white active:brightness-95"
+                >
+                  {zh ? '再玩一局' : 'Play Again'}
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
       )}
     </main>
   );

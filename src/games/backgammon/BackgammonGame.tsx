@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Bot, Check, RotateCcw, Trophy, Undo2, Users, Wifi } from 'lucide-react';
 import { playGameOver, playSelect, playStageClear, unlockAudio } from '../../platform/audio';
+import { LandscapeHintBar } from '../../platform/layout/LandscapeHintBar';
+import { useContainerSize } from '../../platform/layout/useContainerSize';
 import { generateSeed } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 import { BackgammonBoard } from './BackgammonBoard';
@@ -34,6 +36,7 @@ export function BackgammonGame({ language, muted, isOnline = true }: GameShellPr
   const [stepsTaken, setStepsTaken] = useState<BgStep[]>([]);
   const [selectedFrom, setSelectedFrom] = useState<number | null>(null);
   const [records, setRecords] = useState<BgRecords>(() => readBgRecords());
+  const boardSize = useContainerSize<HTMLDivElement>(340, 320);
 
   const recordedRef = useRef(false);
   const aiTimerRef = useRef<number | null>(null);
@@ -165,54 +168,57 @@ export function BackgammonGame({ language, muted, isOnline = true }: GameShellPr
     playSelect(muted);
   };
 
+  const halfHeight = Math.max(96, Math.min(180, Math.floor((boardSize.height - 64) / 2)));
+
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-2.5 py-3 sm:gap-4 sm:px-5 sm:py-4">
-      <section className="rounded-2xl border border-amber-200 bg-white/95 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button type="button" onClick={() => resetGame('ai', difficulty)} className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${!onlineOpen && mode === 'ai' ? 'border-amber-800 bg-amber-800 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col gap-1.5 overflow-hidden px-2 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
+      {!onlineOpen ? <LandscapeHintBar gameId="backgammon" language={language} /> : null}
+      <section className="shrink-0 rounded-2xl border border-amber-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            <button type="button" onClick={() => resetGame('ai', difficulty)} className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold sm:px-2.5 sm:text-xs ${!onlineOpen && mode === 'ai' ? 'border-amber-800 bg-amber-800 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
               <Bot className="h-3.5 w-3.5" />
               {zh ? '人機對戰' : 'vs AI'}
             </button>
-            <button type="button" onClick={() => resetGame('local2p', difficulty)} className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${!onlineOpen && mode === 'local2p' ? 'border-amber-800 bg-amber-800 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
+            <button type="button" onClick={() => resetGame('local2p', difficulty)} className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold sm:px-2.5 sm:text-xs ${!onlineOpen && mode === 'local2p' ? 'border-amber-800 bg-amber-800 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
               <Users className="h-3.5 w-3.5" />
               {zh ? '本機雙人' : 'Local 2P'}
             </button>
-            <button type="button" onClick={() => { if (!isOnline) { setOfflineWarn(true); return; } setOfflineWarn(false); setOnlineOpen(true); }} className={`inline-flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold ${onlineOpen ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
+            <button type="button" onClick={() => { if (!isOnline) { setOfflineWarn(true); return; } setOfflineWarn(false); setOnlineOpen(true); }} className={`inline-flex items-center gap-1 rounded-xl border-2 px-2 py-1 text-[11px] font-extrabold sm:px-2.5 sm:text-xs ${onlineOpen ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
               <Wifi className="h-3.5 w-3.5" />
               {zh ? '線上雙人' : 'Online 2P'}
             </button>
           </div>
           {!onlineOpen ? (
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800">
-              <Trophy className="h-4 w-4 text-amber-500" />
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 sm:text-xs">
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
               {zh ? `勝場 ${records.aiWins}` : `Wins ${records.aiWins}`}
             </span>
           ) : null}
         </div>
 
         {!onlineOpen ? (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-            <span data-testid="backgammon-status" className="text-sm font-black text-slate-800">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+            <span data-testid="backgammon-status" className="text-xs font-black text-slate-800 sm:text-sm">
               {winner
                 ? winner === 1 ? (zh ? '白方獲勝！' : 'White Wins!') : zh ? '黑方獲勝！' : 'Black Wins!'
                 : isAiThinking ? (zh ? 'AI 擲骰思考中…' : 'AI Moving…') : turn === 1 ? (zh ? '輪到白方（往右下方收子）' : 'White Turn') : zh ? '輪到黑方（往右上方收子）' : 'Black Turn'}
             </span>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               {mode === 'ai' ? (['easy', 'normal', 'hard'] as BgDifficulty[]).map((d) => (
                 <button key={d} type="button" onClick={() => resetGame('ai', d)} className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${difficulty === d ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-600'}`}>
                   {d === 'easy' ? (zh ? '簡' : 'E') : d === 'normal' ? (zh ? '普' : 'M') : zh ? '難' : 'H'}
                 </button>
               )) : null}
-              <button type="button" disabled={stepsTaken.length === 0 || isAiThinking} onClick={() => { setStepsTaken((p) => p.slice(0, -1)); setSelectedFrom(null); }} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-extrabold text-slate-700 disabled:opacity-40">
+              <button type="button" disabled={stepsTaken.length === 0 || isAiThinking} onClick={() => { setStepsTaken((p) => p.slice(0, -1)); setSelectedFrom(null); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-extrabold text-slate-700 disabled:opacity-40 sm:text-xs">
                 <Undo2 className="h-3.5 w-3.5" />
                 {zh ? '退步' : 'Undo'}
               </button>
-              <button type="button" data-testid="bg-confirm-turn" disabled={!turnComplete || isAiThinking} onClick={handleConfirmTurn} className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black text-white disabled:opacity-40 ${turnComplete ? 'tool-ready-amber bg-emerald-600' : 'bg-slate-400'}`}>
+              <button type="button" data-testid="bg-confirm-turn" disabled={!turnComplete || isAiThinking} onClick={handleConfirmTurn} className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-black text-white disabled:opacity-40 sm:text-xs ${turnComplete ? 'tool-ready-amber bg-emerald-600' : 'bg-slate-400'}`}>
                 <Check className="h-3.5 w-3.5" />
                 {nextLegalSteps.length === 0 && stepsTaken.length === 0 ? (zh ? '無步讓手' : 'Pass Turn') : zh ? '確認回合' : 'End Turn'}
               </button>
-              <button type="button" onClick={() => resetGame()} className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-800">
+              <button type="button" onClick={() => resetGame()} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 sm:text-xs">
                 <RotateCcw className="h-3.5 w-3.5" />
                 {zh ? '重開' : 'Restart'}
               </button>
@@ -220,26 +226,31 @@ export function BackgammonGame({ language, muted, isOnline = true }: GameShellPr
           </div>
         ) : null}
 
-        {offlineWarn ? <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900">{zh ? '目前為離線模式，線上雙人需要網路。' : 'Offline — Online 2P requires internet.'}</div> : null}
+        {offlineWarn ? <div className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">{zh ? '目前為離線模式，線上雙人需要網路。' : 'Offline — Online 2P requires internet.'}</div> : null}
       </section>
 
       {onlineOpen ? (
-        <Suspense fallback={<div className="rounded-2xl border bg-white p-8 text-center text-sm font-bold text-sky-700">{zh ? '載入線上對戰模組中…' : 'Loading Online 2P…'}</div>}>
-          <BackgammonOnlineView language={language} muted={muted} />
-        </Suspense>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <Suspense fallback={<div className="rounded-2xl border bg-white p-8 text-center text-sm font-bold text-sky-700">{zh ? '載入線上對戰模組中…' : 'Loading Online 2P…'}</div>}>
+            <BackgammonOnlineView language={language} muted={muted} />
+          </Suspense>
+        </div>
       ) : (
-        <BackgammonBoard
-          state={currentState}
-          dice={remainingDice}
-          activePlayer={turn}
-          selectedFrom={selectedFrom}
-          selectableFroms={selectableFroms}
-          validTargets={validTargets}
-          disabled={Boolean(winner) || isAiThinking}
-          zh={zh}
-          onSelectPoint={handleSelectPoint}
-          onBearOff={handleBearOff}
-        />
+        <div ref={boardSize.ref} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+          <BackgammonBoard
+            state={currentState}
+            dice={remainingDice}
+            activePlayer={turn}
+            selectedFrom={selectedFrom}
+            selectableFroms={selectableFroms}
+            validTargets={validTargets}
+            disabled={Boolean(winner) || isAiThinking}
+            zh={zh}
+            halfHeight={halfHeight}
+            onSelectPoint={handleSelectPoint}
+            onBearOff={handleBearOff}
+          />
+        </div>
       )}
     </main>
   );

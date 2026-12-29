@@ -21,6 +21,7 @@ import {
   type BoardRoomDoc,
   type BoardSidePref,
 } from '../../../platform/online/boardRoomService';
+import { useContainerSize } from '../../../platform/layout/useContainerSize';
 import { auth } from '../../../platform/online/firebaseClient';
 import {
   buildInviteUrl,
@@ -56,6 +57,8 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
   const celebratedRef = useRef<string | null>(null);
   const verifiedKeyRef = useRef<string | null>(null);
   const liveVerifiedTurnRef = useRef(-1);
+  const { ref: boardAreaRef, size: boardAreaSize } = useContainerSize<HTMLDivElement>(340, 300);
+  const boardWidth = Math.max(210, Math.min(460, boardAreaSize.width - 12, ((boardAreaSize.height - 16) * 7) / 6));
 
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); setAuthLoading(false); }), []);
 
@@ -258,10 +261,12 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
+      <div className="shrink-0">
+        <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
+      </div>
       {errorMsg ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">
           <span>{errorMsg}</span>
           {verifyFailed && room?.status === 'pending_outcome' && room.pendingClaimBy !== user?.uid ? (
             <button
@@ -279,8 +284,8 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
       ) : null}
 
       {user && !activeRoomCode ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-blue-200 bg-white p-4 shadow-sm">
+        <div className="grid shrink-0 gap-2.5 sm:grid-cols-2">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-blue-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-blue-800">
               <Plus className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '建立四子棋房間' : 'Create Connect 4 Room'}</h3>
@@ -291,7 +296,7 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
                   key={p}
                   type="button"
                   onClick={() => setSidePref(p)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-extrabold ${
+                  className={`rounded-xl px-2.5 py-1 text-xs font-extrabold ${
                     sidePref === p ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
                   }`}
                 >
@@ -303,14 +308,14 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
               type="button"
               disabled={busy}
               onClick={() => { void handleCreate(); }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-blue-800 bg-blue-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-blue-800 bg-blue-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
             >
               <Wifi className="h-4 w-4" />
               {zh ? '產生房號開房' : 'Create Room'}
             </button>
           </section>
 
-          <section className="flex flex-col gap-3 rounded-2xl border-2 border-emerald-200 bg-white p-4 shadow-sm">
+          <section className="flex flex-col gap-2.5 rounded-2xl border-2 border-emerald-200 bg-white p-3 shadow-sm">
             <div className="flex items-center gap-2 text-emerald-800">
               <Users className="h-4 w-4" />
               <h3 className="text-sm font-black">{zh ? '輸入房號加入' : 'Join by Code'}</h3>
@@ -321,13 +326,13 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
               onChange={(e) => setJoinCode(normalizeRoomCode(e.target.value))}
               placeholder="AB3K9Q"
               maxLength={6}
-              className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2 text-center font-mono text-xl font-black tracking-[0.3em] uppercase"
+              className="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-1.5 text-center font-mono text-xl font-black tracking-[0.3em] uppercase"
             />
             <button
               type="button"
               disabled={busy || joinCode.length !== 6}
               onClick={() => { void handleJoin(); }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-emerald-700 bg-emerald-500 px-4 py-2 text-xs font-black text-white disabled:opacity-50"
             >
               <Users className="h-4 w-4" />
               {zh ? '加入對戰' : 'Join Match'}
@@ -337,7 +342,7 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
       ) : null}
 
       {user && room?.status === 'waiting' ? (
-        <section className="flex flex-col items-center gap-3 rounded-2xl border-2 border-blue-300 bg-white p-6 text-center shadow-sm">
+        <section className="flex shrink-0 flex-col items-center gap-3 rounded-2xl border-2 border-blue-300 bg-white p-5 text-center shadow-sm">
           <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-extrabold text-blue-800">
             {zh ? '等待對手加入…' : 'Waiting for opponent…'}
           </span>
@@ -364,9 +369,9 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
       ) : null}
 
       {user && room && room.status !== 'waiting' && board ? (
-        <div className="flex flex-col gap-3">
-          <section className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <section className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-blue-200 bg-white p-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black">{room.roomCode}</span>
               <span className="font-extrabold text-slate-800">
                 {room.p1Id === user.uid ? (zh ? '你是紅方' : 'You: Red') : zh ? '你是黃方' : 'You: Yellow'}
@@ -387,27 +392,27 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
                       : zh ? '等待對手…' : 'Opponent Turn…'}
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               {room.status === 'active' && room.drawOfferBy === '' ? (
-                <button type="button" onClick={() => { void offerBoardDraw(user, room.roomCode); }} className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-100 px-2.5 py-1 font-extrabold text-amber-900">
+                <button type="button" onClick={() => { void offerBoardDraw(user, room.roomCode); }} className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-amber-100 px-2 py-1 font-extrabold text-amber-900">
                   <Handshake className="h-3.5 w-3.5" />
                   {zh ? '和棋' : 'Draw'}
                 </button>
               ) : null}
               {room.status === 'active' || room.status === 'pending_outcome' ? (
-                <button type="button" onClick={() => { void resignBoardRoom(user, room); }} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 font-extrabold text-rose-700">
+                <button type="button" onClick={() => { void resignBoardRoom(user, room); }} className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2 py-1 font-extrabold text-rose-700">
                   <Flag className="h-3.5 w-3.5" />
                   {zh ? '認輸' : 'Resign'}
                 </button>
               ) : null}
-              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-slate-100 px-2.5 py-1 font-extrabold text-slate-700">
+              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-slate-100 px-2 py-1 font-extrabold text-slate-700">
                 {zh ? '離開' : 'Leave'}
               </button>
             </div>
           </section>
 
           {room.status === 'active' && room.drawOfferBy !== '' && room.drawOfferBy !== user.uid ? (
-            <div className="tool-ready-amber flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-4 py-2 text-xs font-extrabold">
+            <div className="tool-ready-amber flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-extrabold">
               <span>{zh ? '對手提議和棋，是否同意？' : 'Opponent offered a draw.'}</span>
               <div className="flex gap-1.5">
                 <button type="button" onClick={() => { void acceptBoardDraw(room.roomCode); }} className="rounded-xl bg-emerald-600 px-3 py-1 font-black text-white">{zh ? '同意' : 'Accept'}</button>
@@ -416,51 +421,55 @@ export function Connect4OnlineView({ language, muted }: { language: Language; mu
             </div>
           ) : null}
 
-          <div className="mx-auto w-full max-w-[460px] rounded-3xl border-4 border-blue-900 bg-gradient-to-b from-blue-600 to-blue-800 p-2 shadow-xl sm:p-3">
-            <div className="grid gap-1.5 rounded-2xl bg-blue-900/45 p-1.5" style={{ gridTemplateColumns: `repeat(${C4_COLS}, minmax(0, 1fr))` }}>
-              {Array.from({ length: C4_ROWS }, (_, r) =>
-                Array.from({ length: C4_COLS }, (_, c) => {
-                  const cell = board[r][c];
-                  const isWin = winSet.has(`${r},${c}`);
-                  return (
-                    <button
-                      key={`${r}-${c}`}
-                      type="button"
-                      disabled={!isMyTurn || busy || liveVerifyPending || board[0][c] !== 0}
-                      onClick={() => { void handleDrop(c); }}
-                      className={[
-                        'aspect-square rounded-full border-2 transition',
-                        cell === 0
-                          ? 'border-blue-950/60 bg-sky-50/95'
-                          : cell === 1
-                            ? 'border-rose-800 bg-gradient-to-br from-rose-400 via-rose-500 to-rose-700'
-                            : 'border-amber-700 bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-500',
-                        isWin ? 'ring-4 ring-white' : '',
-                      ].join(' ')}
-                    />
-                  );
-                }),
-              )}
+          <div ref={boardAreaRef} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+            <div className="rounded-3xl border-4 border-blue-900 bg-gradient-to-b from-blue-600 to-blue-800 p-2 shadow-xl sm:p-2.5" style={{ width: boardWidth }}>
+              <div className="grid gap-1 rounded-2xl bg-blue-900/45 p-1" style={{ gridTemplateColumns: `repeat(${C4_COLS}, minmax(0, 1fr))` }}>
+                {Array.from({ length: C4_ROWS }, (_, r) =>
+                  Array.from({ length: C4_COLS }, (_, c) => {
+                    const cell = board[r][c];
+                    const isWin = winSet.has(`${r},${c}`);
+                    return (
+                      <button
+                        key={`${r}-${c}`}
+                        type="button"
+                        disabled={!isMyTurn || busy || liveVerifyPending || board[0][c] !== 0}
+                        onClick={() => { void handleDrop(c); }}
+                        className={[
+                          'aspect-square rounded-full border-2 transition',
+                          cell === 0
+                            ? 'border-blue-950/60 bg-sky-50/95'
+                            : cell === 1
+                              ? 'border-rose-800 bg-gradient-to-br from-rose-400 via-rose-500 to-rose-700'
+                              : 'border-amber-700 bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-500',
+                          isWin ? 'ring-4 ring-white' : '',
+                        ].join(' ')}
+                      />
+                    );
+                  }),
+                )}
+              </div>
             </div>
-          </div>
 
-          {room.status === 'completed' ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <span className="text-sm font-black text-amber-950">
-                {room.winner === 'void'
-                  ? zh ? '對局作廢（紀錄異常）' : 'Voided'
-                  : room.winner === 'draw'
-                    ? zh ? '和局！' : 'Draw!'
-                    : room.winner === user.uid
-                      ? zh ? '恭喜獲勝！' : 'You Won!'
-                      : zh ? '對手獲勝' : 'Opponent Won'}
-              </span>
-              <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-blue-600 px-3 py-1 text-xs font-black text-white">
-                {zh ? '回大廳' : 'Lobby'}
-              </button>
-            </div>
-          ) : null}
+            {room.status === 'completed' ? (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3">
+                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                  <Trophy className="h-5 w-5 text-amber-500" />
+                  <span className="text-sm font-black text-amber-950">
+                    {room.winner === 'void'
+                      ? zh ? '對局作廢（紀錄異常）' : 'Voided'
+                      : room.winner === 'draw'
+                        ? zh ? '和局！' : 'Draw!'
+                        : room.winner === user.uid
+                          ? zh ? '恭喜獲勝！' : 'You Won!'
+                          : zh ? '對手獲勝' : 'Opponent Won'}
+                  </span>
+                  <button type="button" onClick={() => { void leaveRoom(); }} className="rounded-xl bg-blue-600 px-3 py-1 text-xs font-black text-white">
+                    {zh ? '回大廳' : 'Lobby'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

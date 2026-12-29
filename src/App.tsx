@@ -61,7 +61,13 @@ export default function App() {
   const ActiveComponent = activeGame?.Component;
 
   return (
-    <div className="bg-hall-grid flex min-h-screen flex-col">
+    <div
+      className={
+        activeGame
+          ? 'bg-hall-grid flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden'
+          : 'bg-hall-grid flex min-h-screen flex-col'
+      }
+    >
       <AppHeader
         language={language}
         muted={muted}
@@ -77,11 +83,11 @@ export default function App() {
         }}
       />
 
-      <div className="flex-1">
+      <div className={activeGame ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex-1'}>
         {ActiveComponent ? (
           <Suspense
             fallback={
-              <div className="flex min-h-[50vh] items-center justify-center p-8">
+              <div className="flex flex-1 items-center justify-center p-8">
                 <div className="rounded-2xl border border-sky-200 bg-white/90 px-6 py-4 text-sm font-bold text-sky-700 shadow-sm">
                   {t('loadingGame', language)}
                 </div>

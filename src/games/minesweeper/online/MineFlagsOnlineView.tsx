@@ -9,6 +9,8 @@ import {
   playStageClear,
   unlockAudio,
 } from '../../../platform/audio';
+import { LandscapeHintBar } from '../../../platform/layout/LandscapeHintBar';
+import { useContainerSize } from '../../../platform/layout/useContainerSize';
 import { OnlineAuthCard } from '../../../platform/online/OnlineAuthCard';
 import { auth } from '../../../platform/online/firebaseClient';
 import {
@@ -78,6 +80,7 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
   const verifiedKeyRef = useRef<string | null>(null);
   const liveVerifiedMoveRef = useRef<number>(-1);
   const celebratedRef = useRef<string | null>(null);
+  const boardSize = useContainerSize<HTMLDivElement>(340, 340);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -457,7 +460,18 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
   };
 
   const cfg = room ? MINE_FLAGS_CONFIGS[room.preset] : MINE_FLAGS_CONFIGS[preset];
-  const cellPx = cfg.id === 'compact' ? 32 : 28;
+  const cellPx = Math.max(
+    16,
+    Math.min(
+      36,
+      Math.floor(
+        Math.min(
+          (Math.max(180, boardSize.width - 20) - (cfg.cols - 1) * 2) / cfg.cols,
+          (Math.max(180, boardSize.height - 20) - (cfg.rows - 1) * 2) / cfg.rows,
+        ),
+      ),
+    ),
+  );
   const p1Name = room ? (room.p1Id === room.hostId ? room.hostName : room.guestName || 'P1') : 'P1';
   const p2Name = room ? (room.p2Id === room.hostId ? room.hostName : room.guestName || 'P2') : 'P2';
   const myRoleLabel =
@@ -470,11 +484,11 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
       : '';
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <OnlineAuthCard language={language} user={user} authLoading={authLoading} compact />
 
       {errorMsg ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">
           <span>{errorMsg}</span>
           {verifyFailed && room?.status === 'pending_outcome' && room.pendingClaimBy !== user?.uid ? (
             <button
@@ -541,7 +555,7 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
               onClick={() => {
                 void handleCreate();
               }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-slate-900 bg-slate-800 px-4 py-2 text-xs font-black text-white hover:bg-slate-700 disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-900 bg-slate-800 px-4 py-2 text-xs font-black text-white hover:bg-slate-700 active:brightness-95 disabled:opacity-50"
             >
               <Wifi className="h-4 w-4" />
               {zh ? '產生 6 碼房號並開房' : 'Create Room'}
@@ -567,7 +581,7 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
               onClick={() => {
                 void handleJoin();
               }}
-              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-b-4 border-sky-700 bg-sky-500 px-4 py-2 text-xs font-black text-white hover:bg-sky-400 disabled:opacity-50"
+              className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-sky-700 bg-sky-500 px-4 py-2 text-xs font-black text-white hover:bg-sky-400 active:brightness-95 disabled:opacity-50"
             >
               <Users className="h-4 w-4" />
               {zh ? '加入對戰' : 'Join Match'}
@@ -611,10 +625,11 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
 
       {/* Active / Pending / Completed Board */}
       {user && room && room.status !== 'waiting' && board ? (
-        <div className="flex flex-col gap-3">
-          <section className="rounded-2xl border border-slate-200 bg-white p-3 text-xs shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          {cfg.id === 'classic' ? <LandscapeHintBar gameId="minesweeper-16" language={language} /> : null}
+          <section className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2 text-xs shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono font-black text-slate-800">
                   {room.roomCode}
                 </span>
@@ -642,7 +657,7 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 {room.status === 'active' || room.status === 'pending_outcome' ? (
                   <button
                     type="button"
@@ -651,7 +666,7 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
                         setErrorMsg(err instanceof Error ? err.message : String(err));
                       });
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 font-extrabold text-rose-700 hover:bg-rose-100"
+                    className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2 py-1 font-extrabold text-rose-700 hover:bg-rose-100"
                   >
                     <Flag className="h-3.5 w-3.5" />
                     {zh ? '認輸' : 'Resign'}
@@ -662,23 +677,23 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
                   onClick={() => {
                     void leaveRoom();
                   }}
-                  className="rounded-xl bg-slate-100 px-2.5 py-1 font-extrabold text-slate-700 hover:bg-slate-200"
+                  className="rounded-xl bg-slate-100 px-2 py-1 font-extrabold text-slate-700 hover:bg-slate-200"
                 >
                   {zh ? '離開' : 'Leave'}
                 </button>
               </div>
             </div>
 
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
               <div
-                className={`flex items-center justify-between rounded-xl border-2 px-3 py-1.5 font-black ${
+                className={`flex items-center justify-between rounded-xl border-2 px-2.5 py-1 font-black ${
                   room.status === 'active' && room.turn === 'p1'
                     ? 'border-sky-500 bg-sky-50 text-sky-900'
                     : 'border-slate-200 bg-slate-50 text-slate-600'
                 }`}
               >
                 <span className="inline-flex items-center gap-1 truncate">
-                  <Flag className="h-3.5 w-3.5 fill-sky-500 text-sky-600" />
+                  <Flag className="h-3 w-3 fill-sky-500 text-sky-600" />
                   {p1Name}
                 </span>
                 <span className="tabular-nums">
@@ -686,14 +701,14 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
                 </span>
               </div>
               <div
-                className={`flex items-center justify-between rounded-xl border-2 px-3 py-1.5 font-black ${
+                className={`flex items-center justify-between rounded-xl border-2 px-2.5 py-1 font-black ${
                   room.status === 'active' && room.turn === 'p2'
                     ? 'border-rose-500 bg-rose-50 text-rose-900'
                     : 'border-slate-200 bg-slate-50 text-slate-600'
                 }`}
               >
                 <span className="inline-flex items-center gap-1 truncate">
-                  <Flag className="h-3.5 w-3.5 fill-rose-500 text-rose-600" />
+                  <Flag className="h-3 w-3 fill-rose-500 text-rose-600" />
                   {p2Name}
                 </span>
                 <span className="tabular-nums">
@@ -702,88 +717,94 @@ export function MineFlagsOnlineView({ language, muted }: MineFlagsOnlineViewProp
               </div>
             </div>
 
-            <div className="mt-1.5 text-center text-[11px] font-bold text-slate-500">
+            <div className="mt-1 text-center text-[11px] font-bold text-slate-500">
               {zh
-                ? `剩餘未挖地雷：${liveCounts.minesLeft} 顆 · 踩到地雷得 1 分並可連續再踩！`
-                : `Mines left: ${liveCounts.minesLeft} · Finding a mine scores +1 & grants a bonus turn!`}
+                ? `剩餘未挖地雷：${liveCounts.minesLeft} 顆 · 踩到地雷得 1 分並連踩！`
+                : `Mines left: ${liveCounts.minesLeft} · Mine = +1 & bonus turn!`}
             </div>
           </section>
 
-          {bonusToast ? (
-            <div className="mx-auto w-fit rounded-full bg-amber-500 px-4 py-1 text-xs font-black text-slate-950 shadow">
-              {bonusToast}
-            </div>
-          ) : null}
+          <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+            {bonusToast ? (
+              <div className="animate-toast-in pointer-events-none absolute left-1/2 top-2 z-30 whitespace-nowrap rounded-full bg-amber-500 px-3.5 py-1 text-xs font-black text-slate-950 shadow-lg">
+                {bonusToast}
+              </div>
+            ) : null}
 
-          <div className="w-full max-w-full overflow-x-auto rounded-3xl border-2 border-slate-300 bg-slate-200/90 p-2.5 shadow-inner sm:p-4">
-            <div
-              className="mx-auto grid w-fit gap-0.5 rounded-xl bg-slate-300 p-1 shadow"
-              style={{ gridTemplateColumns: `repeat(${cfg.cols}, ${cellPx}px)` }}
-              role="grid"
-              aria-label={zh ? '掃雷搶旗線上棋盤' : 'Online Minesweeper Flags board'}
-            >
-              {board.map((row) =>
-                row.map((cell) => {
-                  const isLast = room.lastMoveRow === cell.r && room.lastMoveCol === cell.c;
-                  return (
-                    <button
-                      key={`${cell.r},${cell.c}`}
-                      type="button"
-                      disabled={!isMyTurn || cell.state !== 'hidden' || busy || liveVerifyPending}
-                      onClick={() => {
-                        void handleCellClick(cell.r, cell.c);
-                      }}
-                      aria-label={`${zh ? '格子' : 'Cell'} (${cell.r + 1}, ${cell.c + 1})`}
-                      style={{ width: cellPx, height: cellPx }}
-                      className={[
-                        'flex items-center justify-center rounded-md text-xs font-black transition select-none',
-                        cell.state === 'mine1'
-                          ? 'bg-sky-200 ring-1 ring-sky-500'
-                          : cell.state === 'mine2'
-                            ? 'bg-rose-200 ring-1 ring-rose-500'
-                            : cell.state === 'safe'
-                              ? 'border border-slate-200/80 bg-slate-50'
-                              : 'border-b-2 border-slate-400 bg-slate-200 hover:bg-slate-100 disabled:hover:bg-slate-200',
-                        isLast ? 'ring-2 ring-amber-400' : '',
-                      ].join(' ')}
-                    >
-                      {cell.state === 'mine1' ? (
-                        <Flag className="h-4 w-4 fill-sky-600 text-sky-700" />
-                      ) : cell.state === 'mine2' ? (
-                        <Flag className="h-4 w-4 fill-rose-600 text-rose-700" />
-                      ) : cell.state === 'safe' && cell.adjacent > 0 ? (
-                        <span className={NUM_COLORS[cell.adjacent] ?? 'text-slate-900'}>
-                          {cell.adjacent}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                }),
-              )}
-            </div>
-          </div>
-
-          {room.status === 'completed' ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-3 shadow-sm">
-              <Trophy className={`h-5 w-5 ${room.winner === user.uid ? 'text-amber-500' : 'text-slate-400'}`} />
-              <span className="text-base font-black text-amber-950">
-                {room.endReason === 'disputed' || room.winner === 'void'
-                  ? zh ? `對局已作廢（紀錄異常）(${room.p1Score} : ${room.p2Score})` : `Match Voided (${room.p1Score} : ${room.p2Score})`
-                  : room.winner === user.uid
-                    ? zh ? `搶旗勝利！(${room.p1Score} : ${room.p2Score})` : `Victory! (${room.p1Score} : ${room.p2Score})`
-                    : zh ? `對手獲勝 (${room.p1Score} : ${room.p2Score})` : `Opponent Won (${room.p1Score} : ${room.p2Score})`}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  void leaveRoom();
-                }}
-                className="rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-black text-white hover:bg-slate-700"
+            <div className="rounded-2xl border-2 border-slate-300 bg-slate-200/90 p-1.5 shadow-inner sm:p-2.5">
+              <div
+                className="mx-auto grid w-fit gap-0.5 rounded-xl bg-slate-300 p-0.5 shadow"
+                style={{ gridTemplateColumns: `repeat(${cfg.cols}, ${cellPx}px)` }}
+                role="grid"
+                aria-label={zh ? '掃雷搶旗線上棋盤' : 'Online Minesweeper Flags board'}
               >
-                {zh ? '回連線大廳' : 'Back to Lobby'}
-              </button>
+                {board.map((row) =>
+                  row.map((cell) => {
+                    const isLast = room.lastMoveRow === cell.r && room.lastMoveCol === cell.c;
+                    const iconSize = cellPx < 22 ? 'h-3 w-3' : 'h-4 w-4';
+                    return (
+                      <button
+                        key={`${cell.r},${cell.c}`}
+                        type="button"
+                        disabled={!isMyTurn || cell.state !== 'hidden' || busy || liveVerifyPending}
+                        onClick={() => {
+                          void handleCellClick(cell.r, cell.c);
+                        }}
+                        aria-label={`${zh ? '格子' : 'Cell'} (${cell.r + 1}, ${cell.c + 1})`}
+                        style={{ width: cellPx, height: cellPx }}
+                        className={[
+                          'flex items-center justify-center rounded-[4px] border font-black transition-colors select-none',
+                          cellPx < 22 ? 'text-[10px]' : 'text-xs',
+                          cell.state === 'mine1'
+                            ? 'border-sky-500 bg-sky-200'
+                            : cell.state === 'mine2'
+                              ? 'border-rose-500 bg-rose-200'
+                              : cell.state === 'safe'
+                                ? 'border-slate-200/80 bg-slate-50'
+                                : 'border-slate-400 bg-slate-200 hover:bg-slate-100 disabled:hover:bg-slate-200',
+                          isLast ? 'shadow-[inset_0_0_0_2px_rgba(245,158,11,0.9)]' : '',
+                        ].join(' ')}
+                      >
+                        {cell.state === 'mine1' ? (
+                          <Flag className={`${iconSize} fill-sky-600 text-sky-700`} />
+                        ) : cell.state === 'mine2' ? (
+                          <Flag className={`${iconSize} fill-rose-600 text-rose-700`} />
+                        ) : cell.state === 'safe' && cell.adjacent > 0 ? (
+                          <span className={NUM_COLORS[cell.adjacent] ?? 'text-slate-900'}>
+                            {cell.adjacent}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  }),
+                )}
+              </div>
             </div>
-          ) : null}
+
+            {room.status === 'completed' ? (
+              <div className="absolute inset-0 z-30 flex items-center justify-center p-4">
+                <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl backdrop-blur-sm">
+                  <Trophy className={`h-5 w-5 ${room.winner === user.uid ? 'text-amber-500' : 'text-slate-400'}`} />
+                  <span className="text-base font-black text-amber-950">
+                    {room.endReason === 'disputed' || room.winner === 'void'
+                      ? zh ? `對局已作廢（紀錄異常）(${room.p1Score} : ${room.p2Score})` : `Match Voided (${room.p1Score} : ${room.p2Score})`
+                      : room.winner === user.uid
+                        ? zh ? `搶旗勝利！(${room.p1Score} : ${room.p2Score})` : `Victory! (${room.p1Score} : ${room.p2Score})`
+                        : zh ? `對手獲勝 (${room.p1Score} : ${room.p2Score})` : `Opponent Won (${room.p1Score} : ${room.p2Score})`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void leaveRoom();
+                    }}
+                    className="rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-black text-white hover:bg-slate-700"
+                  >
+                    {zh ? '回連線大廳' : 'Back to Lobby'}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>
