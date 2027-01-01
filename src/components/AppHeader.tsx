@@ -11,6 +11,7 @@ import {
   WifiOff,
   CheckCircle2,
   Download,
+  RefreshCw,
 } from 'lucide-react';
 import { t } from '../platform/i18n';
 import type { Language } from '../platform/types';
@@ -21,11 +22,13 @@ interface AppHeaderProps {
   isOnline: boolean;
   offlineReady: boolean;
   canInstall: boolean;
+  needRefresh?: boolean;
   activeGameTitle?: string;
   onGoHome: () => void;
   onToggleLanguage: () => void;
   onToggleMute: () => void;
   onInstallApp: () => void;
+  onApplyUpdate?: () => void;
 }
 
 export function AppHeader({
@@ -34,11 +37,13 @@ export function AppHeader({
   isOnline,
   offlineReady,
   canInstall,
+  needRefresh = false,
   activeGameTitle,
   onGoHome,
   onToggleLanguage,
   onToggleMute,
   onInstallApp,
+  onApplyUpdate,
 }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b border-sky-700/25 bg-gradient-to-r from-sky-600 via-sky-500 to-cyan-600 text-white shadow-md">
@@ -102,6 +107,19 @@ export function AppHeader({
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />
               <span>{t('offlineReady', language)}</span>
             </span>
+          ) : null}
+
+          {needRefresh && onApplyUpdate ? (
+            <button
+              type="button"
+              data-testid="pwa-update-btn"
+              onClick={onApplyUpdate}
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-300 px-2 py-1 text-xs font-extrabold text-amber-950 shadow-sm ring-1 ring-amber-200 transition hover:bg-amber-200 active:brightness-95"
+              aria-label={t('updateAvailable', language)}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{t('updateAvailable', language)}</span>
+            </button>
           ) : null}
 
           {canInstall ? (

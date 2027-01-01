@@ -116,6 +116,15 @@ export function readRoomCodeFromUrl(): string | null {
   return isValidRoomCode(normalized) ? normalized : null;
 }
 
+export function clearRoomCodeFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('room')) {
+    url.searchParams.delete('room');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+}
+
 export function buildInviteUrl(gameRoute: string, roomCode: string): string {
   if (typeof window === 'undefined') return `${gameRoute}?room=${roomCode}`;
   return `${window.location.origin}${gameRoute}?room=${roomCode}`;

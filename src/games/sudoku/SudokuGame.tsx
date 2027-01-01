@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Eraser,
@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Trophy,
   Undo2,
+  Wifi,
 } from 'lucide-react';
 import {
   playHint,
@@ -16,6 +17,7 @@ import {
   unlockAudio,
 } from '../../platform/audio';
 import { useContainerSize } from '../../platform/layout/useContainerSize';
+import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 import {
   cloneSudokuGrid,
@@ -29,6 +31,10 @@ import {
 } from './engine/sudoku';
 import { readSudokuRecords, recordSudokuWin, type SudokuRecords } from './storage/records';
 
+const SudokuOnlineView = lazy(() =>
+  import('./online/SudokuOnlineView').then((m) => ({ default: m.SudokuOnlineView })),
+);
+
 interface SudokuUndoEntry {
   grid: SudokuGrid;
   notes: Record<string, number[]>;
@@ -38,8 +44,10 @@ function emptyNotes(): Record<string, number[]> {
   return {};
 }
 
-export function SudokuGame({ language, muted }: GameShellProps) {
+export function SudokuGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
+  const [onlineOpen, setOnlineOpen] = useState<boolean>(() => Boolean(readRoomCodeFromUrl()) && isOnline);
+  const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
   const [difficulty, setDifficulty] = useState<SudokuDifficulty>('easy');
   const [initialState, setInitialState] = useState(() => generateSudokuPuzzle('easy'));
   const [grid, setGrid] = useState<SudokuGrid>(() => cloneSudokuGrid(initialState.puzzle));
@@ -240,86 +248,137 @@ export function SudokuGame({ language, muted }: GameShellProps) {
       <section className="shrink-0 rounded-2xl border border-indigo-200 bg-white/95 p-2 shadow-sm sm:p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex flex-wrap items-center gap-1">
-            {(['easy', 'normal', 'hard'] as SudokuDifficulty[]).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => startNewGame(d)}
-                className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
-                  difficulty === d
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {diffLabel(d)}
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => setOnlineOpen(false)}
+              className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
+                !onlineOpen ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {zh ? '單人' : 'Solo'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!isOnline) {
+                  setOfflineWarn(true);
+                  return;
+                }
+                setOfflineWarn(false);
+                setOnlineOpen(true);
+              }}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
+                onlineOpen ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <Wifi className="h-3 w-3" />
+              {zh ? '線上 2P' : 'Online 2P'}
+            </button>
+            {!onlineOpen
+              ? (['easy', 'normal', 'hard'] as SudokuDifficulty[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => startNewGame(d)}
+                    className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition sm:px-2.5 sm:py-1 sm:text-xs ${
+                      difficulty === d
+                        ? 'bg-indigo-100 text-indigo-900 ring-1 ring-indigo-300'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {diffLabel(d)}
+                  </button>
+                ))
+              : null}
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-900 sm:text-xs">
-            <span className="rounded-lg bg-indigo-50 px-2 py-0.5 tabular-nums">
-              {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, '0')}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Trophy className="h-3.5 w-3.5 text-amber-500" />
-              {bestTime !== null ? `${bestTime}s` : '—'}
-            </span>
+          {!onlineOpen ? (
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-900 sm:text-xs">
+              <span className="rounded-lg bg-indigo-50 px-2 py-0.5 tabular-nums">
+                {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, '0')}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                {bestTime !== null ? `${bestTime}s` : '—'}
+              </span>
+            </div>
+          ) : null}
+        </div>
+        {offlineWarn ? (
+          <div className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-bold text-amber-900">
+            {zh ? '離線模式下無法使用線上雙人。' : 'Online 2P requires internet.'}
           </div>
-        </div>
+        ) : null}
 
-        <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1 border-t border-slate-100 pt-1.5">
-          <button
-            type="button"
-            onClick={() => setNotesMode((m) => !m)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-extrabold transition sm:text-xs ${
-              notesMode
-                ? 'border-indigo-500 bg-indigo-600 text-white'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            {zh ? `筆記 ${notesMode ? '開' : '關'}` : `Notes ${notesMode ? 'ON' : 'OFF'}`}
-          </button>
-          <button
-            type="button"
-            onClick={handleHint}
-            disabled={won || hintsLeft <= 0}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
-          >
-            <Lightbulb className="h-3.5 w-3.5" />
-            {zh ? '提示' : 'Hint'} ({hintsLeft})
-          </button>
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={undoStack.length === 0 || won}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            {zh ? '撤銷' : 'Undo'}
-          </button>
-          <button
-            type="button"
-            onClick={() => placeDigit(0)}
-            disabled={won || !selected || initialState.puzzle[selected.r][selected.c] !== 0}
-            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
-          >
-            <Eraser className="h-3.5 w-3.5" />
-            {zh ? '清除' : 'Erase'}
-          </button>
-          <button
-            type="button"
-            onClick={() => startNewGame()}
-            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 hover:bg-sky-100 active:brightness-95 sm:text-xs"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {zh ? '新題' : 'New'}
-          </button>
-        </div>
+        {!onlineOpen ? (
+          <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1 border-t border-slate-100 pt-1.5">
+            <button
+              type="button"
+              onClick={() => setNotesMode((m) => !m)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-extrabold transition sm:text-xs ${
+                notesMode
+                  ? 'border-indigo-500 bg-indigo-600 text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              {zh ? `筆記 ${notesMode ? '開' : '關'}` : `Notes ${notesMode ? 'ON' : 'OFF'}`}
+            </button>
+            <button
+              type="button"
+              onClick={handleHint}
+              disabled={won || hintsLeft <= 0}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-extrabold text-amber-900 hover:bg-amber-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
+            >
+              <Lightbulb className="h-3.5 w-3.5" />
+              {zh ? '提示' : 'Hint'} ({hintsLeft})
+            </button>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0 || won}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              {zh ? '撤銷' : 'Undo'}
+            </button>
+            <button
+              type="button"
+              onClick={() => placeDigit(0)}
+              disabled={won || !selected || initialState.puzzle[selected.r][selected.c] !== 0}
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-extrabold text-rose-700 hover:bg-rose-100 active:brightness-95 disabled:opacity-45 sm:text-xs"
+            >
+              <Eraser className="h-3.5 w-3.5" />
+              {zh ? '清除' : 'Erase'}
+            </button>
+            <button
+              type="button"
+              onClick={() => startNewGame()}
+              className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-extrabold text-sky-800 hover:bg-sky-100 active:brightness-95 sm:text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {zh ? '新題' : 'New'}
+            </button>
+          </div>
+        ) : null}
       </section>
 
-      {/* 9x9 Sudoku Grid */}
-      <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
+      {onlineOpen ? (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border bg-white p-8 text-center text-sm font-bold text-indigo-700">
+                {zh ? '載入線上競速模組中…' : 'Loading Online 2P Race…'}
+              </div>
+            }
+          >
+            <SudokuOnlineView language={language} muted={muted} />
+          </Suspense>
+        </div>
+      ) : (
+        <>
+          {/* 9x9 Sudoku Grid */}
+          <div ref={boardSize.ref} className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
         <div
           style={{ width: boardSide, height: boardSide }}
           className="rounded-2xl border-[3px] border-indigo-900 bg-indigo-900 p-1 shadow-xl"
@@ -443,6 +502,8 @@ export function SudokuGame({ language, muted }: GameShellProps) {
           );
         })}
       </div>
+        </>
+      )}
     </main>
   );
 }

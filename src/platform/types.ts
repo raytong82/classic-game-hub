@@ -33,7 +33,15 @@ export type GameId =
   | 'mahjong'
   | 'bigtwo'
   | 'bubbleshooter'
-  | 'mastermind';
+  | 'mastermind'
+  | 'chess'
+  | 'xiangqi'
+  | 'yahtzee'
+  | 'chinesecheckers'
+  | 'sliding15'
+  | 'snake'
+  | 'nonogram'
+  | 'breakout';
 
 export type GameCategory = 'puzzle' | 'board' | 'arcade' | 'card';
 

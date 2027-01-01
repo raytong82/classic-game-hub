@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Lightbulb, Palette, RotateCcw, Sparkles, Trophy, Undo2 } from 'lucide-react';
+import { Lightbulb, Palette, RotateCcw, Sparkles, Trophy, Undo2, Wifi } from 'lucide-react';
 import { ALL_SUITS, suitSymbol, type Suit } from '../../platform/cards/deck';
 import { PlayingCard } from '../../platform/cards/PlayingCard';
 import { LandscapeHintBar } from '../../platform/layout/LandscapeHintBar';
 import { useContainerSize } from '../../platform/layout/useContainerSize';
 import { playHint, playMatch, playSelect, playStageClear, unlockAudio } from '../../platform/audio';
+import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
 import type { GameShellProps } from '../../platform/types';
 import {
   applyFreeCellMove,
@@ -22,6 +23,10 @@ import {
 } from './engine/freecell';
 import { readFreeCellRecords, saveFreeCellWin, type FreeCellRecords } from './storage/records';
 
+const FreeCellOnlineView = lazy(() =>
+  import('./online/FreeCellOnlineView').then((m) => ({ default: m.FreeCellOnlineView })),
+);
+
 function sameSource(a: FreeCellSource | null, b: FreeCellSource): boolean {
   if (!a || a.kind !== b.kind) return false;
   if (a.kind === 'free' && b.kind === 'free') return a.index === b.index;
@@ -29,8 +34,10 @@ function sameSource(a: FreeCellSource | null, b: FreeCellSource): boolean {
   return false;
 }
 
-export function FreeCellGame({ language, muted }: GameShellProps) {
+export function FreeCellGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
+  const [onlineOpen, setOnlineOpen] = useState<boolean>(() => Boolean(readRoomCodeFromUrl()) && isOnline);
+  const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
   const [fourColor, setFourColor] = useState<boolean>(false);
   const [state, setState] = useState<FreeCellState>(() => dealFreeCell());
   const [history, setHistory] = useState<FreeCellState[]>([]);
@@ -167,81 +174,128 @@ export function FreeCellGame({ language, muted }: GameShellProps) {
       <section className="shrink-0 rounded-2xl border border-teal-200 bg-white/95 px-2.5 py-1.5 shadow-sm sm:px-3 sm:py-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex items-center gap-1">
-            <span className="rounded-lg bg-teal-600 px-2 py-0.5 text-[11px] font-extrabold text-white sm:text-xs">
-              #{state.dealNumber}
-            </span>
             <button
               type="button"
-              onClick={() => setFourColor((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold sm:text-xs ${
-                fourColor ? 'border-sky-300 bg-sky-50 text-sky-900' : 'border-slate-200 bg-slate-50 text-slate-600'
+              onClick={() => setOnlineOpen(false)}
+              className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold sm:text-xs ${
+                !onlineOpen ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-600'
               }`}
             >
-              <Palette className="h-3 w-3" />
-              {zh ? '四色' : '4-Color'}
+              {zh ? '單人' : 'Solo'} #{state.dealNumber}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!isOnline) {
+                  setOfflineWarn(true);
+                  return;
+                }
+                setOfflineWarn(false);
+                setOnlineOpen(true);
+              }}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-extrabold sm:text-xs ${
+                onlineOpen ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              <Wifi className="h-3 w-3" />
+              {zh ? '線上 2P' : 'Online 2P'}
+            </button>
+            {!onlineOpen ? (
+              <button
+                type="button"
+                onClick={() => setFourColor((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-bold sm:text-xs ${
+                  fourColor ? 'border-sky-300 bg-sky-50 text-sky-900' : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                <Palette className="h-3 w-3" />
+                {zh ? '四色' : '4-Color'}
+              </button>
+            ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] font-black text-slate-700 sm:text-xs">
-            <span className="rounded-md bg-slate-100 px-1.5 py-0.5">
-              {zh ? '步' : 'Mv'}: <span data-testid="freecell-moves">{state.moves}</span>
-            </span>
-            <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-sky-900 tabular-nums">
-              {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, '0')}
-            </span>
-            <span className="inline-flex items-center gap-1 text-amber-800">
-              <Trophy className="h-3 w-3 text-amber-500" />
-              {records.wins}
-            </span>
-          </div>
+          {!onlineOpen ? (
+            <div className="flex items-center gap-1.5 text-[11px] font-black text-slate-700 sm:text-xs">
+              <span className="rounded-md bg-slate-100 px-1.5 py-0.5">
+                {zh ? '步' : 'Mv'}: <span data-testid="freecell-moves">{state.moves}</span>
+              </span>
+              <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-sky-900 tabular-nums">
+                {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, '0')}
+              </span>
+              <span className="inline-flex items-center gap-1 text-amber-800">
+                <Trophy className="h-3 w-3 text-amber-500" />
+                {records.wins}
+              </span>
+            </div>
+          ) : null}
         </div>
+        {offlineWarn ? (
+          <div className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-bold text-amber-900">
+            {zh ? '離線模式下無法使用線上雙人。' : 'Online 2P requires internet.'}
+          </div>
+        ) : null}
 
-        <div className="mt-1.5 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
-          <span className="truncate text-[11px] font-bold text-slate-600">
-            {hint ? (zh ? hint.labelZh : hint.labelEn) : zh ? '全明牌！雙擊自動移位' : 'Open deck · Double-tap to move'}
-          </span>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={handleAutoCollect}
-              disabled={won}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-900 disabled:opacity-45"
-            >
-              <Sparkles className="h-3 w-3" />
-              {zh ? '收牌' : 'Auto'}
-            </button>
-            <button
-              type="button"
-              onClick={handleHint}
-              disabled={won}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 disabled:opacity-45"
-            >
-              <Lightbulb className="h-3 w-3" />
-              {zh ? '提示' : 'Hint'}
-            </button>
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={history.length === 0}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-extrabold text-slate-700 disabled:opacity-45"
-            >
-              <Undo2 className="h-3 w-3" />
-              {zh ? '悔步' : 'Undo'}
-            </button>
-            <button
-              type="button"
-              onClick={startNewGame}
-              className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-800"
-            >
-              <RotateCcw className="h-3 w-3" />
-              {zh ? '新局' : 'New'}
-            </button>
+        {!onlineOpen ? (
+          <div className="mt-1.5 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-1.5">
+            <span className="truncate text-[11px] font-bold text-slate-600">
+              {hint ? (zh ? hint.labelZh : hint.labelEn) : zh ? '全明牌！雙擊自動移位' : 'Open deck · Double-tap to move'}
+            </span>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={handleAutoCollect}
+                disabled={won}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-extrabold text-emerald-900 disabled:opacity-45"
+              >
+                <Sparkles className="h-3 w-3" />
+                {zh ? '收牌' : 'Auto'}
+              </button>
+              <button
+                type="button"
+                onClick={handleHint}
+                disabled={won}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 disabled:opacity-45"
+              >
+                <Lightbulb className="h-3 w-3" />
+                {zh ? '提示' : 'Hint'}
+              </button>
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={history.length === 0}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-extrabold text-slate-700 disabled:opacity-45"
+              >
+                <Undo2 className="h-3 w-3" />
+                {zh ? '悔步' : 'Undo'}
+              </button>
+              <button
+                type="button"
+                onClick={startNewGame}
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-extrabold text-sky-800"
+              >
+                <RotateCcw className="h-3 w-3" />
+                {zh ? '新局' : 'New'}
+              </button>
+            </div>
           </div>
-        </div>
+        ) : null}
       </section>
 
-      {/* Zero-scroll 8-column responsive table */}
-      <section className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-2xl border-[3px] border-teal-900/60 bg-gradient-to-b from-teal-700 via-emerald-800 to-emerald-900 p-1.5 shadow-xl sm:rounded-3xl sm:gap-3 sm:p-3">
+      {onlineOpen ? (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border bg-white p-8 text-center text-sm font-bold text-teal-700">
+                {zh ? '載入線上競速模組中…' : 'Loading Online 2P Race…'}
+              </div>
+            }
+          >
+            <FreeCellOnlineView language={language} muted={muted} />
+          </Suspense>
+        </div>
+      ) : (
+        /* Zero-scroll 8-column responsive table */
+        <section className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-2xl border-[3px] border-teal-900/60 bg-gradient-to-b from-teal-700 via-emerald-800 to-emerald-900 p-1.5 shadow-xl sm:rounded-3xl sm:gap-3 sm:p-3">
         {/* Top Row: 4 FreeCells | 4 Foundations */}
         <div className="grid shrink-0 grid-cols-8 gap-0.5 sm:gap-2">
           {state.freeCells.map((card, i) => (
@@ -390,6 +444,7 @@ export function FreeCellGame({ language, muted }: GameShellProps) {
           </div>
         ) : null}
       </section>
+      )}
     </main>
   );
 }

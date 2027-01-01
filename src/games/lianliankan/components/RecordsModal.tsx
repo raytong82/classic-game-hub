@@ -56,42 +56,51 @@ export function RecordsModal({ language, records, onReset, onClose }: RecordsMod
               <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">
                 {relaxed ? t('recordsRelaxed', language) : t('recordsTimed', language)}
               </h3>
-              <div className="overflow-x-auto rounded-2xl border border-slate-200">
-                <table className="w-full min-w-[420px] border-collapse text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-extrabold text-slate-600">
-                    <tr>
-                      <th className="px-3 py-2">{t('llkDifficulty', language)}</th>
-                      <th className="px-3 py-2 text-right">{t('recordsBestScore', language)}</th>
-                      <th className="px-3 py-2 text-right">{t('recordsBestTime', language)}</th>
-                      <th className="px-3 py-2 text-right">{t('recordsBestCombo', language)}</th>
-                      <th className="px-3 py-2 text-right">{t('recordsWinsPlayed', language)}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {DIFFICULTY_ORDER.map((diff) => {
-                      const bucket = records.buckets[getRecordBucketKey(diff, relaxed)];
-                      return (
-                        <tr key={diff} className="bg-white">
-                          <td className="px-3 py-2.5 font-extrabold text-slate-800">
-                            {t(DIFFICULTY_LABEL_KEY[diff], language)}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-black tabular-nums text-sky-700">
+              <div className="grid gap-2 sm:grid-cols-3">
+                {DIFFICULTY_ORDER.map((diff) => {
+                  const bucket = records.buckets[getRecordBucketKey(diff, relaxed)];
+                  return (
+                    <div
+                      key={diff}
+                      className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+                    >
+                      <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-1.5">
+                        <span className="text-sm font-black text-slate-800">
+                          {t(DIFFICULTY_LABEL_KEY[diff], language)}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-slate-600">
+                          {bucket.wins} / {bucket.played}
+                        </span>
+                      </div>
+                      <dl className="grid grid-cols-3 gap-1.5 text-center text-xs">
+                        <div className="rounded-lg bg-sky-50 px-1.5 py-1">
+                          <dt className="text-[10px] font-bold text-slate-500">
+                            {t('recordsBestScore', language)}
+                          </dt>
+                          <dd className="font-black tabular-nums text-sky-700">
                             {bucket.bestScore > 0 ? bucket.bestScore : t('recordsEmpty', language)}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-bold tabular-nums text-emerald-700">
+                          </dd>
+                        </div>
+                        <div className="rounded-lg bg-emerald-50 px-1.5 py-1">
+                          <dt className="text-[10px] font-bold text-slate-500">
+                            {t('recordsBestTime', language)}
+                          </dt>
+                          <dd className="font-bold tabular-nums text-emerald-700">
                             {formatSeconds(bucket.bestTimeSeconds, t('recordsEmpty', language))}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-bold tabular-nums text-orange-600">
+                          </dd>
+                        </div>
+                        <div className="rounded-lg bg-orange-50 px-1.5 py-1">
+                          <dt className="text-[10px] font-bold text-slate-500">
+                            {t('recordsBestCombo', language)}
+                          </dt>
+                          <dd className="font-bold tabular-nums text-orange-600">
                             {bucket.bestCombo > 0 ? `×${bucket.bestCombo}` : t('recordsEmpty', language)}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-600">
-                            {bucket.wins} / {bucket.played}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ))}

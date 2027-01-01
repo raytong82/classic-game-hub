@@ -321,7 +321,7 @@
       "type": "object",
       "properties": {
         "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
-        "gameType": { "type": "string", "enum": ["checkers", "connect4", "tictactoe", "gobblet", "backgammon", "dotsboxes", "banqi"] },
+        "gameType": { "type": "string", "enum": ["checkers", "connect4", "tictactoe", "gobblet", "backgammon", "dotsboxes", "banqi", "chess", "xiangqi", "yahtzee", "chinesecheckers"] },
         "variant": { "type": "string", "maxLength": 32 },
         "status": { "type": "string", "enum": ["waiting", "active", "pending_outcome", "completed"] },
         "seed": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
@@ -430,7 +430,7 @@
       "type": "object",
       "properties": {
         "roomCode": { "type": "string", "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{6}$", "maxLength": 6 },
-        "gameType": { "type": "string", "enum": ["hexic", "gemswap", "tetris", "mastermind"] },
+        "gameType": { "type": "string", "enum": ["hexic", "gemswap", "tetris", "mastermind", "sudoku", "freecell", "sliding15"] },
         "difficulty": { "type": "string", "enum": ["easy", "normal", "hard"] },
         "status": { "type": "string", "enum": ["waiting", "playing", "pending_outcome", "completed"] },
         "seed": { "type": "integer", "minimum": 1, "maximum": 2147483647 },

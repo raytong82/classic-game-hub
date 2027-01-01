@@ -3,6 +3,7 @@ import { AppHeader } from './components/AppHeader';
 import { GameHubView } from './components/GameHubView';
 import { readMutedPreference, unlockAudio, writeMutedPreference } from './platform/audio';
 import { pickText, t, useLanguage } from './platform/i18n';
+import { recordRecentGame } from './platform/lobbyPrefs';
 import { useOfflinePwa } from './platform/offline';
 import { GAME_REGISTRY, UPCOMING_GAMES, getGameByPath } from './platform/registry';
 import type { GameManifest } from './platform/types';
@@ -14,7 +15,8 @@ function readCurrentPath(): string {
 
 export default function App() {
   const { language, toggleLanguage } = useLanguage();
-  const { isOnline, offlineReady, canInstall, triggerInstall } = useOfflinePwa();
+  const { isOnline, offlineReady, canInstall, needRefresh, triggerInstall, applyUpdate } =
+    useOfflinePwa();
   const [muted, setMuted] = useState<boolean>(() => readMutedPreference());
   const [pathname, setPathname] = useState<string>(() => readCurrentPath());
 
@@ -52,6 +54,7 @@ export default function App() {
   const handleLaunchGame = useCallback(
     (game: GameManifest) => {
       unlockAudio();
+      recordRecentGame(game.id);
       navigate(game.route);
     },
     [navigate],
@@ -74,12 +77,16 @@ export default function App() {
         isOnline={isOnline}
         offlineReady={offlineReady}
         canInstall={canInstall}
+        needRefresh={needRefresh}
         activeGameTitle={activeGame ? pickText(activeGame.title, language) : undefined}
         onGoHome={() => navigate('/')}
         onToggleLanguage={toggleLanguage}
         onToggleMute={handleToggleMute}
         onInstallApp={() => {
           void triggerInstall();
+        }}
+        onApplyUpdate={() => {
+          void applyUpdate();
         }}
       />
 

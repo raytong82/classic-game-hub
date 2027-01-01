@@ -261,3 +261,21 @@ type ServerMsg =
   - `firebase-rules-auditor` R8 (`3/5`) → **R9 (`4/5`，0 Critical / 0 Major / 0 Moderate，僅 5 項 Minor 建議)**。
   - 已發布並驗證啟用 ruleset：**`projects/classic-game-hub-7fa8f/rulesets/8f447629-1799-49c9-94a4-8d246255c309`**（`2026-12-29T06:10:51.577001Z`，`157,759` bytes）。
 - **Prototype 休閒親友賽聲明**：俄羅斯方塊（未來 7-bag 方塊序列）、暗棋（未翻開棋子位置）與珠璣妙算（每回合密碼）與其他種子對戰一樣會將 `seed` 公開給同房玩家以供用戶端重播驗證，**僅適合親友休閒同樂**；公開配對或排名賽前必須將種子與仲裁邏輯遷移至可信後端。
+
+---
+
+## 14. `v0.8.0` 34 款遊戲／24 款線上 2P 擴充與規則 R11 滿分（5/5）紀錄（2027-01-01）
+
+- **遊戲總數擴充至 34 款（12 款 MSN 經典、6 款微軟經典、24 款雙人遊戲皆支援線上 2P）**：
+  - **2 款既有單機升級線上 2P 競速 (`raceRooms`)**：**經典數獨 (`sudoku`)**、**空當接龍 (`freecell`)**（120 秒同種子／同牌局編號競速，Windows + 2P 擴充至 2 款）。
+  - **4 款全新回合制桌遊／骰子 (`boardRooms`)**：**西洋棋 (`chess`)**、**中國象棋 (`xiangqi`)**、**快艇骰子 (`yahtzee`)**、**中國跳棋 (`chinesecheckers`)**。
+  - **4 款全新益智／街機**：**數字華容道 (`sliding15`，含 `raceRooms` 120 秒線上 2P 競速)**、**貪食蛇 (`snake`)**、**數織 (`nonogram`)**、**打磚塊 (`breakout`)**。
+- **規則與同步全面加固（完整關閉 R9 全部 5 項 Minor 建議與 R10 3 項 Major）**：
+  - `llkRooms`：將 180 秒時間門檻移入 `status == 'playing'` 分支，確保 `pending_outcome` 逾時 15 秒後可順利作廢。
+  - `battleshipRooms`：公開格式收緊為精確 5 艦 `PlacedShip`（`{id,r,c,horizontal}`）正則檢查。
+  - `raceRooms`（擴充至 7 款）：新增 `validRaceMaxComboDelta` 連擊步幅上限，並於 `TetrisOnlineView` / `MastermindOnlineView` 加入 `syncHaltedRef` 雙重失敗停佇、`seededRoomRef`/`remainingMsRef` 防護、`triggerClaim` `cancelled` 旗標與 `submitLockRef`。
+  - `boardRooms`（擴充至 11 款）：補齊 `drawOk`（納入 `chess`/`xiangqi`/`yahtzee`）與 `winOk`（納入 `yahtzee` 雙邊終局計分），並確保全部 4 款新棋類線上檢視統一使用 Firebase Auth UID（`room.p1Id`/`room.p2Id`）。
+- **獨立安全審查（R10→R11）與發布**：
+  - `firebase-rules-auditor` R10 (`2/5`) → **R11 (`5/5`，0 Critical / 0 Major / 0 Moderate / 0 Minor)**。
+  - 已發布並驗證啟用 ruleset：**`projects/classic-game-hub-7fa8f/rulesets/416acbdc-b925-4acf-b3bb-b1d9d05a0103`**（`2027-01-01T01:47:56.469134Z`，`160,090` bytes）。
+

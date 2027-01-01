@@ -51,6 +51,22 @@ import { TetrisThumbnail } from '../games/tetris/TetrisThumbnail';
 import { getTetrisSummary } from '../games/tetris/storage/records';
 import { TicTacToeThumbnail } from '../games/tictactoe/TicTacToeThumbnail';
 import { getTttSummary } from '../games/tictactoe/storage/records';
+import { ChessThumbnail } from '../games/chess/ChessThumbnail';
+import { getChessSummary } from '../games/chess/storage/records';
+import { XiangqiThumbnail } from '../games/xiangqi/XiangqiThumbnail';
+import { getXiangqiSummary } from '../games/xiangqi/storage/records';
+import { YahtzeeThumbnail } from '../games/yahtzee/YahtzeeThumbnail';
+import { getYahtzeeSummary } from '../games/yahtzee/storage/records';
+import { ChineseCheckersThumbnail } from '../games/chinesecheckers/ChineseCheckersThumbnail';
+import { getCcSummary } from '../games/chinesecheckers/storage/records';
+import { Sliding15Thumbnail } from '../games/sliding15/Sliding15Thumbnail';
+import { getSliding15Summary } from '../games/sliding15/storage/records';
+import { SnakeThumbnail } from '../games/snake/SnakeThumbnail';
+import { getSnakeSummary } from '../games/snake/storage/records';
+import { NonogramThumbnail } from '../games/nonogram/NonogramThumbnail';
+import { getNonogramSummary } from '../games/nonogram/storage/records';
+import { BreakoutThumbnail } from '../games/breakout/BreakoutThumbnail';
+import { getBreakoutSummary } from '../games/breakout/storage/records';
 import type { GameManifest, UpcomingGamePreview } from './types';
 
 const LianliankanGame = lazy(() =>
@@ -130,6 +146,30 @@ const BubbleShooterGame = lazy(() =>
 );
 const MastermindGame = lazy(() =>
   import('../games/mastermind/MastermindGame').then((m) => ({ default: m.MastermindGame })),
+);
+const ChessGame = lazy(() =>
+  import('../games/chess/ChessGame').then((m) => ({ default: m.ChessGame })),
+);
+const XiangqiGame = lazy(() =>
+  import('../games/xiangqi/XiangqiGame').then((m) => ({ default: m.XiangqiGame })),
+);
+const YahtzeeGame = lazy(() =>
+  import('../games/yahtzee/YahtzeeGame').then((m) => ({ default: m.YahtzeeGame })),
+);
+const ChineseCheckersGame = lazy(() =>
+  import('../games/chinesecheckers/ChineseCheckersGame').then((m) => ({ default: m.ChineseCheckersGame })),
+);
+const Sliding15Game = lazy(() =>
+  import('../games/sliding15/Sliding15Game').then((m) => ({ default: m.Sliding15Game })),
+);
+const SnakeGame = lazy(() =>
+  import('../games/snake/SnakeGame').then((m) => ({ default: m.SnakeGame })),
+);
+const NonogramGame = lazy(() =>
+  import('../games/nonogram/NonogramGame').then((m) => ({ default: m.NonogramGame })),
+);
+const BreakoutGame = lazy(() =>
+  import('../games/breakout/BreakoutGame').then((m) => ({ default: m.BreakoutGame })),
 );
 
 export const GAME_REGISTRY: GameManifest[] = [
@@ -434,16 +474,17 @@ export const GAME_REGISTRY: GameManifest[] = [
     id: 'freecell',
     route: '/games/freecell',
     title: { zhTW: '空當接龍 (FreeCell)', en: 'FreeCell' },
-    subtitle: { zhTW: '微軟經典 · 全明牌與牌局編號', en: 'Windows Classic · Open Deck & Deal #' },
+    subtitle: { zhTW: '微軟經典 · 全明牌與線上 2P 同局競速', en: 'Windows Classic · Open Deck & Online 2P Race' },
     description: {
-      zhTW: '4 個暫存格＋4 個收牌疊＋8 列全明牌！支援標準牌局編號、智慧多重移動、安全自動收牌與悔步。',
-      en: '4 FreeCells, 4 Foundations, and 8 open cascades with Deal #, supermove formula, safe auto-collect, Undo, and Hint.',
+      zhTW: '4 個暫存格＋4 個收牌疊＋8 列全明牌！支援標準牌局編號、智慧多重移動、安全自動收牌，以及線上 120 秒同牌局編號雙人競速。',
+      en: '4 FreeCells, 4 Foundations, and 8 open cascades with Deal #, supermove formula, safe auto-collect, plus Online 2P 120s seeded Deal # race.',
     },
     category: 'card',
     windowsClassic: true,
+    twoPlayer: true,
     tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
       { zhTW: '微軟經典', en: 'Windows' },
-      { zhTW: '策略紙牌', en: 'Strategy' },
       { zhTW: '全明牌', en: 'Open Deck' },
     ],
     status: 'playable',
@@ -544,15 +585,16 @@ export const GAME_REGISTRY: GameManifest[] = [
     id: 'sudoku',
     route: '/games/sudoku',
     title: { zhTW: '經典數獨', en: 'Sudoku' },
-    subtitle: { zhTW: '唯一解題庫 · 筆記與衝突提示', en: 'Unique Puzzles · Notes & Hints' },
+    subtitle: { zhTW: '唯一解題庫 · 筆記提示 · 線上 2P 競速', en: 'Unique Puzzles · Notes · Online 2P Race' },
     description: {
-      zhTW: '離線即時產生保證唯一解的 9×9 數獨題目！內建候選筆記模式、自動消筆記、衝突紅底與單格提示。',
-      en: 'Generates unique-solution 9×9 puzzles offline! Includes Notes mode with auto-clear, conflict alerts, Undo, and Hints.',
+      zhTW: '離線即時產生保證唯一解的 9×9 數獨題目！內建候選筆記、衝突警示與單格提示，並支援線上 120 秒同種子雙人競速。',
+      en: 'Generates unique-solution 9×9 puzzles offline with Notes & Hints, plus Online 2P 120s mirrored-seed Sudoku race!',
     },
     category: 'puzzle',
+    twoPlayer: true,
     tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
       { zhTW: '邏輯數理', en: 'Puzzle' },
-      { zhTW: '筆記草稿', en: 'Notes' },
       { zhTW: '唯一解', en: 'Unique' },
     ],
     status: 'playable',
@@ -579,7 +621,6 @@ export const GAME_REGISTRY: GameManifest[] = [
     ],
     status: 'playable',
     accentColor: '#0891b2',
-    badgeText: { zhTW: '新登場', en: 'New' },
     Thumbnail: TetrisThumbnail,
     Component: TetrisGame,
     getSummary: getTetrisSummary,
@@ -590,8 +631,8 @@ export const GAME_REGISTRY: GameManifest[] = [
     title: { zhTW: '點格棋', en: 'Dots and Boxes' },
     subtitle: { zhTW: 'MSN 經典 · 4×4 / 5×5 連環圈地對戰', en: 'MSN Classic · 4×4 / 5×5 Chain Capture' },
     description: {
-      zhTW: '懷舊 MSN 點格棋！圍成一格即得分並連續劃線，支援三段 AI、本機雙人與線上雙人對弈（4×4 支援和棋提議）。',
-      en: 'Nostalgic MSN Dots and Boxes! Complete boxes for bonus chains across 3 AI levels, Local 2P, and Online 2P (draw offers on 4×4).',
+      zhTW: '懷舊 MSN 點格棋！圍成一格即得分並連續劃線，支援三段 AI、悔棋提示、本機雙人與線上雙人對弈（4×4 支援和棋提議）。',
+      en: 'Nostalgic MSN Dots and Boxes! Complete boxes for bonus chains across 3 AI levels, Undo/Hint, Local 2P, and Online 2P (draw offers on 4×4).',
     },
     category: 'board',
     msnClassic: true,
@@ -603,7 +644,6 @@ export const GAME_REGISTRY: GameManifest[] = [
     ],
     status: 'playable',
     accentColor: '#2563eb',
-    badgeText: { zhTW: '新登場', en: 'New' },
     Thumbnail: DotsBoxesThumbnail,
     Component: DotsBoxesGame,
     getSummary: getDotsBoxesSummary,
@@ -614,8 +654,8 @@ export const GAME_REGISTRY: GameManifest[] = [
     title: { zhTW: '暗棋／象棋翻翻棋', en: 'Banqi / Half-Board' },
     subtitle: { zhTW: '4×8 / 8×4 自適應 · 翻棋隔子跳炮', en: 'Adaptive 4×8 / 8×4 · Cannon Jump' },
     description: {
-      zhTW: '經典 32 子台灣暗棋！支援直橫自適應棋盤、首翻定色、兵卒剋將帥、砲隔山打牛與 50 步和局，含 AI、本機與線上雙人（休閒親友賽）。',
-      en: 'Classic 32-piece Banqi with adaptive portrait/landscape grid, first-flip color assignment, cannon jumps, soldier-beats-general, and AI / Local / Online 2P.',
+      zhTW: '經典 32 子台灣暗棋！支援直橫自適應棋盤、首翻定色、兵卒剋將帥、砲隔山打牛、悔棋提示與 50 步和局，含 AI、本機與線上雙人。',
+      en: 'Classic 32-piece Banqi with adaptive portrait/landscape grid, first-flip color assignment, cannon jumps, Undo/Hint, and AI / Local / Online 2P.',
     },
     category: 'board',
     twoPlayer: true,
@@ -626,7 +666,6 @@ export const GAME_REGISTRY: GameManifest[] = [
     ],
     status: 'playable',
     accentColor: '#b45309',
-    badgeText: { zhTW: '新登場', en: 'New' },
     Thumbnail: BanqiThumbnail,
     Component: BanqiGame,
     getSummary: getBanqiSummary,
@@ -649,7 +688,6 @@ export const GAME_REGISTRY: GameManifest[] = [
     ],
     status: 'playable',
     accentColor: '#0f766e',
-    badgeText: { zhTW: '新登場', en: 'New' },
     Thumbnail: MahjongThumbnail,
     Component: MahjongGame,
     getSummary: getMahjongSummary,
@@ -671,7 +709,6 @@ export const GAME_REGISTRY: GameManifest[] = [
     ],
     status: 'playable',
     accentColor: '#dc2626',
-    badgeText: { zhTW: '新登場', en: 'New' },
     Thumbnail: BigTwoThumbnail,
     Component: BigTwoGame,
     getSummary: getBigTwoSummary,
@@ -682,8 +719,8 @@ export const GAME_REGISTRY: GameManifest[] = [
     title: { zhTW: '泡泡龍', en: 'Bubble Shooter' },
     subtitle: { zhTW: 'MSN 經典 · 反彈瞄準與三消懸空墜落', en: 'MSN Classic · Wall-Bounce & Drop Pop' },
     description: {
-      zhTW: '經典 MSN 泡泡龍！支援牆壁反彈瞄準線、交換泡泡、色盲輔助圖案與懸空墜落加分，單手觸控或滑鼠瞄準皆零捲動流暢遊玩。',
-      en: 'Classic MSN Bubble Shooter with wall-bounce aim line, Next/Swap bubble, color-blind inner icons, floating cluster drops, and zero-scroll controls.',
+      zhTW: '經典 MSN 泡泡龍！支援牆壁反彈瞄準線、交換泡泡、色盲輔助圖案、懸空墜落加分與鍵盤／觸控零捲動流暢遊玩。',
+      en: 'Classic MSN Bubble Shooter with wall-bounce aim line, Next/Swap bubble, color-blind inner icons, floating drops, and keyboard/touch controls.',
     },
     category: 'arcade',
     msnClassic: true,
@@ -694,7 +731,6 @@ export const GAME_REGISTRY: GameManifest[] = [
     ],
     status: 'playable',
     accentColor: '#7c3aed',
-    badgeText: { zhTW: '新登場', en: 'New' },
     Thumbnail: BubbleShooterThumbnail,
     Component: BubbleShooterGame,
     getSummary: getBubbleSummary,
@@ -717,31 +753,211 @@ export const GAME_REGISTRY: GameManifest[] = [
     ],
     status: 'playable',
     accentColor: '#475569',
-    badgeText: { zhTW: '新登場', en: 'New' },
     Thumbnail: MastermindThumbnail,
     Component: MastermindGame,
     getSummary: getMastermindSummary,
+  },
+  {
+    id: 'chess',
+    route: '/games/chess',
+    title: { zhTW: '西洋棋', en: 'Chess' },
+    subtitle: { zhTW: '完整棋規 · 王車易位／吃過路兵／線上 2P', en: 'Full FIDE Rules · Castling · Online 2P' },
+    description: {
+      zhTW: '經典 8×8 西洋棋！完整實作王車易位、吃過路兵、兵升變、將死與 50 步和局，支援三段 AI、悔棋提示、本機雙人與線上雙人對弈。',
+      en: 'Full-rules 8×8 Chess with castling, en passant, promotion, checkmate & 50-move draw across 3 AI levels, Undo/Hint, Local 2P & Online 2P.',
+    },
+    category: 'board',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'AI 對戰', en: 'Smart AI' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#0284c7',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: ChessThumbnail,
+    Component: ChessGame,
+    getSummary: getChessSummary,
+  },
+  {
+    id: 'xiangqi',
+    route: '/games/xiangqi',
+    title: { zhTW: '中國象棋', en: 'Xiangqi / Chinese Chess' },
+    subtitle: { zhTW: '楚河漢界 · 拐馬腳／隔山打牛／線上 2P', en: '9×10 River Board · Full Rules · Online 2P' },
+    description: {
+      zhTW: '經典 9×10 中國象棋！完整規則含九宮限制、王不見王、塞象眼、拐馬腳與炮隔子吃，支援三段 AI、悔棋提示、本機雙人與線上雙人。',
+      en: 'Classic 9×10 Xiangqi with palace bounds, flying-general guard, horse-leg & elephant-eye blocks, cannon jumps, 3 AI levels, Local 2P & Online 2P.',
+    },
+    category: 'board',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'AI 對戰', en: 'Smart AI' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#be123c',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: XiangqiThumbnail,
+    Component: XiangqiGame,
+    getSummary: getXiangqiSummary,
+  },
+  {
+    id: 'yahtzee',
+    route: '/games/yahtzee',
+    title: { zhTW: '快艇骰子', en: 'Yahtzee / Yacht Dice' },
+    subtitle: { zhTW: '五骰十三格計分 · 單人／本機／線上 2P', en: '5-Dice Scorecard · Solo / Local / Online 2P' },
+    description: {
+      zhTW: '超耐玩經典五骰遊戲！每回合最多擲骰 3 次並鎖定理想點數，挑戰葫蘆、大小順與快艇 50 分，支援單人、本機與同種子線上雙人對決。',
+      en: 'Beloved 5-dice scorecard classic! Roll up to 3 times with Hold locks to chase Full House, Straights & Yahtzee 50 across Solo, Local & Online 2P.',
+    },
+    category: 'board',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: '骰子策略', en: 'Dice' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#dc2626',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: YahtzeeThumbnail,
+    Component: YahtzeeGame,
+    getSummary: getYahtzeeSummary,
+  },
+  {
+    id: 'chinesecheckers',
+    route: '/games/chinesecheckers',
+    title: { zhTW: '中國跳棋', en: 'Chinese Checkers' },
+    subtitle: { zhTW: '121 孔六角星盤 · 連環飛跳 · 線上 2P', en: '121-Hole Star · Multi-Hop · Online 2P' },
+    description: {
+      zhTW: '經典六角星形跳棋！支援單步移動與跨子連環跳躍，率先將 10 顆棋子全數送達對角陣營即獲勝，含三段 AI、悔棋提示、本機與線上 2P。',
+      en: 'Classic 121-hole star board with multi-hop chain jumps! First to move all 10 marbles into the opposite triangle wins across AI, Local & Online 2P.',
+    },
+    category: 'board',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: 'AI 對戰', en: 'Smart AI' },
+      { zhTW: '本機雙人', en: 'Local 2P' },
+    ],
+    status: 'playable',
+    accentColor: '#059669',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: ChineseCheckersThumbnail,
+    Component: ChineseCheckersGame,
+    getSummary: getCcSummary,
+  },
+  {
+    id: 'sliding15',
+    route: '/games/sliding15',
+    title: { zhTW: '數字華容道', en: '15 Puzzle / Sliding Puzzle' },
+    subtitle: { zhTW: '3×3 / 4×4 / 5×5 整排滑動 · 線上 2P 競速', en: '3×3–5×5 Multi-Slide · Online 2P Race' },
+    description: {
+      zhTW: '經典滑塊拼圖！保證可解洗牌，點擊同行同列任一數字即可整排流暢滑動，並支援線上 120 秒同種子雙人競速賽。',
+      en: 'Classic sliding number puzzle with solvable-guaranteed shuffles, whole row/col tap-slide, keyboard arrows, and Online 2P 120s seeded race!',
+    },
+    category: 'puzzle',
+    twoPlayer: true,
+    tags: [
+      { zhTW: '線上雙人', en: 'Online 2P' },
+      { zhTW: '滑塊益智', en: 'Sliding' },
+      { zhTW: '同種子競速', en: 'Seeded Race' },
+    ],
+    status: 'playable',
+    accentColor: '#d97706',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: Sliding15Thumbnail,
+    Component: Sliding15Game,
+    getSummary: getSliding15Summary,
+  },
+  {
+    id: 'snake',
+    route: '/games/snake',
+    title: { zhTW: '經典貪食蛇', en: 'Snake' },
+    subtitle: { zhTW: '經典撞牆／穿牆循環 · 滑動與方向鍵', en: 'Classic & Wrap Modes · Swipe & D-Pad' },
+    description: {
+      zhTW: '懷舊貪食蛇！支援經典撞牆與穿牆循環雙模式、三段速度、防誤觸指令緩衝，手機滑動／方向鈕與電腦鍵盤皆流暢操控。',
+      en: 'Nostalgic arcade Snake with Classic Walls & Wrap-Around modes, 3 speeds, buffered turns, and smooth swipe, D-pad & keyboard controls.',
+    },
+    category: 'arcade',
+    tags: [
+      { zhTW: '街機經典', en: 'Arcade' },
+      { zhTW: '穿牆模式', en: 'Wrap Mode' },
+      { zhTW: '滑動操作', en: 'Swipe' },
+    ],
+    status: 'playable',
+    accentColor: '#16a34a',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: SnakeThumbnail,
+    Component: SnakeGame,
+    getSummary: getSnakeSummary,
+  },
+  {
+    id: 'nonogram',
+    route: '/games/nonogram',
+    title: { zhTW: '數織／繪圖方塊', en: 'Nonogram / Picross' },
+    subtitle: { zhTW: '5×5 / 10×10 邏輯畫圖 · 填色與打叉標記', en: '5×5 & 10×10 Picture Logic · Fill & Cross' },
+    description: {
+      zhTW: '超舒壓邏輯填色拼圖！依據行列數字提示推敲隱藏圖案，支援填色／打叉快速切換、完成線自動變淡、悔步、提示與隨機題庫。',
+      en: 'Relaxing picture-logic puzzle! Deduce hidden pixel art from row/col clues with Fill/Cross toggle, auto-dimming clues, Undo, Hint & random mode.',
+    },
+    category: 'puzzle',
+    tags: [
+      { zhTW: '邏輯數理', en: 'Logic' },
+      { zhTW: '繪圖拼圖', en: 'Picross' },
+      { zhTW: '5×5 / 10×10', en: '5×5 / 10×10' },
+    ],
+    status: 'playable',
+    accentColor: '#4f46e5',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: NonogramThumbnail,
+    Component: NonogramGame,
+    getSummary: getNonogramSummary,
+  },
+  {
+    id: 'breakout',
+    route: '/games/breakout',
+    title: { zhTW: '經典打磚塊', en: 'Breakout / Brick Breaker' },
+    subtitle: { zhTW: '觸控拖曳擋板 · 多球／寬板／減速道具', en: 'Touch Drag Paddle · Multi-Ball & Power-Ups' },
+    description: {
+      zhTW: '經典街機打磚塊！流暢觸控拖曳與鍵盤操控擋板，打破強化磚塊掉落寬板 (W)、多球 (M)、減速 (S) 道具，挑戰無限關卡高分！',
+      en: 'Classic arcade Brick Breaker! Drag or use arrow keys to bounce the ball, collect Wide/Multi-Ball/Slow power-ups, and clear escalating stages.',
+    },
+    category: 'arcade',
+    tags: [
+      { zhTW: '街機經典', en: 'Arcade' },
+      { zhTW: '道具掉落', en: 'Power-Ups' },
+      { zhTW: '觸控拖曳', en: 'Touch Drag' },
+    ],
+    status: 'playable',
+    accentColor: '#2563eb',
+    badgeText: { zhTW: '新登場', en: 'New' },
+    Thumbnail: BreakoutThumbnail,
+    Component: BreakoutGame,
+    getSummary: getBreakoutSummary,
   },
 ];
 
 export const UPCOMING_GAMES: UpcomingGamePreview[] = [
   {
-    id: 'upcoming-chess-xiangqi',
-    title: { zhTW: '西洋棋／象棋', en: 'Chess & Xiangqi' },
-    subtitle: { zhTW: '規劃中：完整棋規與線上雙人對弈', en: 'Planned: Full rules & Online 2P' },
+    id: 'upcoming-go-9x9',
+    title: { zhTW: '9×9 圍棋', en: 'Go (9×9)' },
+    subtitle: { zhTW: '規劃中：打劫規則、數地計目與線上對弈', en: 'Planned: Ko rule, territory scoring & Online 2P' },
     category: 'board',
-    accentColor: '#0284c7',
+    accentColor: '#0f172a',
     iconName: 'grid',
   },
   {
-    id: 'upcoming-wave3-races',
-    title: { zhTW: '接龍／數獨雙人競速', en: 'Sudoku & FreeCell Races' },
+    id: 'upcoming-4p-backend',
+    title: { zhTW: '四人連線紙牌房間', en: '4-Player Online Card Rooms' },
     subtitle: {
-      zhTW: '規劃中：同種子限時競速排行',
-      en: 'Planned: Seeded timed puzzle races',
+      zhTW: '規劃中：大老二／紅心大戰權威伺服器連線',
+      en: 'Planned: Authoritative backend for Big Two & Hearts',
     },
-    category: 'puzzle',
-    accentColor: '#7c3aed',
+    category: 'card',
+    accentColor: '#be123c',
     iconName: 'users',
   },
 ];

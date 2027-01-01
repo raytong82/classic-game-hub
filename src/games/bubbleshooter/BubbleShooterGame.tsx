@@ -89,7 +89,15 @@ export function BubbleShooterGame({ language, muted }: GameShellProps) {
 
   const aim = useMemo(() => castAimRay(grid, aimDeg, parityOffset), [aimDeg, grid, parityOffset]);
 
-  const fireShot = () => {
+  const swapColors = useCallback(() => {
+    if (status !== 'playing') return;
+    unlockAudio();
+    playSelect(muted);
+    setCurrentColor(nextColor);
+    setNextColor(currentColor);
+  }, [currentColor, muted, nextColor, status]);
+
+  const fireShot = useCallback(() => {
     if (status !== 'playing') return;
     unlockAudio();
     const res = resolveBubbleShot(grid, aim.snap, currentColor, parityOffset);
@@ -137,7 +145,28 @@ export function BubbleShooterGame({ language, muted }: GameShellProps) {
     const active = getActiveColors(nextGrid, colorCount);
     setCurrentColor(active.includes(nextColor) ? nextColor : pickNext(nextGrid));
     setNextColor(pickNext(nextGrid));
-  };
+  }, [aim.snap, ceilingThreshold, colorCount, currentColor, grid, muted, nextColor, nonClearShots, parityOffset, pickNext, status]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (status !== 'playing') return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        setAimDeg((d) => Math.max(-76, d - 5));
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        setAimDeg((d) => Math.min(76, d + 5));
+      } else if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        fireShot();
+      } else if (e.key === 's' || e.key === 'S' || e.key === 'Shift') {
+        e.preventDefault();
+        swapColors();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fireShot, status, swapColors]);
 
   const updateAimFromPointer = (clientX: number, clientY: number) => {
     const el = svgRef.current;

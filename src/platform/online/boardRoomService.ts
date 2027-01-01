@@ -31,7 +31,11 @@ export type BoardGameType =
   | 'gobblet'
   | 'backgammon'
   | 'dotsboxes'
-  | 'banqi';
+  | 'banqi'
+  | 'chess'
+  | 'xiangqi'
+  | 'yahtzee'
+  | 'chinesecheckers';
 export type BoardRoomStatus = 'waiting' | 'active' | 'pending_outcome' | 'completed';
 export type BoardSidePref = 'p1' | 'p2' | 'random';
 export type BoardEndReason = '' | 'win' | 'draw' | 'resignation' | 'disputed';

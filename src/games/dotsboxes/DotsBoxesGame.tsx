@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Bot, RotateCcw, Trophy, Users, Wifi } from 'lucide-react';
+import { Bot, Lightbulb, RotateCcw, Trophy, Undo2, Users, Wifi } from 'lucide-react';
 import { playGameOver, playMatch, playSelect, playStageClear, unlockAudio } from '../../platform/audio';
 import { useContainerSize } from '../../platform/layout/useContainerSize';
 import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
@@ -27,12 +27,14 @@ export function DotsBoxesBoardSvg({
   state,
   side,
   disabled,
+  hintEdge,
   onEdge,
   zh,
 }: {
   state: DotsBoxesState;
   side: number;
   disabled: boolean;
+  hintEdge?: DotsEdge | null;
   onEdge: (edge: DotsEdge) => void;
   zh: boolean;
 }) {
@@ -63,16 +65,17 @@ export function DotsBoxesBoardSvg({
       {Array.from({ length: s + 1 }, (_, r) =>
         Array.from({ length: s }, (_, c) => {
           const val = state.h[r * s + c];
+          const isHint = !val && hintEdge?.kind === 'h' && hintEdge.r === r && hintEdge.c === c;
           const x1 = pad + c * step;
           const y = pad + r * step;
           return (
             <g key={`h-${r}-${c}`}>
               <line
                 x1={x1} y1={y} x2={x1 + step} y2={y}
-                stroke={val === 1 ? '#0284c7' : val === 2 ? '#e11d48' : '#e2e8f0'}
-                strokeWidth={val ? 6 : 4}
+                stroke={val === 1 ? '#0284c7' : val === 2 ? '#e11d48' : isHint ? '#f59e0b' : '#e2e8f0'}
+                strokeWidth={val || isHint ? 6 : 4}
                 strokeLinecap="round"
-                strokeDasharray={val ? undefined : '4 6'}
+                strokeDasharray={val || isHint ? undefined : '4 6'}
               />
               {!val && !disabled ? (
                 <rect
@@ -89,16 +92,17 @@ export function DotsBoxesBoardSvg({
       {Array.from({ length: s }, (_, r) =>
         Array.from({ length: s + 1 }, (_, c) => {
           const val = state.v[r * (s + 1) + c];
+          const isHint = !val && hintEdge?.kind === 'v' && hintEdge.r === r && hintEdge.c === c;
           const x = pad + c * step;
           const y1 = pad + r * step;
           return (
             <g key={`v-${r}-${c}`}>
               <line
                 x1={x} y1={y1} x2={x} y2={y1 + step}
-                stroke={val === 1 ? '#0284c7' : val === 2 ? '#e11d48' : '#e2e8f0'}
-                strokeWidth={val ? 6 : 4}
+                stroke={val === 1 ? '#0284c7' : val === 2 ? '#e11d48' : isHint ? '#f59e0b' : '#e2e8f0'}
+                strokeWidth={val || isHint ? 6 : 4}
                 strokeLinecap="round"
-                strokeDasharray={val ? undefined : '4 6'}
+                strokeDasharray={val || isHint ? undefined : '4 6'}
               />
               {!val && !disabled ? (
                 <rect
@@ -130,6 +134,8 @@ export function DotsBoxesGame({ language, muted, isOnline = true }: GameShellPro
   const [difficulty, setDifficulty] = useState<DotsBoxesDifficulty>('normal');
   const [state, setState] = useState<DotsBoxesState>(() => createDotsBoxesState('4x4'));
   const [turn, setTurn] = useState<PlayerId>(1);
+  const [history, setHistory] = useState<Array<{ state: DotsBoxesState; turn: PlayerId }>>([]);
+  const [hintEdge, setHintEdge] = useState<DotsEdge | null>(null);
   const [records, setRecords] = useState<DotsBoxesRecords>(() => readDotsBoxesRecords());
   const recordedRef = useRef(false);
   const aiTimerRef = useRef<number | null>(null);
@@ -146,7 +152,7 @@ export function DotsBoxesGame({ language, muted, isOnline = true }: GameShellPro
   const resetGame = (nextVar: DotsBoxesVariant = variant, nextMode = mode, nextDiff = difficulty) => {
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setVariant(nextVar); setMode(nextMode); setDifficulty(nextDiff);
-    setState(createDotsBoxesState(nextVar)); setTurn(1); recordedRef.current = false;
+    setState(createDotsBoxesState(nextVar)); setTurn(1); setHistory([]); setHintEdge(null); recordedRef.current = false;
   };
 
   useEffect(() => {
@@ -179,9 +185,31 @@ export function DotsBoxesGame({ language, muted, isOnline = true }: GameShellPro
     unlockAudio();
     const res = applyDotsEdge(state, edge, turn);
     if (!res) return;
+    setHistory((prev) => [...prev.slice(-24), { state, turn }]);
+    setHintEdge(null);
     setState(res.state);
     if (res.completed > 0) playMatch(res.completed, muted);
     else { playSelect(muted); setTurn(turn === 1 ? 2 : 1); }
+  };
+
+  const handleUndo = () => {
+    if (history.length === 0 || isAiThinking) return;
+    if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
+    const last = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setState(last.state);
+    setTurn(last.turn);
+    setHintEdge(null);
+    recordedRef.current = false;
+    playSelect(muted);
+  };
+
+  const handleHint = () => {
+    if (winner || isAiThinking) return;
+    unlockAudio();
+    const best = chooseDotsAiEdge(state, 'hard');
+    setHintEdge(best);
+    playSelect(muted);
   };
 
   return (
@@ -206,10 +234,12 @@ export function DotsBoxesGame({ language, muted, isOnline = true }: GameShellPro
             ) : null}
           </div>
           {!onlineOpen ? (
-            <div className="flex items-center gap-2 text-xs font-black">
+            <div className="flex items-center gap-1.5 text-xs font-black">
               <span className="text-sky-700">P1 {scores.p1}</span>
               <span className="text-rose-600">P2 {scores.p2}</span>
               <span className="hidden items-center gap-0.5 text-amber-700 sm:inline-flex"><Trophy className="h-3.5 w-3.5 text-amber-500" />{records.aiWins}</span>
+              <button type="button" disabled={history.length === 0 || isAiThinking} onClick={handleUndo} className="rounded-lg border border-slate-200 bg-slate-50 p-1 text-slate-700 disabled:opacity-40" aria-label={zh ? '悔棋' : 'Undo'}><Undo2 className="h-3.5 w-3.5" /></button>
+              <button type="button" disabled={Boolean(winner) || isAiThinking} onClick={handleHint} className="rounded-lg border border-amber-200 bg-amber-50 p-1 text-amber-700 disabled:opacity-40" aria-label={zh ? '提示' : 'Hint'}><Lightbulb className="h-3.5 w-3.5" /></button>
               <button type="button" onClick={() => resetGame()} className="rounded-lg border border-sky-200 bg-sky-50 p-1 text-sky-800" aria-label={zh ? '重開' : 'Restart'}><RotateCcw className="h-3.5 w-3.5" /></button>
             </div>
           ) : null}
@@ -225,7 +255,7 @@ export function DotsBoxesGame({ language, muted, isOnline = true }: GameShellPro
         </div>
       ) : (
         <div ref={boardAreaRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-          <DotsBoxesBoardSvg state={state} side={boardSide} disabled={Boolean(winner) || isAiThinking} onEdge={handleEdge} zh={zh} />
+          <DotsBoxesBoardSvg state={state} side={boardSide} disabled={Boolean(winner) || isAiThinking} hintEdge={hintEdge} onEdge={handleEdge} zh={zh} />
           {winner ? (
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-3">
               <div className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50/95 px-5 py-3 shadow-xl">

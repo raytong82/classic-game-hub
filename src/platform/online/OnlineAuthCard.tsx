@@ -90,8 +90,8 @@ export function OnlineAuthCard({
         </h3>
         <p className="text-xs leading-relaxed text-slate-600">
           {zh
-            ? '所有 26 款單機／離線遊戲皆免登入；只有建立或加入「線上雙人房間」時需要 Google 登入以確保房號與勝負紀錄安全（不讀取／公開你的 Email）。'
-            : 'All 26 offline games require no sign-in. Google Sign-In is only used when creating or joining an online 2P room (your email is never shared or stored).'}
+            ? '所有 34 款單機／離線遊戲皆免登入；只有建立或加入「線上雙人房間」時需要 Google 登入以確保房號與勝負紀錄安全（不讀取／公開你的 Email）。'
+            : 'All 34 offline games require no sign-in. Google Sign-In is only used when creating or joining an online 2P room (your email is never shared or stored).'}
         </p>
       </div>
 

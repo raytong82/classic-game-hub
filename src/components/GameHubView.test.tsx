@@ -81,4 +81,39 @@ describe('GameHubView filters & 2P toggle', () => {
     expect(screen.queryByTestId('lobby-empty-state')).not.toBeInTheDocument();
     expect(screen.getByTestId('lobby-visible-count')).toHaveTextContent('3');
   });
+
+  it('supports bilingual search, favorite starring, and recently played strip', () => {
+    window.localStorage.setItem(
+      'cgh_v1_lobby_prefs',
+      JSON.stringify({ favorites: [], recent: ['checkers', 'solitaire'] }),
+    );
+    render(
+      <GameHubView
+        language="en"
+        games={SAMPLE_GAMES}
+        upcomingGames={[]}
+        onLaunchGame={() => {}}
+      />,
+    );
+
+    // Recently played strip shows stored recent games
+    expect(screen.getByTestId('lobby-recent-strip')).toBeInTheDocument();
+
+    // Star checkers and filter by Favorites tab
+    const favBtn = screen.getByTestId('favorite-btn-checkers');
+    fireEvent.click(favBtn);
+    expect(favBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Favorites/i }));
+    expect(screen.getByTestId('lobby-visible-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('game-card-checkers')).toBeInTheDocument();
+
+    // Switch back to All and search by name
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    const searchInput = screen.getByTestId('lobby-search-input');
+    fireEvent.change(searchInput, { target: { value: 'mine' } });
+    expect(screen.getByTestId('lobby-visible-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('game-card-minesweeper')).toBeInTheDocument();
+  });
 });
+

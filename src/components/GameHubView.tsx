@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Play, Trophy, Award, Sparkles, Clock, WifiOff, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Play, Trophy, Award, Sparkles, Clock, WifiOff, Users, Search, Star, X, History } from 'lucide-react';
 import { pickText, t } from '../platform/i18n';
-import type { GameCategory, GameManifest, Language, UpcomingGamePreview } from '../platform/types';
+import { readLobbyPrefs, toggleFavoriteGame, type LobbyPrefs } from '../platform/lobbyPrefs';
+import type { GameCategory, GameId, GameManifest, Language, UpcomingGamePreview } from '../platform/types';
 import { UpcomingIcon } from './AppHeader';
 
 interface GameHubViewProps {
@@ -11,7 +12,7 @@ interface GameHubViewProps {
   onLaunchGame: (game: GameManifest) => void;
 }
 
-type FilterId = 'all' | 'msn' | 'windows' | GameCategory;
+type FilterId = 'all' | 'favorites' | 'msn' | 'windows' | GameCategory;
 
 export function GameHubView({
   language,
@@ -21,9 +22,25 @@ export function GameHubView({
 }: GameHubViewProps) {
   const [filter, setFilter] = useState<FilterId>('all');
   const [twoPlayerOnly, setTwoPlayerOnly] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [prefs, setPrefs] = useState<LobbyPrefs>(() => readLobbyPrefs());
+
+  const favoriteSet = useMemo(() => new Set<GameId>(prefs.favorites), [prefs.favorites]);
+  const recentGames = useMemo(
+    () =>
+      prefs.recent
+        .map((id) => games.find((g) => g.id === id))
+        .filter((g): g is GameManifest => Boolean(g)),
+    [prefs.recent, games],
+  );
+
+  const handleToggleFavorite = (gameId: GameId) => {
+    setPrefs(toggleFavoriteGame(gameId));
+  };
 
   const filters: Array<{ id: FilterId; label: string }> = [
     { id: 'all', label: t('filterAll', language) },
+    { id: 'favorites', label: `★ ${t('filterFavorites', language)}` },
     { id: 'msn', label: t('filterMsn', language) },
     { id: 'windows', label: t('filterWindows', language) },
     { id: 'puzzle', label: t('filterPuzzle', language) },
@@ -32,22 +49,42 @@ export function GameHubView({
     { id: 'card', label: t('filterCard', language) },
   ];
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
   const categoryGames =
     filter === 'all'
       ? games
-      : filter === 'msn'
-        ? games.filter((g) => g.msnClassic === true)
-        : filter === 'windows'
-          ? games.filter((g) => g.windowsClassic === true)
-          : games.filter((g) => g.category === filter);
+      : filter === 'favorites'
+        ? games.filter((g) => favoriteSet.has(g.id))
+        : filter === 'msn'
+          ? games.filter((g) => g.msnClassic === true)
+          : filter === 'windows'
+            ? games.filter((g) => g.windowsClassic === true)
+            : games.filter((g) => g.category === filter);
 
-  const categoryTwoPlayerCount = categoryGames.filter((g) => g.twoPlayer === true).length;
-  const visibleGames = twoPlayerOnly
-    ? categoryGames.filter((g) => g.twoPlayer === true)
+  const searchedGames = normalizedQuery
+    ? categoryGames.filter((g) => {
+        const hay = [
+          g.id,
+          g.title.zhTW,
+          g.title.en,
+          g.subtitle.zhTW,
+          g.subtitle.en,
+          ...g.tags.flatMap((tg) => [tg.zhTW, tg.en]),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(normalizedQuery);
+      })
     : categoryGames;
 
+  const categoryTwoPlayerCount = searchedGames.filter((g) => g.twoPlayer === true).length;
+  const visibleGames = twoPlayerOnly
+    ? searchedGames.filter((g) => g.twoPlayer === true)
+    : searchedGames;
+
   const featuredGame =
-    filter === 'all' || filter === 'puzzle'
+    !normalizedQuery && (filter === 'all' || filter === 'puzzle')
       ? visibleGames.find((g) => g.id === 'lianliankan')
       : undefined;
   const gridGames = featuredGame ? visibleGames.filter((g) => g.id !== featuredGame.id) : visibleGames;
@@ -107,8 +144,34 @@ export function GameHubView({
         </div>
       </section>
 
+      {/* Recently Played Strip */}
+      {recentGames.length > 0 && !normalizedQuery ? (
+        <section className="mt-5" aria-label={t('recentSection', language)} data-testid="lobby-recent-strip">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-slate-600 sm:text-sm">
+            <History className="h-4 w-4 text-sky-600" />
+            <span>{t('recentSection', language)}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {recentGames.map((game) => (
+              <button
+                key={game.id}
+                type="button"
+                onClick={() => onLaunchGame(game)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 shadow-sm transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-800"
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: game.accentColor }}
+                />
+                <span>{pickText(game.title, language)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {/* Playable Games Section */}
-      <section className="mt-7 sm:mt-9" aria-labelledby="playable-games-heading">
+      <section className="mt-6 sm:mt-8" aria-labelledby="playable-games-heading">
         <div className="mb-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -123,45 +186,71 @@ export function GameHubView({
               </span>
             </div>
 
-            {/* Independent 2P Only Quick-Filter Toggle Switch */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={twoPlayerOnly}
-              data-testid="lobby-2p-toggle"
-              onClick={() => setTwoPlayerOnly((prev) => !prev)}
-              className={[
-                'inline-flex items-center gap-2 rounded-full border-2 px-3 py-1.5 text-xs font-extrabold transition sm:text-sm',
-                twoPlayerOnly
-                  ? 'border-emerald-500 bg-emerald-600 text-white shadow-md ring-2 ring-emerald-200'
-                  : 'border-slate-200 bg-white/95 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60',
-              ].join(' ')}
-            >
-              <Users className="h-4 w-4 shrink-0" />
-              <span>{t('filterTwoPlayerOnly', language)}</span>
-              <span
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Search Box */}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  data-testid="lobby-search-input"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t('searchPlaceholder', language)}
+                  aria-label={t('searchPlaceholder', language)}
+                  className="w-48 rounded-full border-2 border-slate-200 bg-white/95 py-1.5 pl-9 pr-8 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:border-sky-400 focus:outline-none sm:w-56 sm:text-sm"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label={t('searchClear', language)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Independent 2P Only Quick-Filter Toggle Switch */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={twoPlayerOnly}
+                data-testid="lobby-2p-toggle"
+                onClick={() => setTwoPlayerOnly((prev) => !prev)}
                 className={[
-                  'rounded-full px-1.5 py-0.5 text-[11px] font-black leading-none tabular-nums',
-                  twoPlayerOnly ? 'bg-white/25 text-white' : 'bg-emerald-100 text-emerald-800',
+                  'inline-flex items-center gap-2 rounded-full border-2 px-3 py-1.5 text-xs font-extrabold transition sm:text-sm',
+                  twoPlayerOnly
+                    ? 'border-emerald-500 bg-emerald-600 text-white shadow-md ring-2 ring-emerald-200'
+                    : 'border-slate-200 bg-white/95 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60',
                 ].join(' ')}
               >
-                {categoryTwoPlayerCount}
-              </span>
-              <span
-                aria-hidden="true"
-                className={[
-                  'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors',
-                  twoPlayerOnly ? 'bg-emerald-300' : 'bg-slate-200',
-                ].join(' ')}
-              >
+                <Users className="h-4 w-4 shrink-0" />
+                <span>{t('filterTwoPlayerOnly', language)}</span>
                 <span
                   className={[
-                    'h-4 w-4 rounded-full bg-white shadow transition-transform',
-                    twoPlayerOnly ? 'translate-x-4' : 'translate-x-0',
+                    'rounded-full px-1.5 py-0.5 text-[11px] font-black leading-none tabular-nums',
+                    twoPlayerOnly ? 'bg-white/25 text-white' : 'bg-emerald-100 text-emerald-800',
                   ].join(' ')}
-                />
-              </span>
-            </button>
+                >
+                  {categoryTwoPlayerCount}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={[
+                    'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors',
+                    twoPlayerOnly ? 'bg-emerald-300' : 'bg-slate-200',
+                  ].join(' ')}
+                >
+                  <span
+                    className={[
+                      'h-4 w-4 rounded-full bg-white shadow transition-transform',
+                      twoPlayerOnly ? 'translate-x-4' : 'translate-x-0',
+                    ].join(' ')}
+                  />
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Category Filter Tabs */}
@@ -179,11 +268,14 @@ export function GameHubView({
                     active
                       ? item.id === 'msn'
                         ? 'bg-indigo-600 text-white shadow-sm'
-                        : 'bg-sky-600 text-white shadow-sm'
+                        : item.id === 'favorites'
+                          ? 'bg-amber-500 text-white shadow-sm'
+                          : 'bg-sky-600 text-white shadow-sm'
                       : 'bg-white/90 text-slate-600 ring-1 ring-slate-200 hover:bg-sky-50 hover:text-sky-700'
                   }`}
                 >
                   {item.label}
+                  {item.id === 'favorites' && prefs.favorites.length > 0 ? ` (${prefs.favorites.length})` : ''}
                 </button>
               );
             })}
@@ -196,21 +288,37 @@ export function GameHubView({
             data-testid="lobby-empty-state"
             className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-slate-300 bg-white/90 p-8 text-center shadow-sm"
           >
-            <Users className="h-9 w-9 text-slate-400" />
+            {filter === 'favorites' ? (
+              <Star className="h-9 w-9 text-amber-400" />
+            ) : normalizedQuery ? (
+              <Search className="h-9 w-9 text-slate-400" />
+            ) : (
+              <Users className="h-9 w-9 text-slate-400" />
+            )}
             <p className="max-w-md text-sm font-bold text-slate-600">
-              {t('filterEmptyTwoPlayer', language)}
+              {filter === 'favorites'
+                ? t('filterEmptyFavorites', language)
+                : normalizedQuery
+                  ? t('filterEmptySearch', language)
+                  : t('filterEmptyTwoPlayer', language)}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setFilter('all')}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-emerald-500"
-              >
-                {t('filterResetToAll2P', language)}
-              </button>
+              {twoPlayerOnly ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilter('all');
+                  }}
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-emerald-500"
+                >
+                  {t('filterResetToAll2P', language)}
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => {
+                  setSearchQuery('');
                   setTwoPlayerOnly(false);
                   setFilter('all');
                 }}
@@ -226,8 +334,26 @@ export function GameHubView({
         {featuredGame ? (
           <article
             data-testid={`game-card-${featuredGame.id}`}
-            className="group mb-5 grid overflow-hidden rounded-3xl border-2 border-sky-200 bg-white shadow-md transition-[border-color,box-shadow] hover:border-sky-400 hover:shadow-xl md:grid-cols-[300px_1fr]"
+            className="group relative mb-5 grid overflow-hidden rounded-3xl border-2 border-sky-200 bg-white shadow-md transition-[border-color,box-shadow] hover:border-sky-400 hover:shadow-xl md:grid-cols-[300px_1fr]"
           >
+            <button
+              type="button"
+              data-testid={`favorite-btn-${featuredGame.id}`}
+              aria-pressed={favoriteSet.has(featuredGame.id)}
+              aria-label={
+                favoriteSet.has(featuredGame.id)
+                  ? t('favoriteRemove', language)
+                  : t('favoriteAdd', language)
+              }
+              onClick={() => handleToggleFavorite(featuredGame.id)}
+              className={`absolute right-3 top-3 z-10 rounded-full p-1.5 ring-1 transition ${
+                favoriteSet.has(featuredGame.id)
+                  ? 'bg-amber-100 text-amber-500 ring-amber-300'
+                  : 'bg-white/90 text-slate-400 ring-slate-200 hover:text-amber-500'
+              }`}
+            >
+              <Star className={`h-4 w-4 ${favoriteSet.has(featuredGame.id) ? 'fill-current' : ''}`} />
+            </button>
             <button
               type="button"
               onClick={() => onLaunchGame(featuredGame)}
@@ -239,7 +365,7 @@ export function GameHubView({
 
             <div className="flex flex-col justify-between p-5 sm:p-6">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 pr-8">
                   {featuredGame.badgeText ? (
                     <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 ring-1 ring-amber-300/70">
                       {pickText(featuredGame.badgeText, language)}
@@ -306,12 +432,27 @@ export function GameHubView({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {gridGames.map((game) => {
             const Thumbnail = game.Thumbnail;
+            const isFav = favoriteSet.has(game.id);
             return (
               <article
                 key={game.id}
                 data-testid={`game-card-${game.id}`}
-                className="group flex flex-col overflow-hidden rounded-3xl border-2 border-slate-200/90 bg-white shadow-sm transition-[border-color,box-shadow] hover:border-sky-400 hover:shadow-lg"
+                className="group relative flex flex-col overflow-hidden rounded-3xl border-2 border-slate-200/90 bg-white shadow-sm transition-[border-color,box-shadow] hover:border-sky-400 hover:shadow-lg"
               >
+                <button
+                  type="button"
+                  data-testid={`favorite-btn-${game.id}`}
+                  aria-pressed={isFav}
+                  aria-label={isFav ? t('favoriteRemove', language) : t('favoriteAdd', language)}
+                  onClick={() => handleToggleFavorite(game.id)}
+                  className={`absolute right-3 top-3 z-10 rounded-full p-1.5 ring-1 transition ${
+                    isFav
+                      ? 'bg-amber-100 text-amber-500 ring-amber-300'
+                      : 'bg-white/90 text-slate-400 ring-slate-200 hover:text-amber-500'
+                  }`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${isFav ? 'fill-current' : ''}`} />
+                </button>
                 <button
                   type="button"
                   onClick={() => onLaunchGame(game)}
@@ -319,8 +460,12 @@ export function GameHubView({
                   className="relative flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-sky-50/70 p-4 transition-[filter] group-hover:brightness-[1.03]"
                 >
                   <Thumbnail className="h-32 w-full max-w-[200px] drop-shadow-sm transition-[filter] duration-200 group-hover:brightness-105" />
-                  {game.twoPlayer && twoPlayerOnly ? (
-                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
+                  {game.badgeText ? (
+                    <span className="absolute left-3 top-3 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 ring-1 ring-amber-300/70">
+                      {pickText(game.badgeText, language)}
+                    </span>
+                  ) : game.twoPlayer && twoPlayerOnly ? (
+                    <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-black text-white shadow">
                       <Users className="h-3 w-3" />
                       2P
                     </span>

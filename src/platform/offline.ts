@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -10,7 +10,9 @@ export interface OfflinePwaState {
   isOnline: boolean;
   offlineReady: boolean;
   canInstall: boolean;
+  needRefresh: boolean;
   triggerInstall: () => Promise<void>;
+  applyUpdate: () => Promise<void>;
 }
 
 export function useOfflinePwa(): OfflinePwaState {
@@ -20,7 +22,9 @@ export function useOfflinePwa(): OfflinePwaState {
   const [offlineReady, setOfflineReady] = useState<boolean>(() =>
     typeof navigator !== 'undefined' && Boolean(navigator.serviceWorker?.controller),
   );
+  const [needRefresh, setNeedRefresh] = useState<boolean>(false);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const updateSwRef = useRef<((reloadPage?: boolean) => Promise<void>) | null>(null);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -42,10 +46,13 @@ export function useOfflinePwa(): OfflinePwaState {
     window.addEventListener('appinstalled', handleAppInstalled);
 
     try {
-      registerSW({
+      updateSwRef.current = registerSW({
         immediate: true,
         onOfflineReady() {
           setOfflineReady(true);
+        },
+        onNeedRefresh() {
+          setNeedRefresh(true);
         },
       });
     } catch {
@@ -81,10 +88,27 @@ export function useOfflinePwa(): OfflinePwaState {
     }
   }, [installEvent]);
 
+  const applyUpdate = useCallback(async () => {
+    setNeedRefresh(false);
+    try {
+      if (updateSwRef.current) {
+        await updateSwRef.current(true);
+        return;
+      }
+    } catch {
+      // Fallback to hard reload
+    }
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+  }, []);
+
   return {
     isOnline,
     offlineReady,
     canInstall: installEvent !== null,
+    needRefresh,
     triggerInstall,
+    applyUpdate,
   };
 }

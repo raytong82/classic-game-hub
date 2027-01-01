@@ -41,9 +41,9 @@ classic-game-hub/
 │   └── MULTIPLAYER_FEASIBILITY.md # Online 2P feasibility & Spark launch record
 ├── public/                        # favicon.svg, pwa-192x192.png, pwa-512x512.png, apple-touch-icon.png
 ├── src/
-│   ├── components/                # Shared shell UI (AppHeader, GameHubView w/ MSN tab & 2P toggle)
-│   ├── platform/                  # registry, rng, i18n, audio, storage, layout/, cards/, online/ (Firebase), offline PWA hook, types
-│   ├── test/                      # Vitest setup + virtual:pwa-register mock
+│   ├── components/                # Shared shell UI (AppHeader w/ Update button, GameHubView w/ Search, Favorites, Recent, MSN tab & 2P toggle)
+│   ├── platform/                  # registry, lobbyPrefs, rng, i18n, audio, storage, layout/, cards/, online/ (Firebase), offline PWA hook, types
+│   ├── test/                      # Vitest setup + virtual:pwa-register mock + v08_engines.test.ts
 │   └── games/
 │       ├── lianliankan/           # QQ-style Lianliankan + onlineReplay.ts + LlkDisruptToolbar + redesigned 60 SVGs + online/
 │       ├── gomoku/                # 15×15 Gomoku (AI + Local 2P + online/ 2P)
@@ -58,23 +58,31 @@ classic-game-hub/
 │       ├── memory/                # Memory Flip (Solo + Local 2P + online/ 2P, 60 SVGs + corner marks)
 │       ├── minesweeper/           # Windows & MSN Classic: Minesweeper + Flags Local/Online 2P
 │       ├── solitaire/             # Windows & MSN Classic: Klondike Solitaire (Draw 1/3, Auto-Complete)
-│       ├── freecell/              # Windows Classic: FreeCell (Deal #, supermove, auto-collect)
+│       ├── freecell/              # Windows Classic: FreeCell (Deal #, supermove, auto-collect, Online 120s Race)
 │       ├── spider/                # Windows Classic: Spider Solitaire (1/2/4 suits, 10 columns)
 │       ├── hearts/                # Windows Classic: Hearts (4-player AI, passing, Shoot the Moon)
 │       ├── game2048/              # 2048 (3×3, 4×4, 5×5)
 │       ├── gemswap/               # MSN Classic: Gem Swap / Bejeweled (zero-movement glow FX + Local 2P + Online 120s Race)
-│       ├── sudoku/                # Unique-solution 9×9 Sudoku with Notes
+│       ├── sudoku/                # Unique-solution 9×9 Sudoku with Notes + Online 120s Race
 │       ├── tetris/                # Falling Blocks (7-bag, Hold, Ghost, touch bar, Online 120s Race)
-│       ├── dotsboxes/             # MSN Classic: 4×4 / 5×5 Dots and Boxes (AI + Local/Online 2P)
-│       ├── banqi/                 # Banqi / Half-Board Dark Chess (4×8/8×4 adaptive, AI + Local/Online 2P)
+│       ├── dotsboxes/             # MSN Classic: 4×4 / 5×5 Dots and Boxes (AI + Undo/Hint + Local/Online 2P)
+│       ├── banqi/                 # Banqi / Half-Board Dark Chess (4×8/8×4 adaptive, AI + Undo/Hint + Local/Online 2P)
 │       ├── mahjong/               # Windows Classic: Mahjong Solitaire (42 flat SVG tiles, 3 solvable layouts)
 │       ├── bigtwo/                # Big Two / 鋤大 D (4-player AI, zero-scroll fanned hand)
-│       ├── bubbleshooter/         # MSN Classic: Bubble Shooter (wall-bounce aim, color-blind icons)
-│       └── mastermind/            # Mastermind (geometric peg symbols, Local 2P secret, Online 120s Race)
+│       ├── bubbleshooter/         # MSN Classic: Bubble Shooter (wall-bounce aim, color-blind icons, keyboard controls)
+│       ├── mastermind/            # Mastermind (geometric peg symbols, Local 2P secret, Online 120s Race)
+│       ├── chess/                 # Chess (castling, en passant, promotion, 3-level AI, Local/Online 2P)
+│       ├── xiangqi/               # Xiangqi / Chinese Chess (9×10, horse/elephant/cannon/flying-general, AI, Local/Online 2P)
+│       ├── yahtzee/               # Yahtzee (5 dice, 13 categories, Solo/AI/Local/Online 2P)
+│       ├── chinesecheckers/       # Chinese Checkers (121-hole hex star, BFS multi-hop, AI, Local/Online 2P)
+│       ├── sliding15/             # 15 Puzzle (3×3/4×4/5×5 solvable shuffles, Online 120s Race)
+│       ├── snake/                 # Snake (Classic/Wrap, 3 speeds, keyboard + touch D-pad + swipe)
+│       ├── nonogram/              # Nonogram / Picross (5×5 & 10×10 pixel-art puzzles, Fill/X, Hint/Undo)
+│       └── breakout/              # Breakout (multi-level bricks, Wide/Multi-ball/Slow power-ups, 3 lives)
 ├── .firebaserc                    # Binds unbilled Spark project classic-game-hub-7fa8f
 ├── firebase-applet-config.json    # Firebase Web App SDK config (public client identifiers)
 ├── firebase-blueprint.json        # Firestore collections & schema blueprint (8 room collections)
-├── firestore.rules                # Audited Firestore Security Rules (v0.7.0 R9: 4/5)
+├── firestore.rules                # Audited Firestore Security Rules (v0.8.0 R11: 5/5)
 ├── AGENTS.md                      # AI agent rules & invariants
 ├── CONTRIBUTING.md                # This guide
 ├── PROGRESS.md                    # Milestone tracker & roadmap

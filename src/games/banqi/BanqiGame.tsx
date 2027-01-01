@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Bot, RotateCcw, Trophy, Users, Wifi } from 'lucide-react';
+import { Bot, Lightbulb, RotateCcw, Trophy, Undo2, Users, Wifi } from 'lucide-react';
 import { playGameOver, playMatch, playSelect, playStageClear, unlockAudio } from '../../platform/audio';
 import { useContainerSize } from '../../platform/layout/useContainerSize';
 import { readRoomCodeFromUrl } from '../../platform/online/roomCode';
@@ -30,6 +30,7 @@ export function BanqiBoardGrid({
   state,
   selectedIdx,
   targetSet,
+  hintSet,
   disabled,
   onCellClick,
   zh,
@@ -40,6 +41,7 @@ export function BanqiBoardGrid({
   state: BanqiState;
   selectedIdx: number | null;
   targetSet: Set<number>;
+  hintSet?: Set<number>;
   disabled: boolean;
   onCellClick: (idx: number) => void;
   zh: boolean;
@@ -65,6 +67,7 @@ export function BanqiBoardGrid({
         const c = state.cells[idx];
         const isSel = selectedIdx === idx;
         const isTarget = targetSet.has(idx);
+        const isHint = Boolean(hintSet?.has(idx));
         return (
           <button
             key={idx}
@@ -78,7 +81,9 @@ export function BanqiBoardGrid({
                 ? 'border-emerald-300 bg-emerald-600/80 ring-2 ring-inset ring-emerald-200'
                 : isSel
                   ? 'border-sky-300 bg-amber-600 ring-2 ring-inset ring-sky-300'
-                  : 'border-amber-950/60 bg-amber-600 hover:bg-amber-500',
+                  : isHint
+                    ? 'border-amber-200 bg-amber-500 ring-2 ring-inset ring-amber-200'
+                    : 'border-amber-950/60 bg-amber-600 hover:bg-amber-500',
             ].join(' ')}
           >
             {c.piece ? (
@@ -116,6 +121,8 @@ export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) 
   const [state, setState] = useState<BanqiState>(() => createBanqiState((Date.now() & 0x7fffffff) || 1));
   const [turn, setTurn] = useState<BanqiPlayer>(1);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [history, setHistory] = useState<Array<{ state: BanqiState; turn: BanqiPlayer }>>([]);
+  const [hintSet, setHintSet] = useState<Set<number>>(() => new Set());
   const [records, setRecords] = useState<BanqiRecords>(() => readBanqiRecords());
   const recordedRef = useRef(false);
   const aiTimerRef = useRef<number | null>(null);
@@ -138,7 +145,7 @@ export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) 
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setMode(nextMode); setDifficulty(nextDiff);
     setState(createBanqiState(((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1));
-    setTurn(1); setSelectedIdx(null); recordedRef.current = false;
+    setTurn(1); setSelectedIdx(null); setHistory([]); setHintSet(new Set()); recordedRef.current = false;
   };
 
   useEffect(() => {
@@ -161,7 +168,7 @@ export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) 
       if (!next) return;
       if (act.type === 'move' && state.cells[act.to].piece) playMatch(2, muted);
       else playSelect(muted);
-      setState(next); setTurn(1); setSelectedIdx(null);
+      setState(next); setTurn(1); setSelectedIdx(null); setHintSet(new Set());
     }, 360);
     return () => { if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current); };
   }, [difficulty, isAiThinking, muted, state]);
@@ -175,13 +182,20 @@ export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) 
       if (next) {
         if (cell.piece) playMatch(2, muted);
         else playSelect(muted);
+        setHistory((prev) => [...prev.slice(-24), { state, turn }]);
+        setHintSet(new Set());
         setState(next); setTurn(turn === 1 ? 2 : 1); setSelectedIdx(null);
         return;
       }
     }
     if (cell.piece && !cell.revealed) {
       const next = applyBanqiAction(state, { type: 'flip', idx }, turn);
-      if (next) { playSelect(muted); setState(next); setTurn(turn === 1 ? 2 : 1); setSelectedIdx(null); }
+      if (next) {
+        playSelect(muted);
+        setHistory((prev) => [...prev.slice(-24), { state, turn }]);
+        setHintSet(new Set());
+        setState(next); setTurn(turn === 1 ? 2 : 1); setSelectedIdx(null);
+      }
       return;
     }
     if (cell.piece && cell.revealed && myCol && cell.piece.color === myCol) {
@@ -190,6 +204,32 @@ export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) 
     } else {
       setSelectedIdx(null);
     }
+  };
+
+  const handleUndo = () => {
+    if (history.length === 0 || isAiThinking) return;
+    if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
+    const last = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setState(last.state);
+    setTurn(last.turn);
+    setSelectedIdx(null);
+    setHintSet(new Set());
+    recordedRef.current = false;
+    playSelect(muted);
+  };
+
+  const handleHint = () => {
+    if (winner || isAiThinking) return;
+    unlockAudio();
+    const act = chooseBanqiAiAction(state, turn, 'hard');
+    if (!act) return;
+    if (act.type === 'flip') {
+      setHintSet(new Set([act.idx]));
+    } else {
+      setHintSet(new Set([act.from, act.to]));
+    }
+    playSelect(muted);
   };
 
   const p1Col = playerColor(state, 1);
@@ -209,13 +249,15 @@ export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) 
             )) : null}
           </div>
           {!onlineOpen ? (
-            <div className="flex items-center gap-2 text-xs font-black">
+            <div className="flex items-center gap-1.5 text-xs font-black">
               <span className="text-rose-700">{zh ? `紅 ${counts.R}` : `R ${counts.R}`}</span>
               <span className="text-slate-800">{zh ? `黑 ${counts.B}` : `B ${counts.B}`}</span>
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700">
                 {p1Col ? (turn === 1 ? `P1(${p1Col === 'R' ? (zh ? '紅' : 'R') : zh ? '黑' : 'B'})` : `P2(${p1Col === 'R' ? (zh ? '黑' : 'B') : zh ? '紅' : 'R'})`) : zh ? '首翻定色' : 'Flip to assign'}
               </span>
               <span className="hidden items-center gap-0.5 text-amber-700 sm:inline-flex"><Trophy className="h-3.5 w-3.5 text-amber-500" />{records.aiWins}</span>
+              <button type="button" disabled={history.length === 0 || isAiThinking} onClick={handleUndo} className="rounded-lg border border-slate-200 bg-slate-50 p-1 text-slate-700 disabled:opacity-40" aria-label={zh ? '悔棋' : 'Undo'}><Undo2 className="h-3.5 w-3.5" /></button>
+              <button type="button" disabled={Boolean(winner) || isAiThinking} onClick={handleHint} className="rounded-lg border border-amber-200 bg-amber-50 p-1 text-amber-700 disabled:opacity-40" aria-label={zh ? '提示' : 'Hint'}><Lightbulb className="h-3.5 w-3.5" /></button>
               <button type="button" onClick={() => resetGame()} className="rounded-lg border border-amber-200 bg-amber-50 p-1 text-amber-900" aria-label={zh ? '重開' : 'Restart'}><RotateCcw className="h-3.5 w-3.5" /></button>
             </div>
           ) : null}
@@ -235,6 +277,7 @@ export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) 
             state={state}
             selectedIdx={selectedIdx}
             targetSet={targetSet}
+            hintSet={hintSet}
             disabled={Boolean(winner) || isAiThinking}
             onCellClick={handleCellClick}
             zh={zh}

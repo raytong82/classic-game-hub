@@ -65,6 +65,8 @@ export function MastermindOnlineView({ language, muted }: { language: Language; 
   const verifiedKeyRef = useRef<string | null>(null);
   const celebratedRef = useRef<string | null>(null);
   const syncChainRef = useRef<Promise<void>>(Promise.resolve());
+  const syncHaltedRef = useRef(false);
+  const submitLockRef = useRef(false);
 
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); setAuthLoading(false); }), []);
 
@@ -83,6 +85,7 @@ export function MastermindOnlineView({ language, muted }: { language: Language; 
     if (seededRoomRef.current === room.roomCode) return;
     seededRoomRef.current = room.roomCode;
     moveIndexRef.current = 0; lastSentAtRef.current = 0; claimSentRef.current = false;
+    syncHaltedRef.current = false; submitLockRef.current = false;
     setRound(0); setRows([]); setCurrentGuess([]); setScore(0); setRoundsSolved(0);
   }, [room]);
 
@@ -106,17 +109,20 @@ export function MastermindOnlineView({ language, muted }: { language: Language; 
     if (!user || !room || room.status !== 'playing' || !room.startedAt || claimSentRef.current) return;
     if (remainingMs > 0) return;
 
+    let cancelled = false;
     let retryId: number | null = null;
     const triggerClaim = async () => {
-      if (claimSentRef.current) return;
+      if (cancelled || claimSentRef.current) return;
       claimSentRef.current = true;
       try {
         const latest = await fetchRacePlayers(room.roomCode);
+        if (cancelled) return;
         const h = latest[room.hostId]?.score ?? 0;
         const g = latest[room.guestId]?.score ?? 0;
         const winnerId = h === g ? 'draw' : h > g ? room.hostId : room.guestId;
         await claimRaceTimeout(room.roomCode, user.uid, winnerId);
       } catch {
+        if (cancelled) return;
         claimSentRef.current = false;
         retryId = window.setTimeout(() => { void triggerClaim(); }, 1500);
       }
@@ -124,13 +130,17 @@ export function MastermindOnlineView({ language, muted }: { language: Language; 
 
     if (room.hostId === user.uid) {
       void triggerClaim();
-      return () => { if (retryId !== null) window.clearTimeout(retryId); };
+      return () => {
+        cancelled = true;
+        if (retryId !== null) window.clearTimeout(retryId);
+      };
     }
     if (room.guestId === user.uid) {
       const elapsedMs = Date.now() - room.startedAt.toMillis();
       const delay = Math.max(0, RACE_DURATION_MS + 3000 - elapsedMs);
       const id = window.setTimeout(() => { void triggerClaim(); }, delay);
       return () => {
+        cancelled = true;
         window.clearTimeout(id);
         if (retryId !== null) window.clearTimeout(retryId);
       };
@@ -181,8 +191,10 @@ export function MastermindOnlineView({ language, muted }: { language: Language; 
   const cfg = MASTERMIND_CONFIGS[room?.difficulty ?? difficulty];
 
   const handleSubmit = async () => {
+    if (submitLockRef.current || syncHaltedRef.current) return;
     if (!user || !room || room.status !== 'playing' || currentGuess.length !== cfg.pegs) return;
-    if (moveIndexRef.current >= 300) return;
+    if (moveIndexRef.current >= 300 || remainingMs <= 0) return;
+    submitLockRef.current = true;
     unlockAudio();
 
     const secret = roundSecretForRace(room.seed, room.difficulty, round);
@@ -211,16 +223,18 @@ export function MastermindOnlineView({ language, muted }: { language: Language; 
     setCurrentGuess([]);
     setScore(nextScore);
     setRoundsSolved(nextSolved);
+    submitLockRef.current = false;
     const roomCode = room.roomCode;
     const uid = user.uid;
     const maxCombo = Math.min(50, nextSolved);
     const startedAtMs = room.startedAt?.toMillis() ?? 0;
     syncChainRef.current = syncChainRef.current.then(async () => {
-      if (moveIndexRef.current >= 300) return;
+      if (syncHaltedRef.current || seededRoomRef.current !== roomCode || moveIndexRef.current >= 300) return;
       const baseRef = Math.max(lastSentAtRef.current, startedAtMs);
       const elapsed = Date.now() - baseRef;
       const waitMs = Math.max(0, GUESS_THROTTLE_MS - elapsed);
       if (waitMs > 0) await new Promise((r) => window.setTimeout(r, waitMs));
+      if (syncHaltedRef.current || seededRoomRef.current !== roomCode) return;
       const nextIdx = moveIndexRef.current + 1;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -231,6 +245,7 @@ export function MastermindOnlineView({ language, muted }: { language: Language; 
           if (attempt === 0) {
             await new Promise((r) => window.setTimeout(r, 220));
           } else {
+            syncHaltedRef.current = true;
             throw err;
           }
         } finally {

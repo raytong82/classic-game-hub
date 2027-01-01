@@ -88,6 +88,8 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
   const verifiedKeyRef = useRef<string | null>(null);
   const celebratedRef = useRef<string | null>(null);
   const syncChainRef = useRef<Promise<void>>(Promise.resolve());
+  const syncHaltedRef = useRef(false);
+  const remainingMsRef = useRef(RACE_DURATION_MS);
 
   const { ref: arenaRef, size: arenaSize } = useContainerSize<HTMLDivElement>(320, 380);
   const cellPx = Math.max(11, Math.min(22, Math.floor(Math.min((arenaSize.width - 12) / TETRIS_COLS, (arenaSize.height - 8) / TETRIS_ROWS))));
@@ -118,6 +120,7 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
     moveIndexRef.current = 0;
     lastLockSentAtRef.current = 0;
     claimSentRef.current = false;
+    syncHaltedRef.current = false;
     const initial = createInitialTetrisState(rng);
     stateRef.current = initial;
     setState(initial);
@@ -126,7 +129,11 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
   useEffect(() => {
     if (!room || room.status !== 'playing' || !room.startedAt) return;
     const startMs = room.startedAt.toMillis();
-    const tick = () => setRemainingMs(Math.max(0, RACE_DURATION_MS - (Date.now() - startMs)));
+    const tick = () => {
+      const rem = Math.max(0, RACE_DURATION_MS - (Date.now() - startMs));
+      remainingMsRef.current = rem;
+      setRemainingMs(rem);
+    };
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
@@ -141,7 +148,7 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
 
   const queueSync = useCallback((nextState: TetrisState, usedHold: boolean, rot: number, col: number, row: number) => {
     if (!user || !room || room.status !== 'playing') return;
-    if (moveIndexRef.current >= 300) return;
+    if (syncHaltedRef.current || moveIndexRef.current >= 300) return;
     const payload = formatTetrisPayload(usedHold, rot, col, row);
     const roomCode = room.roomCode;
     const uid = user.uid;
@@ -149,11 +156,19 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
     const score = nextState.score;
     const startedAtMs = room.startedAt?.toMillis() ?? 0;
     syncChainRef.current = syncChainRef.current.then(async () => {
-      if (moveIndexRef.current >= 300) return;
+      if (
+        syncHaltedRef.current ||
+        seededRoomRef.current !== roomCode ||
+        remainingMsRef.current <= 0 ||
+        moveIndexRef.current >= 300
+      ) {
+        return;
+      }
       const baseRef = Math.max(lastLockSentAtRef.current, startedAtMs);
       const elapsed = Date.now() - baseRef;
       const waitMs = Math.max(0, LOCK_THROTTLE_MS - elapsed);
       if (waitMs > 0) await new Promise((r) => window.setTimeout(r, waitMs));
+      if (syncHaltedRef.current || seededRoomRef.current !== roomCode) return;
       const nextIdx = moveIndexRef.current + 1;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -169,6 +184,7 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
           if (attempt === 0) {
             await new Promise((r) => window.setTimeout(r, 220));
           } else {
+            syncHaltedRef.current = true;
             throw err;
           }
         } finally {
@@ -184,17 +200,20 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
     if (!user || !room || room.status !== 'playing' || !room.startedAt || claimSentRef.current) return;
     if (remainingMs > 0) return;
 
+    let cancelled = false;
     let retryId: number | null = null;
     const triggerClaim = async () => {
-      if (claimSentRef.current) return;
+      if (cancelled || claimSentRef.current) return;
       claimSentRef.current = true;
       try {
         const latest = await fetchRacePlayers(room.roomCode);
+        if (cancelled) return;
         const hScore = latest[room.hostId]?.score ?? 0;
         const gScore = latest[room.guestId]?.score ?? 0;
         const winnerId = hScore === gScore ? 'draw' : hScore > gScore ? room.hostId : room.guestId;
         await claimRaceTimeout(room.roomCode, user.uid, winnerId);
       } catch {
+        if (cancelled) return;
         claimSentRef.current = false;
         retryId = window.setTimeout(() => { void triggerClaim(); }, 1500);
       }
@@ -202,13 +221,17 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
 
     if (room.hostId === user.uid) {
       void triggerClaim();
-      return () => { if (retryId !== null) window.clearTimeout(retryId); };
+      return () => {
+        cancelled = true;
+        if (retryId !== null) window.clearTimeout(retryId);
+      };
     }
     if (room.guestId === user.uid) {
       const elapsedMs = Date.now() - room.startedAt.toMillis();
       const delay = Math.max(0, RACE_DURATION_MS + 3000 - elapsedMs);
       const id = window.setTimeout(() => { void triggerClaim(); }, delay);
       return () => {
+        cancelled = true;
         window.clearTimeout(id);
         if (retryId !== null) window.clearTimeout(retryId);
       };

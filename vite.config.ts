@@ -12,7 +12,7 @@ export default defineConfig({
         name: '經典小遊戲大廳 | Classic Game Hub',
         short_name: '經典小遊戲',
         description:
-          '支援完整離線遊玩的經典小遊戲大廳（12 款）：連連看、五子棋、黑白棋、記憶翻翻樂、2048、寶石對對碰、數獨，以及掃雷、新接龍、空當接龍、蜘蛛紙牌、紅心大戰。',
+          '支援完整離線遊玩的經典小遊戲大廳（34 款）：QQ 連連看、12 款 MSN 經典、6 款微軟經典、西洋棋、中國象棋、快艇骰子、中國跳棋、俄羅斯方塊、數字華容道、貪食蛇、數織、打磚塊等，24 款支援雙人對戰。',
         theme_color: '#0284c7',
         background_color: '#eef6ff',
         display: 'standalone',
