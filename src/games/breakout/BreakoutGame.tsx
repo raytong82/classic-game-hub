@@ -188,9 +188,17 @@ export function BreakoutGame({ language, muted }: GameShellProps) {
           width={BREAKOUT_W}
           height={BREAKOUT_H}
           style={{ width: dispW, height: dispH }}
-          className="cursor-pointer rounded-2xl border-4 border-slate-700 shadow-xl"
-          onPointerDown={(e) => { updatePointer(e.clientX); launchBall(); }}
-          onPointerMove={(e) => { if (e.buttons > 0 || e.pointerType === 'mouse' || e.pointerType === 'touch') updatePointer(e.clientX); }}
+          className="cursor-pointer touch-none select-none rounded-2xl border-4 border-slate-700 shadow-xl"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            updatePointer(e.clientX);
+            launchBall();
+          }}
+          onPointerMove={(e) => {
+            if (e.buttons > 0 || e.pointerType === 'mouse' || e.pointerType === 'touch') {
+              updatePointer(e.clientX);
+            }
+          }}
         />
 
         {!hud.launched && hud.status === 'playing' ? (

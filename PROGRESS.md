@@ -57,11 +57,12 @@
 ## Deployment Metadata
 
 - **GitHub Repository**: https://github.com/raytong82/classic-game-hub
+- **GitHub Pages URL (Mainland-accessible mirror)**: https://raytong82.github.io/classic-game-hub/ (auto-deployed via `.github/workflows/deploy-pages.yml`, `VITE_BASE_PATH=/classic-game-hub/`, `404.html` SPA fallback, `raytong82.github.io` authorized in Firebase Auth)
 - **Firebase Spark Project**: `classic-game-hub-7fa8f` (`billingEnabled: false`, Firestore `(default)` in `asia-east2`, [Firebase Console](https://console.firebase.google.com/project/classic-game-hub-7fa8f/overview?utm_source=antigravity))
 - **Active Firestore Ruleset**: `416acbdc-b925-4acf-b3bb-b1d9d05a0103` (`v0.8.0` R11 audit: `5/5`)
 - **Vercel Team / Org ID**: `team_hKPV9aEpAmj6TKXDz9sng5ji` (`raytong82-2221`)
 - **Vercel Project ID**: `prj_xLCiK5tooDyMetXE8dOJ6rHuy9Cs` (`classic-game-hub`)
-- **Production URL**: `https://classic-game-hub.vercel.app`
+- **Production URL (Vercel)**: https://classic-game-hub.vercel.app
 
 ### GitHub Actions Secrets Required for `deploy-vercel.yml`
 1. `VERCEL_TOKEN` — Create in Vercel Account Settings → Tokens

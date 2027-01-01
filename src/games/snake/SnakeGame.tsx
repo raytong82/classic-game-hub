@@ -112,22 +112,23 @@ export function SnakeGame({ language, muted }: GameShellProps) {
 
       <div
         ref={arenaRef}
-        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden touch-none"
-        onTouchStart={(e) => {
-          const t = e.touches[0];
-          touchStartRef.current = { x: t.clientX, y: t.clientY };
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden touch-none select-none"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          touchStartRef.current = { x: e.clientX, y: e.clientY };
         }}
-        onTouchEnd={(e) => {
+        onPointerMove={(e) => {
           const start = touchStartRef.current;
-          touchStartRef.current = null;
           if (!start) return;
-          const t = e.changedTouches[0];
-          const dx = t.clientX - start.x;
-          const dy = t.clientY - start.y;
-          if (Math.hypot(dx, dy) < 18) return;
+          const dx = e.clientX - start.x;
+          const dy = e.clientY - start.y;
+          if (Math.hypot(dx, dy) < 20) return;
           if (Math.abs(dx) > Math.abs(dy)) queueDir(dx > 0 ? 'R' : 'L');
           else queueDir(dy > 0 ? 'D' : 'U');
+          touchStartRef.current = { x: e.clientX, y: e.clientY };
         }}
+        onPointerUp={() => { touchStartRef.current = null; }}
+        onPointerCancel={() => { touchStartRef.current = null; }}
       >
         <svg
           width={boardPx}

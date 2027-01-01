@@ -452,7 +452,51 @@ export function TetrisOnlineView({ language, muted }: { language: Language; mute
           </section>
 
           <div ref={arenaRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-            <div className="overflow-hidden rounded-2xl border-4 border-slate-700 bg-slate-950 shadow-xl">
+            <div
+              className="overflow-hidden rounded-2xl border-4 border-slate-700 bg-slate-950 shadow-xl touch-none select-none"
+              data-testid="tetris-online-board"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                const el = e.currentTarget as HTMLDivElement;
+                el.dataset.sx = String(e.clientX);
+                el.dataset.sy = String(e.clientY);
+                el.dataset.lx = String(e.clientX);
+                el.dataset.ly = String(e.clientY);
+                el.dataset.st = String(Date.now());
+                el.dataset.acted = '0';
+              }}
+              onPointerMove={(e) => {
+                const el = e.currentTarget as HTMLDivElement;
+                if (!el.dataset.lx || !el.dataset.ly) return;
+                const step = Math.max(18, cellPx);
+                let lx = Number(el.dataset.lx);
+                let ly = Number(el.dataset.ly);
+                while (e.clientX - lx >= step) { moveX(1); lx += step; el.dataset.acted = '1'; }
+                while (lx - e.clientX >= step) { moveX(-1); lx -= step; el.dataset.acted = '1'; }
+                while (e.clientY - ly >= step + 4) { softDrop(); ly += step + 4; el.dataset.acted = '1'; }
+                el.dataset.lx = String(lx);
+                el.dataset.ly = String(ly);
+              }}
+              onPointerUp={(e) => {
+                const el = e.currentTarget as HTMLDivElement;
+                const sx = Number(el.dataset.sx);
+                const sy = Number(el.dataset.sy);
+                const st = Number(el.dataset.st);
+                const acted = el.dataset.acted === '1';
+                delete el.dataset.sx; delete el.dataset.sy; delete el.dataset.lx; delete el.dataset.ly; delete el.dataset.st; delete el.dataset.acted;
+                if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+                const dx = e.clientX - sx;
+                const dy = e.clientY - sy;
+                const dt = Date.now() - st;
+                if (dy > 56 && dt < 230 && Math.abs(dx) < 40) { hardDrop(); return; }
+                if (!acted && dy < -40 && Math.abs(dy) > Math.abs(dx) * 1.4) { holdPiece(); return; }
+                if (!acted && Math.hypot(dx, dy) < 14) { rotate(1); }
+              }}
+              onPointerCancel={(e) => {
+                const el = e.currentTarget as HTMLDivElement;
+                delete el.dataset.sx; delete el.dataset.sy; delete el.dataset.lx; delete el.dataset.ly; delete el.dataset.st; delete el.dataset.acted;
+              }}
+            >
               <div className="grid" style={{ gridTemplateColumns: `repeat(${TETRIS_COLS}, ${cellPx}px)`, gridTemplateRows: `repeat(${TETRIS_ROWS}, ${cellPx}px)` }}>
                 {state.board.map((row, r) => row.map((val, c) => {
                   const key = `${r},${c}`;

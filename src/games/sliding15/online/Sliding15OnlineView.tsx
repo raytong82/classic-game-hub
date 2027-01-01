@@ -362,8 +362,34 @@ export function Sliding15OnlineView({ language, muted }: { language: Language; m
 
           <div ref={arenaRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
             <div
-              className="grid gap-1.5 rounded-2xl border-4 border-amber-800 bg-amber-900 p-2 shadow-xl"
+              className="grid gap-1.5 rounded-2xl border-4 border-amber-800 bg-amber-900 p-2 shadow-xl touch-none select-none"
               style={{ width: boardPx, height: boardPx, gridTemplateColumns: `repeat(${size}, 1fr)` }}
+              onPointerDown={(e) => {
+                (e.currentTarget as HTMLDivElement).dataset.sx = String(e.clientX);
+                (e.currentTarget as HTMLDivElement).dataset.sy = String(e.clientY);
+              }}
+              onPointerUp={(e) => {
+                const sx = Number((e.currentTarget as HTMLDivElement).dataset.sx);
+                const sy = Number((e.currentTarget as HTMLDivElement).dataset.sy);
+                delete (e.currentTarget as HTMLDivElement).dataset.sx;
+                delete (e.currentTarget as HTMLDivElement).dataset.sy;
+                if (!Number.isFinite(sx) || !Number.isFinite(sy) || room.status !== 'playing') return;
+                const dx = e.clientX - sx;
+                const dy = e.clientY - sy;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+                const blank = board.indexOf(0);
+                const br = Math.floor(blank / size);
+                const bc = blank % size;
+                let target = -1;
+                if (Math.abs(dx) > Math.abs(dy)) {
+                  if (dx < 0 && bc + 1 < size) target = br * size + (bc + 1);
+                  else if (dx > 0 && bc - 1 >= 0) target = br * size + (bc - 1);
+                } else {
+                  if (dy < 0 && br + 1 < size) target = (br + 1) * size + bc;
+                  else if (dy > 0 && br - 1 >= 0) target = (br - 1) * size + bc;
+                }
+                if (target >= 0) handleTileTap(target);
+              }}
             >
               {board.map((val, i) => (
                 <button

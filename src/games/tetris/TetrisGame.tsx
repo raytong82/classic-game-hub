@@ -82,6 +82,14 @@ export function TetrisGame({ language, muted, isOnline = true }: GameShellProps)
   const rngRef = useRef<() => number>(createSeededRng(Date.now() & 0x7fffffff));
   const [state, setState] = useState<TetrisState>(() => createInitialTetrisState(rngRef.current));
   const savedRef = useRef(false);
+  const gestureRef = useRef<{
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    startTime: number;
+    acted: boolean;
+  } | null>(null);
 
   const { ref: arenaRef, size: arenaSize } = useContainerSize<HTMLDivElement>(320, 420);
   const sidePanelW = 68;
@@ -284,8 +292,40 @@ export function TetrisGame({ language, muted, isOnline = true }: GameShellProps)
           <div ref={arenaRef} className="relative flex min-h-0 flex-1 items-center justify-center gap-2 overflow-hidden">
             {/* Playfield */}
             <div
-              className="relative overflow-hidden rounded-2xl border-4 border-slate-700 bg-slate-950 shadow-xl"
+              className="relative overflow-hidden rounded-2xl border-4 border-slate-700 bg-slate-950 shadow-xl touch-none select-none"
               style={{ width: boardW + 8, height: boardH + 8, padding: 0 }}
+              data-testid="tetris-board"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                gestureRef.current = {
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  lastX: e.clientX,
+                  lastY: e.clientY,
+                  startTime: Date.now(),
+                  acted: false,
+                };
+              }}
+              onPointerMove={(e) => {
+                const g = gestureRef.current;
+                if (!g) return;
+                const step = Math.max(18, cellPx);
+                while (e.clientX - g.lastX >= step) { moveX(1); g.lastX += step; g.acted = true; }
+                while (g.lastX - e.clientX >= step) { moveX(-1); g.lastX -= step; g.acted = true; }
+                while (e.clientY - g.lastY >= step + 4) { softDrop(); g.lastY += step + 4; g.acted = true; }
+              }}
+              onPointerUp={(e) => {
+                const g = gestureRef.current;
+                gestureRef.current = null;
+                if (!g) return;
+                const dx = e.clientX - g.startX;
+                const dy = e.clientY - g.startY;
+                const dt = Date.now() - g.startTime;
+                if (dy > 56 && dt < 230 && Math.abs(dx) < 40) { hardDrop(); return; }
+                if (!g.acted && dy < -40 && Math.abs(dy) > Math.abs(dx) * 1.4) { holdPiece(); return; }
+                if (!g.acted && Math.hypot(dx, dy) < 14) { rotate(1); }
+              }}
+              onPointerCancel={() => { gestureRef.current = null; }}
             >
               <div
                 className="grid"

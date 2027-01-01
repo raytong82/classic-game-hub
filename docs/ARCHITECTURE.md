@@ -25,8 +25,9 @@ flowchart TD
 
 ## 2. Full Offline PWA Caching Layer
 
-- Configured in `vite.config.ts` using `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`).
-- **Precache Scope**: `globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}']` caches EVERY lazy-loaded game chunk and online view chunk (**109 entries / 1976.15 KiB**).
+- Configured in `vite.config.ts` using `vite-plugin-pwa` (Workbox `generateSW`, `registerType: 'autoUpdate'`), supporting `VITE_BASE_PATH` (`/` for Vercel, `/classic-game-hub/` for GitHub Pages) across `base`, `manifest.start_url`/`scope`, relative icon paths, and `workbox.navigateFallback`.
+- **Precache Scope**: `globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}']` caches EVERY lazy-loaded game chunk and online view chunk (**109 entries / 1980.60 KiB**).
+- **Subpath Routing**: `src/platform/basePath.ts` (`stripBasePath`, `withBasePath`) keeps History API routing and `?room=` invite URLs compatible with both root (`/`) and GitHub Pages (`/classic-game-hub/`).
 - **Update Flow**: `src/platform/offline.ts` exposes `needRefresh` and `applyUpdate` wired to the `AppHeader` update button.
 - **Lazy Online Isolation**: Firebase SDK (`firebase@^11`) is dynamically isolated inside `OnlineAuthCard-*.js` and all **24** `*OnlineView-*.js` chunks. The main `index-*.js` entry bundle contains zero Firebase code (`MAIN_BUNDLE_CLEAN`).
 - **Navigation Fallback**: `navigateFallback: '/index.html'` with `navigateFallbackDenylist: [/^\/__/]` keeps SPA routes offline-ready while reserving `/__/` for Firebase Auth/OAuth reserved paths.

@@ -1,3 +1,4 @@
+import { withBasePath } from '../basePath';
 import { BOARD_SIZE, type Cell, type GomokuBoard } from '../../games/gomoku/engine/gomoku';
 import { MEMORY_CONFIGS, type MemoryDifficulty } from '../../games/memory/engine/memory';
 import { OTHELLO_SIZE, type OthelloBoard, type OthelloCell } from '../../games/othello/engine/othello';
@@ -126,8 +127,9 @@ export function clearRoomCodeFromUrl(): void {
 }
 
 export function buildInviteUrl(gameRoute: string, roomCode: string): string {
-  if (typeof window === 'undefined') return `${gameRoute}?room=${roomCode}`;
-  return `${window.location.origin}${gameRoute}?room=${roomCode}`;
+  const fullRoute = withBasePath(gameRoute);
+  if (typeof window === 'undefined') return `${fullRoute}?room=${roomCode}`;
+  return `${window.location.origin}${fullRoute}?room=${roomCode}`;
 }
 
 export function generateSeed(): number {

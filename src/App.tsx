@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AppHeader } from './components/AppHeader';
 import { GameHubView } from './components/GameHubView';
 import { readMutedPreference, unlockAudio, writeMutedPreference } from './platform/audio';
+import { stripBasePath, withBasePath } from './platform/basePath';
 import { pickText, t, useLanguage } from './platform/i18n';
 import { recordRecentGame } from './platform/lobbyPrefs';
 import { useOfflinePwa } from './platform/offline';
@@ -10,7 +11,7 @@ import type { GameManifest } from './platform/types';
 
 function readCurrentPath(): string {
   if (typeof window === 'undefined') return '/';
-  return window.location.pathname || '/';
+  return stripBasePath(window.location.pathname || '/');
 }
 
 export default function App() {
@@ -33,8 +34,9 @@ export default function App() {
   }, [language]);
 
   const navigate = useCallback((nextPath: string) => {
-    if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
-      window.history.pushState({}, '', nextPath);
+    const fullUrl = withBasePath(nextPath);
+    if (typeof window !== 'undefined' && window.location.pathname !== fullUrl) {
+      window.history.pushState({}, '', fullUrl);
     }
     setPathname(nextPath);
     if (typeof window !== 'undefined') {

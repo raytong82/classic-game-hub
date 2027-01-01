@@ -57,7 +57,11 @@ An offline-ready, mobile-first zero-scroll (`100dvh`) modular PWA game hub featu
 
 ## Full Offline PWA / 完整離線與安裝方式
 
-- **自動預快取**：透過 `vite-plugin-pwa` (Workbox) 預快取所有 **109 個建置資產（1976.15 KiB）**，包含所有 34 款遊戲與 24 個線上對戰延遲載入 chunks。
+- **自動預快取**：透過 `vite-plugin-pwa` (Workbox) 預快取所有 **109 個建置資產（1980.60 KiB）**，包含所有 34 款遊戲與 24 個線上對戰延遲載入 chunks。
+- **雙站自動部署（全球＋中國大陸可訪）**：
+  - **GitHub Pages**：https://raytong82.github.io/classic-game-hub/（透過 `.github/workflows/deploy-pages.yml` 自動建置 `/classic-game-hub/` 子路徑與 `404.html` SPA 退路）
+  - **Vercel**：https://classic-game-hub.vercel.app
+- **行動優先手指手勢**：所有鍵盤操作遊戲皆完整支援觸控手勢 — 俄羅斯方塊（拖曳左右移、下拉軟降、快速下滑硬降、點擊旋轉、上滑暫存）、數字華容道（四方向滑動＋點擊）、貪食蛇（連續滑動即時轉向）、打磚塊（拖曳擋板＋點擊發球）、泡泡龍（按住拖曳瞄準＋放開發射）、2048（四方向滑動）。
 - **一鍵套用更新**：頂部導覽列偵測新版本 Service Worker 時顯示 `更新版本` / `Update` 按鈕，點擊即套用最新快取。
 - **零負擔延遲載入**：Firebase Auth / Firestore SDK 僅在使用者開啟「線上雙人」時載入（主打包 `index-*.js` 不含任何 Firebase 程式碼，`MAIN_BUNDLE_CLEAN`）。
 - **離線狀態提示**：頂部導覽列自動顯示 `可離線` (`Offline Ready`) 或 `離線模式` (`Offline`)。

@@ -178,6 +178,7 @@ export function Game2048Game({ language, muted }: GameShellProps) {
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     swipeStartRef.current = { x: e.clientX, y: e.clientY };
   };
 

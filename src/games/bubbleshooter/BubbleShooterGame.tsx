@@ -224,10 +224,16 @@ export function BubbleShooterGame({ language, muted }: GameShellProps) {
           width={Math.round(ARENA_WIDTH * scale)}
           height={Math.round(ARENA_HEIGHT * scale)}
           viewBox={`0 0 ${ARENA_WIDTH} ${ARENA_HEIGHT}`}
-          className="cursor-crosshair touch-none rounded-3xl border-4 border-indigo-900 bg-slate-950 shadow-xl"
+          className="cursor-crosshair touch-none select-none rounded-3xl border-4 border-indigo-900 bg-slate-950 shadow-xl"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            updateAimFromPointer(e.clientX, e.clientY);
+          }}
           onPointerMove={(e) => updateAimFromPointer(e.clientX, e.clientY)}
-          onPointerDown={(e) => updateAimFromPointer(e.clientX, e.clientY)}
-          onClick={() => fireShot()}
+          onPointerUp={(e) => {
+            updateAimFromPointer(e.clientX, e.clientY);
+            fireShot();
+          }}
           data-testid="bubble-arena"
         >
           {/* Danger line */}
