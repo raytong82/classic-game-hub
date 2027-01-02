@@ -16,20 +16,25 @@ import {
 } from './engine/connect4';
 import { readConnect4Records, saveConnect4Result, type Connect4Records } from './storage/records';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
 const Connect4OnlineView = lazy(() => import('./online/Connect4OnlineView'));
 
 export function Connect4Game({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'ai' | 'local2p'>('ai');
+  const [saved] = useState<{ mode: 'ai' | 'local2p'; difficulty: C4Difficulty; playerSide: 1 | 2; board: C4Board; turn: 1 | 2; lastMove: { r: number; c: number } | null } | null>(
+    () => readSavedSession('connect4'),
+  );
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<C4Difficulty>('normal');
-  const [playerSide, setPlayerSide] = useState<1 | 2>(1);
+  const [difficulty, setDifficulty] = useState<C4Difficulty>(() => saved?.difficulty ?? 'normal');
+  const [playerSide, setPlayerSide] = useState<1 | 2>(() => saved?.playerSide ?? 1);
 
-  const [board, setBoard] = useState<C4Board>(() => createC4Board());
-  const [turn, setTurn] = useState<1 | 2>(1);
+  const [board, setBoard] = useState<C4Board>(() => saved?.board ?? createC4Board());
+  const [turn, setTurn] = useState<1 | 2>(() => saved?.turn ?? 1);
   const [history, setHistory] = useState<Array<{ board: C4Board; turn: 1 | 2; last: { r: number; c: number } | null }>>([]);
-  const [lastMove, setLastMove] = useState<{ r: number; c: number } | null>(null);
+  const [lastMove, setLastMove] = useState<{ r: number; c: number } | null>(() => saved?.lastMove ?? null);
   const [hintCol, setHintCol] = useState<number | null>(null);
   const [hoverCol, setHoverCol] = useState<number | null>(null);
   const [records, setRecords] = useState<Connect4Records>(() => readConnect4Records());
@@ -42,11 +47,22 @@ export function Connect4Game({ language, muted, isOnline = true }: GameShellProp
   const winSet = useMemo(() => new Set((winResult?.line ?? []).map((p) => `${p.r},${p.c}`)), [winResult]);
   const isAiThinking = !onlineOpen && mode === 'ai' && !winResult && turn !== playerSide;
 
+  useGameSessionSave({
+    gameId: 'connect4',
+    canSave: !onlineOpen && !winResult && history.length > 0,
+    getSnapshot: () => ({ mode, difficulty, playerSide, board, turn, lastMove }),
+  });
+
+  useEffect(() => {
+    if (winResult) clearSavedSession('connect4');
+  }, [winResult]);
+
   useEffect(() => () => {
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
   }, []);
 
   const resetGame = (nextMode = mode, nextDiff = difficulty, nextSide = playerSide) => {
+    clearSavedSession('connect4');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setOnlineOpen(false);
     setOfflineWarn(false);

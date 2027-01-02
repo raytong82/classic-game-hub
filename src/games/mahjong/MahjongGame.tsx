@@ -17,14 +17,23 @@ import {
 } from './engine/mahjong';
 import { readMahjongRecords, saveMahjongWin, type MahjongRecords } from './storage/records';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedMahjong {
+  layout: MahjongLayoutId;
+  tiles: MahjongTile[];
+  elapsedSec: number;
+}
+
 export function MahjongGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [layout, setLayout] = useState<MahjongLayoutId>('turtle');
-  const [tiles, setTiles] = useState<MahjongTile[]>(() => generateSolvableMahjong('turtle'));
+  const [saved] = useState<SavedMahjong | null>(() => readSavedSession<SavedMahjong>('mahjong'));
+  const [layout, setLayout] = useState<MahjongLayoutId>(() => saved?.layout ?? 'turtle');
+  const [tiles, setTiles] = useState<MahjongTile[]>(() => saved?.tiles ?? generateSolvableMahjong('turtle'));
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [hintPair, setHintPair] = useState<[number, number] | null>(null);
   const [history, setHistory] = useState<Array<[number, number]>>([]);
-  const [elapsedSec, setElapsedSec] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(() => saved?.elapsedSec ?? 0);
   const [won, setWon] = useState(false);
   const [records, setRecords] = useState<MahjongRecords>(() => readMahjongRecords());
   const savedRef = useRef(false);
@@ -42,6 +51,16 @@ export function MahjongGame({ language, muted }: GameShellProps) {
 
   const noMovesLeft = !won && remaining > 0 && findMahjongHint(tiles) === null;
 
+  useGameSessionSave<SavedMahjong>({
+    gameId: 'mahjong',
+    canSave: !won && remaining < tiles.length,
+    getSnapshot: () => ({ layout, tiles, elapsedSec }),
+  });
+
+  useEffect(() => {
+    if (won) clearSavedSession('mahjong');
+  }, [won]);
+
   useEffect(() => {
     if (won) return;
     const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
@@ -49,6 +68,7 @@ export function MahjongGame({ language, muted }: GameShellProps) {
   }, [won]);
 
   const resetGame = useCallback((nextLayout: MahjongLayoutId = layout) => {
+    clearSavedSession('mahjong');
     setLayout(nextLayout);
     setTiles(generateSolvableMahjong(nextLayout));
     setSelectedIdx(null);

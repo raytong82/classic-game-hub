@@ -19,6 +19,15 @@ const MESSAGES = {
   installApp: { zhTW: '安裝 App', en: 'Install' },
   updateAvailable: { zhTW: '更新版本', en: 'Update' },
   loadingGame: { zhTW: '載入遊戲中…', en: 'Loading game…' },
+  exitModalTitle: { zhTW: '離開目前遊戲？', en: 'Leave Current Game?' },
+  exitModalBody: {
+    zhTW: '是否要儲存目前進度以便下次繼續，或是重設本局紀錄？',
+    en: 'Save your current progress to resume next time, or reset this game?',
+  },
+  exitSaveAndLeave: { zhTW: '儲存進度並離開', en: 'Save & Exit' },
+  exitResetAndLeave: { zhTW: '重設遊戲並離開', en: 'Reset & Exit' },
+  exitKeepPlaying: { zhTW: '繼續遊玩', en: 'Keep Playing' },
+  resumeBadge: { zhTW: '可繼續', en: 'Resume' },
 
   // Hub Lobby
   heroBadge: {

@@ -15,12 +15,21 @@ import {
 } from './engine/snake';
 import { readSnakeRecords, saveSnakeScore, type SnakeRecords } from './storage/records';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedSnake {
+  speed: SnakeSpeed;
+  wrap: boolean;
+  state: SnakeState;
+}
+
 export function SnakeGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [speed, setSpeed] = useState<SnakeSpeed>('normal');
-  const [wrap, setWrap] = useState<boolean>(false);
-  const [paused, setPaused] = useState<boolean>(false);
-  const [state, setState] = useState<SnakeState>(() => createSnakeState(16, false));
+  const [saved] = useState<SavedSnake | null>(() => readSavedSession<SavedSnake>('snake'));
+  const [speed, setSpeed] = useState<SnakeSpeed>(() => saved?.speed ?? 'normal');
+  const [wrap, setWrap] = useState<boolean>(() => saved?.wrap ?? false);
+  const [paused, setPaused] = useState<boolean>(() => Boolean(saved));
+  const [state, setState] = useState<SnakeState>(() => saved?.state ?? createSnakeState(16, false));
   const [records, setRecords] = useState<SnakeRecords>(() => readSnakeRecords());
 
   const dirQueueRef = useRef<SnakeDir[]>([]);
@@ -32,7 +41,18 @@ export function SnakeGame({ language, muted }: GameShellProps) {
   const { ref: arenaRef, size: arenaSize } = useContainerSize<HTMLDivElement>(300, 300);
   const boardPx = Math.max(208, Math.min(416, arenaSize.width - 12, arenaSize.height - 12));
 
+  useGameSessionSave<SavedSnake>({
+    gameId: 'snake',
+    canSave: state.alive && !state.won && state.score > 0,
+    getSnapshot: () => ({ speed, wrap, state: stateRef.current }),
+  });
+
+  useEffect(() => {
+    if (!state.alive || state.won) clearSavedSession('snake');
+  }, [state.alive, state.won]);
+
   const resetGame = useCallback((nextWrap = wrap, nextSpeed = speed) => {
+    clearSavedSession('snake');
     setWrap(nextWrap);
     setSpeed(nextSpeed);
     setPaused(false);

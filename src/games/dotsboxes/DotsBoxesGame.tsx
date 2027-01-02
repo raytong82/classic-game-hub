@@ -125,15 +125,26 @@ export function DotsBoxesBoardSvg({
   );
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedDotsBoxes {
+  variant: DotsBoxesVariant;
+  mode: 'ai' | 'local2p';
+  difficulty: DotsBoxesDifficulty;
+  state: DotsBoxesState;
+  turn: PlayerId;
+}
+
 export function DotsBoxesGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [variant, setVariant] = useState<DotsBoxesVariant>('4x4');
-  const [mode, setMode] = useState<'ai' | 'local2p'>('ai');
+  const [saved] = useState<SavedDotsBoxes | null>(() => readSavedSession<SavedDotsBoxes>('dotsboxes'));
+  const [variant, setVariant] = useState<DotsBoxesVariant>(() => saved?.variant ?? '4x4');
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<DotsBoxesDifficulty>('normal');
-  const [state, setState] = useState<DotsBoxesState>(() => createDotsBoxesState('4x4'));
-  const [turn, setTurn] = useState<PlayerId>(1);
+  const [difficulty, setDifficulty] = useState<DotsBoxesDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [state, setState] = useState<DotsBoxesState>(() => saved?.state ?? createDotsBoxesState('4x4'));
+  const [turn, setTurn] = useState<PlayerId>(() => saved?.turn ?? 1);
   const [history, setHistory] = useState<Array<{ state: DotsBoxesState; turn: PlayerId }>>([]);
   const [hintEdge, setHintEdge] = useState<DotsEdge | null>(null);
   const [records, setRecords] = useState<DotsBoxesRecords>(() => readDotsBoxesRecords());
@@ -147,9 +158,20 @@ export function DotsBoxesGame({ language, muted, isOnline = true }: GameShellPro
   const scores = useMemo(() => countDotsScores(state), [state]);
   const isAiThinking = !onlineOpen && mode === 'ai' && !winner && turn === 2;
 
+  useGameSessionSave<SavedDotsBoxes>({
+    gameId: 'dotsboxes',
+    canSave: !onlineOpen && !winner && (history.length > 0 || state.h.some(Boolean) || state.v.some(Boolean)),
+    getSnapshot: () => ({ variant, mode, difficulty, state, turn }),
+  });
+
+  useEffect(() => {
+    if (winner) clearSavedSession('dotsboxes');
+  }, [winner]);
+
   useEffect(() => () => { if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current); }, []);
 
   const resetGame = (nextVar: DotsBoxesVariant = variant, nextMode = mode, nextDiff = difficulty) => {
+    clearSavedSession('dotsboxes');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setVariant(nextVar); setMode(nextMode); setDifficulty(nextDiff);
     setState(createDotsBoxesState(nextVar)); setTurn(1); setHistory([]); setHintEdge(null); recordedRef.current = false;

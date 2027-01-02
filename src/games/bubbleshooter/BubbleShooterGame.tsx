@@ -42,16 +42,29 @@ function BubbleIcon({ cx, cy, color }: { cx: number; cy: number; color: BubbleCo
   );
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedBubbleShooter {
+  difficulty: BubbleDifficulty;
+  grid: BubbleGrid;
+  parityOffset: number;
+  currentColor: BubbleColor;
+  nextColor: BubbleColor;
+  score: number;
+  nonClearShots: number;
+}
+
 export function BubbleShooterGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [difficulty, setDifficulty] = useState<BubbleDifficulty>('normal');
-  const [grid, setGrid] = useState<BubbleGrid>(() => createBubbleGrid('normal'));
-  const [parityOffset, setParityOffset] = useState(0);
-  const [currentColor, setCurrentColor] = useState<BubbleColor>(0);
-  const [nextColor, setNextColor] = useState<BubbleColor>(1);
+  const [saved] = useState<SavedBubbleShooter | null>(() => readSavedSession<SavedBubbleShooter>('bubbleshooter'));
+  const [difficulty, setDifficulty] = useState<BubbleDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [grid, setGrid] = useState<BubbleGrid>(() => saved?.grid ?? createBubbleGrid('normal'));
+  const [parityOffset, setParityOffset] = useState(() => saved?.parityOffset ?? 0);
+  const [currentColor, setCurrentColor] = useState<BubbleColor>(() => saved?.currentColor ?? 0);
+  const [nextColor, setNextColor] = useState<BubbleColor>(() => saved?.nextColor ?? 1);
   const [aimDeg, setAimDeg] = useState(0);
-  const [score, setScore] = useState(0);
-  const [nonClearShots, setNonClearShots] = useState(0);
+  const [score, setScore] = useState(() => saved?.score ?? 0);
+  const [nonClearShots, setNonClearShots] = useState(() => saved?.nonClearShots ?? 0);
   const [status, setStatus] = useState<'playing' | 'won' | 'lost'>('playing');
   const [records, setRecords] = useState<BubbleShooterRecords>(() => readBubbleRecords());
 
@@ -62,12 +75,19 @@ export function BubbleShooterGame({ language, muted }: GameShellProps) {
   const colorCount = difficulty === 'easy' ? 4 : difficulty === 'normal' ? 5 : 6;
   const ceilingThreshold = CEILING_SHOT_THRESHOLD[difficulty];
 
+  useGameSessionSave<SavedBubbleShooter>({
+    gameId: 'bubbleshooter',
+    canSave: status === 'playing' && (score > 0 || nonClearShots > 0),
+    getSnapshot: () => ({ difficulty, grid, parityOffset, currentColor, nextColor, score, nonClearShots }),
+  });
+
   const pickNext = useCallback((g: BubbleGrid): BubbleColor => {
     const active = getActiveColors(g, colorCount);
     return active[Math.floor(Math.random() * active.length)] ?? 0;
   }, [colorCount]);
 
   const resetGame = useCallback((nextDiff: BubbleDifficulty = difficulty) => {
+    clearSavedSession('bubbleshooter');
     setDifficulty(nextDiff);
     const g = createBubbleGrid(nextDiff);
     const cc = nextDiff === 'easy' ? 4 : nextDiff === 'normal' ? 5 : 6;
@@ -84,6 +104,7 @@ export function BubbleShooterGame({ language, muted }: GameShellProps) {
 
   useEffect(() => {
     if (status === 'playing') return;
+    clearSavedSession('bubbleshooter');
     setRecords(saveBubbleResult(score, status === 'won'));
   }, [score, status]);
 

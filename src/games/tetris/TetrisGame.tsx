@@ -69,18 +69,26 @@ function MiniPiece({ type }: { type: PieceType | null }) {
   );
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedTetris {
+  difficulty: TetrisDifficulty;
+  state: TetrisState;
+}
+
 export function TetrisGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
+  const [saved] = useState<SavedTetris | null>(() => readSavedSession<SavedTetris>('tetris'));
   const [onlineOpen, setOnlineOpen] = useState<boolean>(
     () => Boolean(readRoomCodeFromUrl()) && isOnline,
   );
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<TetrisDifficulty>('normal');
+  const [difficulty, setDifficulty] = useState<TetrisDifficulty>(() => saved?.difficulty ?? 'normal');
   const [paused, setPaused] = useState(false);
   const [records, setRecords] = useState<TetrisRecords>(() => readTetrisRecords());
 
   const rngRef = useRef<() => number>(createSeededRng(Date.now() & 0x7fffffff));
-  const [state, setState] = useState<TetrisState>(() => createInitialTetrisState(rngRef.current));
+  const [state, setState] = useState<TetrisState>(() => saved?.state ?? createInitialTetrisState(rngRef.current));
   const savedRef = useRef(false);
   const gestureRef = useRef<{
     startX: number;
@@ -99,7 +107,18 @@ export function TetrisGame({ language, muted, isOnline = true }: GameShellProps)
   const boardW = cellPx * TETRIS_COLS;
   const boardH = cellPx * TETRIS_ROWS;
 
+  useGameSessionSave<SavedTetris>({
+    gameId: 'tetris',
+    canSave: !onlineOpen && !state.gameOver && (state.score > 0 || state.lines > 0 || state.board.some((r) => r.some(Boolean))),
+    getSnapshot: () => ({ difficulty, state }),
+  });
+
+  useEffect(() => {
+    if (state.gameOver) clearSavedSession('tetris');
+  }, [state.gameOver]);
+
   const resetGame = useCallback((nextDiff: TetrisDifficulty = difficulty) => {
+    clearSavedSession('tetris');
     setDifficulty(nextDiff);
     setPaused(false);
     savedRef.current = false;

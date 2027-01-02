@@ -21,17 +21,22 @@ import {
 } from './engine/checkers';
 import { readCheckersRecords, saveCheckersResult, type CheckersRecords } from './storage/records';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
 const CheckersOnlineView = lazy(() => import('./online/CheckersOnlineView'));
 
 export function CheckersGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'ai' | 'local2p'>('ai');
+  const [saved] = useState<{ mode: 'ai' | 'local2p'; difficulty: CheckersDifficulty; state: CheckersState; turn: CheckersPlayer } | null>(
+    () => readSavedSession('checkers'),
+  );
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<CheckersDifficulty>('normal');
+  const [difficulty, setDifficulty] = useState<CheckersDifficulty>(() => saved?.difficulty ?? 'normal');
 
-  const [state, setState] = useState<CheckersState>(() => createCheckersState());
-  const [turn, setTurn] = useState<CheckersPlayer>(1);
+  const [state, setState] = useState<CheckersState>(() => saved?.state ?? createCheckersState());
+  const [turn, setTurn] = useState<CheckersPlayer>(() => saved?.turn ?? 1);
   const [pathSoFar, setPathSoFar] = useState<CheckersPos[]>([]);
   const [history, setHistory] = useState<Array<{ state: CheckersState; turn: CheckersPlayer }>>([]);
   const [records, setRecords] = useState<CheckersRecords>(() => readCheckersRecords());
@@ -45,6 +50,16 @@ export function CheckersGame({ language, muted, isOnline = true }: GameShellProp
   const legalTurns = useMemo(() => (winner ? [] : getLegalCheckersTurns(state, turn)), [state, turn, winner]);
   const hasCapture = legalTurns.some((t) => t.captures.length > 0);
   const isAiThinking = !onlineOpen && mode === 'ai' && !winner && turn === 2;
+
+  useGameSessionSave({
+    gameId: 'checkers',
+    canSave: !onlineOpen && !winner && history.length > 0,
+    getSnapshot: () => ({ mode, difficulty, state, turn }),
+  });
+
+  useEffect(() => {
+    if (winner) clearSavedSession('checkers');
+  }, [winner]);
 
   const candidateTurns = useMemo<CheckersTurn[]>(() => {
     if (pathSoFar.length === 0) return legalTurns;
@@ -69,6 +84,7 @@ export function CheckersGame({ language, muted, isOnline = true }: GameShellProp
   }, []);
 
   const resetGame = (nextMode = mode, nextDiff = difficulty) => {
+    clearSavedSession('checkers');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setOnlineOpen(false);
     setOfflineWarn(false);

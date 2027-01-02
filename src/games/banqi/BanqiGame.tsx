@@ -112,14 +112,24 @@ export function BanqiBoardGrid({
   );
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedBanqi {
+  mode: 'ai' | 'local2p';
+  difficulty: BanqiDifficulty;
+  state: BanqiState;
+  turn: BanqiPlayer;
+}
+
 export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'ai' | 'local2p'>('ai');
+  const [saved] = useState<SavedBanqi | null>(() => readSavedSession<SavedBanqi>('banqi'));
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<BanqiDifficulty>('normal');
-  const [state, setState] = useState<BanqiState>(() => createBanqiState((Date.now() & 0x7fffffff) || 1));
-  const [turn, setTurn] = useState<BanqiPlayer>(1);
+  const [difficulty, setDifficulty] = useState<BanqiDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [state, setState] = useState<BanqiState>(() => saved?.state ?? createBanqiState((Date.now() & 0x7fffffff) || 1));
+  const [turn, setTurn] = useState<BanqiPlayer>(() => saved?.turn ?? 1);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [history, setHistory] = useState<Array<{ state: BanqiState; turn: BanqiPlayer }>>([]);
   const [hintSet, setHintSet] = useState<Set<number>>(() => new Set());
@@ -139,9 +149,20 @@ export function BanqiGame({ language, muted, isOnline = true }: GameShellProps) 
   }, [myCol, selectedIdx, state]);
   const isAiThinking = !onlineOpen && mode === 'ai' && !winner && turn === 2;
 
+  useGameSessionSave<SavedBanqi>({
+    gameId: 'banqi',
+    canSave: !onlineOpen && !winner && (history.length > 0 || state.cells.some((c) => c.revealed || !c.piece)),
+    getSnapshot: () => ({ mode, difficulty, state, turn }),
+  });
+
+  useEffect(() => {
+    if (winner) clearSavedSession('banqi');
+  }, [winner]);
+
   useEffect(() => () => { if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current); }, []);
 
   const resetGame = (nextMode = mode, nextDiff = difficulty) => {
+    clearSavedSession('banqi');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setMode(nextMode); setDifficulty(nextDiff);
     setState(createBanqiState(((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1));

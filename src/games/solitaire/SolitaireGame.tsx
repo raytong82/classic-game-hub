@@ -32,22 +32,42 @@ function sourceMatches(a: KlondikeSource | null, b: KlondikeSource): boolean {
   return false;
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedSolitaire {
+  drawMode: KlondikeDrawMode;
+  state: KlondikeState;
+  elapsedSeconds: number;
+}
+
 export function SolitaireGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [drawMode, setDrawMode] = useState<KlondikeDrawMode>('draw1');
+  const [saved] = useState<SavedSolitaire | null>(() => readSavedSession<SavedSolitaire>('solitaire'));
+  const [drawMode, setDrawMode] = useState<KlondikeDrawMode>(() => saved?.drawMode ?? 'draw1');
   const [fourColor, setFourColor] = useState<boolean>(false);
-  const [state, setState] = useState<KlondikeState>(() => dealKlondike('draw1'));
+  const [state, setState] = useState<KlondikeState>(() => saved?.state ?? dealKlondike('draw1'));
   const [history, setHistory] = useState<KlondikeState[]>([]);
   const [selected, setSelected] = useState<KlondikeSource | null>(null);
   const [hint, setHint] = useState<KlondikeHint | null>(null);
   const [autoRunning, setAutoRunning] = useState<boolean>(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() => saved?.elapsedSeconds ?? 0);
   const [won, setWon] = useState<boolean>(false);
   const [records, setRecords] = useState<SolitaireRecords>(() => readSolitaireRecords());
   const tableauSize = useContainerSize<HTMLDivElement>(340, 290);
 
+  useGameSessionSave<SavedSolitaire>({
+    gameId: 'solitaire',
+    canSave: !won && (state.moves > 0 || history.length > 0),
+    getSnapshot: () => ({ drawMode, state, elapsedSeconds }),
+  });
+
+  useEffect(() => {
+    if (won) clearSavedSession('solitaire');
+  }, [won]);
+
   const startNewGame = useCallback(
     (mode: KlondikeDrawMode = drawMode) => {
+      clearSavedSession('solitaire');
       setDrawMode(mode);
       setState(dealKlondike(mode));
       setHistory([]);

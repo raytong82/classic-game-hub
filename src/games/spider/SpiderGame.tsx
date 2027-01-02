@@ -21,11 +21,19 @@ import {
 } from './engine/spider';
 import { readSpiderRecords, saveSpiderWin, type SpiderRecords } from './storage/records';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedSpider {
+  difficulty: SpiderDifficulty;
+  state: SpiderState;
+}
+
 export function SpiderGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [difficulty, setDifficulty] = useState<SpiderDifficulty>('1suit');
+  const [saved] = useState<SavedSpider | null>(() => readSavedSession<SavedSpider>('spider'));
+  const [difficulty, setDifficulty] = useState<SpiderDifficulty>(() => saved?.difficulty ?? '1suit');
   const [fourColor, setFourColor] = useState<boolean>(false);
-  const [state, setState] = useState<SpiderState>(() => dealSpider('1suit'));
+  const [state, setState] = useState<SpiderState>(() => saved?.state ?? dealSpider('1suit'));
   const [history, setHistory] = useState<SpiderState[]>([]);
   const [selected, setSelected] = useState<{ col: number; index: number } | null>(null);
   const [hint, setHint] = useState<SpiderHint | null>(null);
@@ -34,8 +42,15 @@ export function SpiderGame({ language, muted }: GameShellProps) {
   const [records, setRecords] = useState<SpiderRecords>(() => readSpiderRecords());
   const tableSize = useContainerSize<HTMLDivElement>(344, 360);
 
+  useGameSessionSave<SavedSpider>({
+    gameId: 'spider',
+    canSave: !won && (state.moves > 0 || history.length > 0),
+    getSnapshot: () => ({ difficulty, state }),
+  });
+
   const startNewGame = useCallback(
     (diff: SpiderDifficulty = difficulty) => {
+      clearSavedSession('spider');
       setDifficulty(diff);
       setState(dealSpider(diff));
       setHistory([]);

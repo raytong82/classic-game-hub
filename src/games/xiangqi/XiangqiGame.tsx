@@ -147,13 +147,22 @@ export function XiangqiBoardSvg({
   );
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedXiangqi {
+  mode: 'ai' | 'local2p';
+  difficulty: XiangqiDifficulty;
+  state: XiangqiState;
+}
+
 export function XiangqiGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'ai' | 'local2p'>('ai');
+  const [saved] = useState<SavedXiangqi | null>(() => readSavedSession<SavedXiangqi>('xiangqi'));
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<XiangqiDifficulty>('normal');
-  const [state, setState] = useState<XiangqiState>(() => createXiangqiState());
+  const [difficulty, setDifficulty] = useState<XiangqiDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [state, setState] = useState<XiangqiState>(() => saved?.state ?? createXiangqiState());
   const [history, setHistory] = useState<XiangqiState[]>([]);
   const [selectedSq, setSelectedSq] = useState<number | null>(null);
   const [hintMove, setHintMove] = useState<XiangqiMove | null>(null);
@@ -173,9 +182,20 @@ export function XiangqiGame({ language, muted, isOnline = true }: GameShellProps
 
   const isAiThinking = !onlineOpen && mode === 'ai' && !winner && state.turn === 'b';
 
+  useGameSessionSave<SavedXiangqi>({
+    gameId: 'xiangqi',
+    canSave: !onlineOpen && !winner && (history.length > 0 || state.turn === 'b'),
+    getSnapshot: () => ({ mode, difficulty, state }),
+  });
+
+  useEffect(() => {
+    if (winner) clearSavedSession('xiangqi');
+  }, [winner]);
+
   useEffect(() => () => { if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current); }, []);
 
   const resetGame = (nextMode = mode, nextDiff = difficulty) => {
+    clearSavedSession('xiangqi');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setMode(nextMode); setDifficulty(nextDiff);
     setState(createXiangqiState()); setHistory([]); setSelectedSq(null); setHintMove(null); setLastMove(null);

@@ -72,6 +72,7 @@ All offline records stay strictly on-device under prefix `cgh_v1_`:
 | Key | Purpose |
 | --- | --- |
 | `cgh_v1_lang`, `cgh_v1_muted`, `cgh_v1_lobby_prefs` | Active language (`'zhTW' \| 'en'`), global mute flag, lobby favorites & recently played |
+| `cgh_v1_save_<gameId>` | Optional mid-game snapshot saved via `sessionSave.ts` / `ExitGameModal.tsx` when user chooses Save & Exit (cleared on win/game over or Reset & Exit) |
 | `cgh_v1_lianliankan_records` | Difficulty × timed/relaxed records + `highestCampaignStage` |
 | `cgh_v1_gomoku_records`, `cgh_v1_othello_records`, `cgh_v1_checkers_records`, `cgh_v1_connect4_records`, `cgh_v1_tictactoe_records`, `cgh_v1_gobblet_records`, `cgh_v1_backgammon_records`, `cgh_v1_battleship_records`, `cgh_v1_dotsboxes_records`, `cgh_v1_banqi_records`, `cgh_v1_chess_records`, `cgh_v1_xiangqi_records`, `cgh_v1_yahtzee_records`, `cgh_v1_chinesecheckers_records` | AI win/loss/draw, high scores & Local 2P counts |
 | `cgh_v1_bs_secret_<roomCode>` | Temporary Battleship SHA-256 fleet + salt for reload recovery (deleted on completion/leave) |

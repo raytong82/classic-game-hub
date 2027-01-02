@@ -113,13 +113,22 @@ export function ChessBoardGrid({
   );
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedChess {
+  mode: 'ai' | 'local2p';
+  difficulty: ChessDifficulty;
+  state: ChessState;
+}
+
 export function ChessGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'ai' | 'local2p'>('ai');
+  const [saved] = useState<SavedChess | null>(() => readSavedSession<SavedChess>('chess'));
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<ChessDifficulty>('normal');
-  const [state, setState] = useState<ChessState>(() => createChessState());
+  const [difficulty, setDifficulty] = useState<ChessDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [state, setState] = useState<ChessState>(() => saved?.state ?? createChessState());
   const [history, setHistory] = useState<ChessState[]>([]);
   const [selectedSq, setSelectedSq] = useState<number | null>(null);
   const [pendingPromo, setPendingPromo] = useState<{ from: number; to: number } | null>(null);
@@ -141,9 +150,20 @@ export function ChessGame({ language, muted, isOnline = true }: GameShellProps) 
 
   const isAiThinking = !onlineOpen && mode === 'ai' && !winner && state.turn === 'b';
 
+  useGameSessionSave<SavedChess>({
+    gameId: 'chess',
+    canSave: !onlineOpen && !winner && (history.length > 0 || state.fullmove > 1 || state.turn === 'b'),
+    getSnapshot: () => ({ mode, difficulty, state }),
+  });
+
+  useEffect(() => {
+    if (winner) clearSavedSession('chess');
+  }, [winner]);
+
   useEffect(() => () => { if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current); }, []);
 
   const resetGame = (nextMode = mode, nextDiff = difficulty) => {
+    clearSavedSession('chess');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setMode(nextMode);
     setDifficulty(nextDiff);

@@ -80,21 +80,37 @@ function countHits(grid: string): number {
   return n;
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedBattleship {
+  mode: GameMode;
+  difficulty: Difficulty;
+  phase: Phase;
+  turn: 1 | 2;
+  p1Fleet: PlacedShip[];
+  p2Fleet: PlacedShip[];
+  p1Shots: string;
+  p2Shots: string;
+  p1Sunk: string[];
+  p2Sunk: string[];
+}
+
 export function BattleshipGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<GameMode>('ai');
+  const [saved] = useState<SavedBattleship | null>(() => readSavedSession<SavedBattleship>('battleship'));
+  const [mode, setMode] = useState<GameMode>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
-  const [phase, setPhase] = useState<Phase>('setup_p1');
-  const [turn, setTurn] = useState<1 | 2>(1);
+  const [difficulty, setDifficulty] = useState<Difficulty>(() => saved?.difficulty ?? 'normal');
+  const [phase, setPhase] = useState<Phase>(() => saved?.phase ?? 'setup_p1');
+  const [turn, setTurn] = useState<1 | 2>(() => saved?.turn ?? 1);
 
-  const [p1Fleet, setP1Fleet] = useState<PlacedShip[]>(() => randomFleet());
-  const [p2Fleet, setP2Fleet] = useState<PlacedShip[]>(() => randomFleet());
-  const [p1Shots, setP1Shots] = useState<string>(() => '0'.repeat(100)); // shots fired by P1 against P2
-  const [p2Shots, setP2Shots] = useState<string>(() => '0'.repeat(100)); // shots fired by P2/AI against P1
-  const [p1Sunk, setP1Sunk] = useState<string[]>([]); // P2 ships sunk by P1
-  const [p2Sunk, setP2Sunk] = useState<string[]>([]); // P1 ships sunk by P2/AI
+  const [p1Fleet, setP1Fleet] = useState<PlacedShip[]>(() => saved?.p1Fleet ?? randomFleet());
+  const [p2Fleet, setP2Fleet] = useState<PlacedShip[]>(() => saved?.p2Fleet ?? randomFleet());
+  const [p1Shots, setP1Shots] = useState<string>(() => saved?.p1Shots ?? '0'.repeat(100)); // shots fired by P1 against P2
+  const [p2Shots, setP2Shots] = useState<string>(() => saved?.p2Shots ?? '0'.repeat(100)); // shots fired by P2/AI against P1
+  const [p1Sunk, setP1Sunk] = useState<string[]>(() => saved?.p1Sunk ?? []); // P2 ships sunk by P1
+  const [p2Sunk, setP2Sunk] = useState<string[]>(() => saved?.p2Sunk ?? []); // P1 ships sunk by P2/AI
 
   const [selectedShipId, setSelectedShipId] = useState<ShipSpec['id']>('carrier');
   const [horizontal, setHorizontal] = useState<boolean>(true);
@@ -109,6 +125,16 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
   const aiTimerRef = useRef<number | null>(null);
   const recordedRef = useRef(false);
 
+  useGameSessionSave<SavedBattleship>({
+    gameId: 'battleship',
+    canSave: !onlineOpen && phase !== 'ended' && phase !== 'setup_p1',
+    getSnapshot: () => ({ mode, difficulty, phase, turn, p1Fleet, p2Fleet, p1Shots, p2Shots, p1Sunk, p2Sunk }),
+  });
+
+  useEffect(() => {
+    if (phase === 'ended' || winner !== null) clearSavedSession('battleship');
+  }, [phase, winner]);
+
   useEffect(
     () => () => {
       if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
@@ -117,6 +143,7 @@ export function BattleshipGame({ language, muted, isOnline = true }: GameShellPr
   );
 
   const resetGame = (nextMode: GameMode = mode, nextDiff: Difficulty = difficulty) => {
+    clearSavedSession('battleship');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setOnlineOpen(false);
     setOfflineWarn(false);

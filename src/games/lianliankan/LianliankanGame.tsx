@@ -85,17 +85,36 @@ function cloneInitialItems(difficulty: DifficultyId): ItemCounts {
   return { ...DIFFICULTY_CONFIGS[difficulty].initialItems };
 }
 
-export function LianliankanGame({ language, muted, isOnline = true, onBackToLobby }: GameShellProps) {
-  const [records, setRecords] = useState<LianliankanRecords>(() => readRecords());
-  const [playMode, setPlayMode] = useState<PlayMode>('quick');
-  const [difficulty, setDifficulty] = useState<DifficultyId>('easy');
-  const [shiftMode, setShiftMode] = useState<ShiftMode>('none');
-  const [relaxed, setRelaxed] = useState<boolean>(false);
-  const [iconPack, setIconPack] = useState<IconPackId>('classic');
-  const [stage, setStage] = useState<number>(1);
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
 
-  const [board, setBoard] = useState<Board>(() => buildInitialBoard('easy', 'classic'));
-  const [items, setItems] = useState<ItemCounts>(() => cloneInitialItems('easy'));
+interface SavedLlk {
+  playMode: PlayMode;
+  difficulty: DifficultyId;
+  shiftMode: ShiftMode;
+  relaxed: boolean;
+  iconPack: IconPackId;
+  stage: number;
+  board: Board;
+  items: ItemCounts;
+  score: number;
+  combo: number;
+  maxCombo: number;
+  timeLeft: number;
+  elapsedSeconds: number;
+}
+
+export function LianliankanGame({ language, muted, isOnline = true, onBackToLobby }: GameShellProps) {
+  const [saved] = useState<SavedLlk | null>(() => readSavedSession<SavedLlk>('lianliankan'));
+  const [records, setRecords] = useState<LianliankanRecords>(() => readRecords());
+  const [playMode, setPlayMode] = useState<PlayMode>(() => saved?.playMode ?? 'quick');
+  const [difficulty, setDifficulty] = useState<DifficultyId>(() => saved?.difficulty ?? 'easy');
+  const [shiftMode, setShiftMode] = useState<ShiftMode>(() => saved?.shiftMode ?? 'none');
+  const [relaxed, setRelaxed] = useState<boolean>(() => saved?.relaxed ?? false);
+  const [iconPack, setIconPack] = useState<IconPackId>(() => saved?.iconPack ?? 'classic');
+  const [stage, setStage] = useState<number>(() => saved?.stage ?? 1);
+
+  const [board, setBoard] = useState<Board>(() => saved?.board ?? buildInitialBoard('easy', 'classic'));
+  const [items, setItems] = useState<ItemCounts>(() => saved?.items ?? cloneInitialItems('easy'));
   const [phase, setPhase] = useState<GamePhase>('playing');
   const [paused, setPaused] = useState<boolean>(false);
   const [setupOpen, setSetupOpen] = useState<boolean>(false);
@@ -104,12 +123,36 @@ export function LianliankanGame({ language, muted, isOnline = true, onBackToLobb
     () => Boolean(readRoomCodeFromUrl()) && isOnline,
   );
 
-  const [score, setScore] = useState<number>(0);
-  const [combo, setCombo] = useState<number>(0);
-  const [maxCombo, setMaxCombo] = useState<number>(0);
+  const [score, setScore] = useState<number>(() => saved?.score ?? 0);
+  const [combo, setCombo] = useState<number>(() => saved?.combo ?? 0);
+  const [maxCombo, setMaxCombo] = useState<number>(() => saved?.maxCombo ?? 0);
   const [comboRemainingMs, setComboRemainingMs] = useState<number>(0);
-  const [timeLeft, setTimeLeft] = useState<number>(DIFFICULTY_CONFIGS.easy.baseTimeSeconds);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [timeLeft, setTimeLeft] = useState<number>(() => saved?.timeLeft ?? DIFFICULTY_CONFIGS.easy.baseTimeSeconds);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() => saved?.elapsedSeconds ?? 0);
+
+  useGameSessionSave<SavedLlk>({
+    gameId: 'lianliankan',
+    canSave: !onlineOpen && phase === 'playing' && (score > 0 || elapsedSeconds >= 3),
+    getSnapshot: () => ({
+      playMode,
+      difficulty,
+      shiftMode,
+      relaxed,
+      iconPack,
+      stage,
+      board,
+      items,
+      score,
+      combo,
+      maxCombo,
+      timeLeft,
+      elapsedSeconds,
+    }),
+  });
+
+  useEffect(() => {
+    if (phase !== 'playing') clearSavedSession('lianliankan');
+  }, [phase]);
 
   const [selected, setSelected] = useState<GridPos | null>(null);
   const [hintPath, setHintPath] = useState<MatchPath | null>(null);

@@ -23,16 +23,27 @@ import { readBgRecords, saveBgResult, type BgRecords } from './storage/records';
 
 const BackgammonOnlineView = lazy(() => import('./online/BackgammonOnlineView'));
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedBackgammon {
+  mode: 'ai' | 'local2p';
+  difficulty: BgDifficulty;
+  seed: number;
+  turnIndex: number;
+  turnBaseState: BgState;
+}
+
 export function BackgammonGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'ai' | 'local2p'>('ai');
+  const [saved] = useState<SavedBackgammon | null>(() => readSavedSession<SavedBackgammon>('backgammon'));
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<BgDifficulty>('normal');
-  const [seed, setSeed] = useState<number>(() => generateSeed());
-  const [turnIndex, setTurnIndex] = useState<number>(0);
+  const [difficulty, setDifficulty] = useState<BgDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [seed, setSeed] = useState<number>(() => saved?.seed ?? generateSeed());
+  const [turnIndex, setTurnIndex] = useState<number>(() => saved?.turnIndex ?? 0);
 
-  const [turnBaseState, setTurnBaseState] = useState<BgState>(() => createBgState());
+  const [turnBaseState, setTurnBaseState] = useState<BgState>(() => saved?.turnBaseState ?? createBgState());
   const [stepsTaken, setStepsTaken] = useState<BgStep[]>([]);
   const [selectedFrom, setSelectedFrom] = useState<number | null>(null);
   const [records, setRecords] = useState<BgRecords>(() => readBgRecords());
@@ -61,6 +72,16 @@ export function BackgammonGame({ language, muted, isOnline = true }: GameShellPr
 
   const winner = useMemo(() => checkBgWinner(currentState), [currentState]);
   const isAiThinking = !onlineOpen && mode === 'ai' && !winner && turn === 2;
+
+  useGameSessionSave<SavedBackgammon>({
+    gameId: 'backgammon',
+    canSave: !onlineOpen && !winner && (turnIndex > 0 || stepsTaken.length > 0),
+    getSnapshot: () => ({ mode, difficulty, seed, turnIndex, turnBaseState }),
+  });
+
+  useEffect(() => {
+    if (winner) clearSavedSession('backgammon');
+  }, [winner]);
 
   const legalFullTurns = useMemo(() => getLegalBgTurns(turnBaseState, fullDice, turn), [fullDice, turn, turnBaseState]);
   const matchingTurns = useMemo(

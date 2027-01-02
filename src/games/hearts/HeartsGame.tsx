@@ -65,31 +65,74 @@ function passDirLabel(dir: PassDirection, zh: boolean): string {
   return zh ? '本局不傳牌' : 'Keep (No Pass)';
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedHearts {
+  targetScore: HeartsTargetScore;
+  difficulty: HeartsDifficulty;
+  round: number;
+  hands: PlayingCardData[][];
+  phase: Phase;
+  passDir: PassDirection;
+  trick: TrickPlay[];
+  tricksCompleted: number;
+  turn: Seat;
+  heartsBroken: boolean;
+  roundPoints: [number, number, number, number];
+  totalScores: [number, number, number, number];
+  playerMoonShots: number;
+}
+
 export function HeartsGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [targetScore, setTargetScore] = useState<HeartsTargetScore>(50);
-  const [difficulty, setDifficulty] = useState<HeartsDifficulty>('normal');
+  const [saved] = useState<SavedHearts | null>(() => readSavedSession<SavedHearts>('hearts'));
+  const [targetScore, setTargetScore] = useState<HeartsTargetScore>(() => saved?.targetScore ?? 50);
+  const [difficulty, setDifficulty] = useState<HeartsDifficulty>(() => saved?.difficulty ?? 'normal');
   const [fourColor, setFourColor] = useState<boolean>(false);
   const [showRecords, setShowRecords] = useState<boolean>(false);
   const [confirmClear, setConfirmClear] = useState<boolean>(false);
 
-  const [round, setRound] = useState<number>(1);
-  const [hands, setHands] = useState<PlayingCardData[][]>(() => dealHeartsHands());
-  const [phase, setPhase] = useState<Phase>('passing');
-  const [passDir, setPassDir] = useState<PassDirection>(() => getPassDirection(1));
+  const [round, setRound] = useState<number>(() => saved?.round ?? 1);
+  const [hands, setHands] = useState<PlayingCardData[][]>(() => saved?.hands ?? dealHeartsHands());
+  const [phase, setPhase] = useState<Phase>(() => saved?.phase ?? 'passing');
+  const [passDir, setPassDir] = useState<PassDirection>(() => saved?.passDir ?? getPassDirection(1));
   const [selectedPassIds, setSelectedPassIds] = useState<string[]>([]);
   const [receivedIds, setReceivedIds] = useState<string[]>([]);
 
-  const [trick, setTrick] = useState<TrickPlay[]>([]);
-  const [tricksCompleted, setTricksCompleted] = useState<number>(0);
-  const [turn, setTurn] = useState<Seat>(0);
-  const [heartsBroken, setHeartsBroken] = useState<boolean>(false);
-  const [roundPoints, setRoundPoints] = useState<[number, number, number, number]>([0, 0, 0, 0]);
-  const [totalScores, setTotalScores] = useState<[number, number, number, number]>([0, 0, 0, 0]);
-  const [playerMoonShots, setPlayerMoonShots] = useState<number>(0);
+  const [trick, setTrick] = useState<TrickPlay[]>(() => saved?.trick ?? []);
+  const [tricksCompleted, setTricksCompleted] = useState<number>(() => saved?.tricksCompleted ?? 0);
+  const [turn, setTurn] = useState<Seat>(() => saved?.turn ?? 0);
+  const [heartsBroken, setHeartsBroken] = useState<boolean>(() => saved?.heartsBroken ?? false);
+  const [roundPoints, setRoundPoints] = useState<[number, number, number, number]>(() => saved?.roundPoints ?? [0, 0, 0, 0]);
+  const [totalScores, setTotalScores] = useState<[number, number, number, number]>(() => saved?.totalScores ?? [0, 0, 0, 0]);
+  const [playerMoonShots, setPlayerMoonShots] = useState<number>(() => saved?.playerMoonShots ?? 0);
   const [lastRoundDeltas, setLastRoundDeltas] = useState<[number, number, number, number] | null>(null);
   const [moonShooter, setMoonShooter] = useState<Seat | null>(null);
   const [trickWinner, setTrickWinner] = useState<Seat | null>(null);
+
+  useGameSessionSave<SavedHearts>({
+    gameId: 'hearts',
+    canSave: phase !== 'game_over' && (round > 1 || phase !== 'passing' || tricksCompleted > 0 || trick.length > 0),
+    getSnapshot: () => ({
+      targetScore,
+      difficulty,
+      round,
+      hands,
+      phase,
+      passDir,
+      trick,
+      tricksCompleted,
+      turn,
+      heartsBroken,
+      roundPoints,
+      totalScores,
+      playerMoonShots,
+    }),
+  });
+
+  useEffect(() => {
+    if (phase === 'game_over') clearSavedSession('hearts');
+  }, [phase]);
 
   const [hintIds, setHintIds] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);

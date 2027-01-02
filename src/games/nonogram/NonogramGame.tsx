@@ -20,12 +20,22 @@ function emptyGrid(size: NonogramSize): CellMark[][] {
   return Array.from({ length: size }, () => Array<CellMark>(size).fill(0));
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedNonogram {
+  size: NonogramSize;
+  puzzleIdx: number;
+  puzzle: NonogramPuzzle;
+  grid: CellMark[][];
+}
+
 export function NonogramGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [size, setSize] = useState<NonogramSize>(5);
-  const [puzzleIdx, setPuzzleIdx] = useState(0);
-  const [puzzle, setPuzzle] = useState<NonogramPuzzle>(() => NONOGRAM_PUZZLES_5[0]);
-  const [grid, setGrid] = useState<CellMark[][]>(() => emptyGrid(5));
+  const [saved] = useState<SavedNonogram | null>(() => readSavedSession<SavedNonogram>('nonogram'));
+  const [size, setSize] = useState<NonogramSize>(() => saved?.size ?? 5);
+  const [puzzleIdx, setPuzzleIdx] = useState(() => saved?.puzzleIdx ?? 0);
+  const [puzzle, setPuzzle] = useState<NonogramPuzzle>(() => saved?.puzzle ?? NONOGRAM_PUZZLES_5[0]);
+  const [grid, setGrid] = useState<CellMark[][]>(() => saved?.grid ?? emptyGrid(5));
   const [history, setHistory] = useState<CellMark[][][]>([]);
   const [tool, setTool] = useState<1 | 2>(1); // 1 = fill, 2 = cross
   const [won, setWon] = useState(false);
@@ -33,7 +43,16 @@ export function NonogramGame({ language, muted }: GameShellProps) {
 
   const { ref: areaRef, size: areaSize } = useContainerSize<HTMLDivElement>(320, 320);
 
+  const hasMarks = grid.some((row) => row.some((v) => v !== 0));
+
+  useGameSessionSave<SavedNonogram>({
+    gameId: 'nonogram',
+    canSave: !won && hasMarks,
+    getSnapshot: () => ({ size, puzzleIdx, puzzle, grid }),
+  });
+
   const loadPuzzle = useCallback((p: NonogramPuzzle, nextSize: NonogramSize, nextIdx: number) => {
+    clearSavedSession('nonogram');
     setSize(nextSize);
     setPuzzleIdx(nextIdx);
     setPuzzle(p);

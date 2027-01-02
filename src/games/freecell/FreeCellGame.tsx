@@ -34,21 +34,40 @@ function sameSource(a: FreeCellSource | null, b: FreeCellSource): boolean {
   return false;
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedFreeCell {
+  state: FreeCellState;
+  elapsedSeconds: number;
+}
+
 export function FreeCellGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
+  const [saved] = useState<SavedFreeCell | null>(() => readSavedSession<SavedFreeCell>('freecell'));
   const [onlineOpen, setOnlineOpen] = useState<boolean>(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
   const [fourColor, setFourColor] = useState<boolean>(false);
-  const [state, setState] = useState<FreeCellState>(() => dealFreeCell());
+  const [state, setState] = useState<FreeCellState>(() => saved?.state ?? dealFreeCell());
   const [history, setHistory] = useState<FreeCellState[]>([]);
   const [selected, setSelected] = useState<FreeCellSource | null>(null);
   const [hint, setHint] = useState<FreeCellHint | null>(null);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() => saved?.elapsedSeconds ?? 0);
   const [won, setWon] = useState<boolean>(false);
   const [records, setRecords] = useState<FreeCellRecords>(() => readFreeCellRecords());
   const tableSize = useContainerSize<HTMLDivElement>(344, 340);
 
+  useGameSessionSave<SavedFreeCell>({
+    gameId: 'freecell',
+    canSave: !onlineOpen && !won && (state.moves > 0 || history.length > 0),
+    getSnapshot: () => ({ state, elapsedSeconds }),
+  });
+
+  useEffect(() => {
+    if (won) clearSavedSession('freecell');
+  }, [won]);
+
   const startNewGame = useCallback(() => {
+    clearSavedSession('freecell');
     setState(dealFreeCell());
     setHistory([]);
     setSelected(null);

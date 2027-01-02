@@ -16,19 +16,24 @@ import {
 } from './engine/tictactoe';
 import { readTttRecords, saveTttResult, type TttRecords } from './storage/records';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
 const TicTacToeOnlineView = lazy(() => import('./online/TicTacToeOnlineView'));
 
 export function TicTacToeGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [variant, setVariant] = useState<TttVariant>('infinity');
-  const [mode, setMode] = useState<'ai' | 'local2p'>('local2p');
+  const [saved] = useState<{ variant: TttVariant; mode: 'ai' | 'local2p'; difficulty: TttDifficulty; playerSide: 1 | 2; state: TttState; turn: 1 | 2 } | null>(
+    () => readSavedSession('tictactoe'),
+  );
+  const [variant, setVariant] = useState<TttVariant>(() => saved?.variant ?? 'infinity');
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'local2p');
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<TttDifficulty>('normal');
-  const [playerSide, setPlayerSide] = useState<1 | 2>(1);
+  const [difficulty, setDifficulty] = useState<TttDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [playerSide, setPlayerSide] = useState<1 | 2>(() => saved?.playerSide ?? 1);
 
-  const [state, setState] = useState<TttState>(() => createTttState('infinity'));
-  const [turn, setTurn] = useState<1 | 2>(1);
+  const [state, setState] = useState<TttState>(() => saved?.state ?? createTttState('infinity'));
+  const [turn, setTurn] = useState<1 | 2>(() => saved?.turn ?? 1);
   const [history, setHistory] = useState<Array<{ state: TttState; turn: 1 | 2 }>>([]);
   const [hintIdx, setHintIdx] = useState<number | null>(null);
   const [records, setRecords] = useState<TttRecords>(() => readTttRecords());
@@ -42,11 +47,22 @@ export function TicTacToeGame({ language, muted, isOnline = true }: GameShellPro
   const expiringIdx = useMemo(() => (winResult ? null : getExpiringCell(state, turn)), [state, turn, winResult]);
   const isAiThinking = !onlineOpen && mode === 'ai' && !winResult && turn !== playerSide;
 
+  useGameSessionSave({
+    gameId: 'tictactoe',
+    canSave: !onlineOpen && !winResult && history.length > 0,
+    getSnapshot: () => ({ variant, mode, difficulty, playerSide, state, turn }),
+  });
+
+  useEffect(() => {
+    if (winResult) clearSavedSession('tictactoe');
+  }, [winResult]);
+
   useEffect(() => () => {
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
   }, []);
 
   const resetGame = (nextVariant = variant, nextMode = mode, nextDiff = difficulty, nextSide = playerSide) => {
+    clearSavedSession('tictactoe');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setOnlineOpen(false);
     setOfflineWarn(false);

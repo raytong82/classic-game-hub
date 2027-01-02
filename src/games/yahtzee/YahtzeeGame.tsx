@@ -67,23 +67,47 @@ export function DieButton({
   );
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedYahtzee {
+  mode: 'solo' | 'local2p';
+  seed: number;
+  turnIndex: number;
+  p1Card: YahtzeeScorecard;
+  p2Card: YahtzeeScorecard;
+  rollIndex: number;
+  dice: number[];
+  held: boolean[];
+}
+
 export function YahtzeeGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'solo' | 'local2p'>('solo');
+  const [saved] = useState<SavedYahtzee | null>(() => readSavedSession<SavedYahtzee>('yahtzee'));
+  const [mode, setMode] = useState<'solo' | 'local2p'>(() => saved?.mode ?? 'solo');
   const [onlineOpen, setOnlineOpen] = useState(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [seed, setSeed] = useState(() => ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1);
-  const [turnIndex, setTurnIndex] = useState(0);
-  const [p1Card, setP1Card] = useState<YahtzeeScorecard>({});
-  const [p2Card, setP2Card] = useState<YahtzeeScorecard>({});
-  const [rollIndex, setRollIndex] = useState(0); // 0 = first roll done, 1 = second, 2 = third
-  const [dice, setDice] = useState<number[]>(() => rollYahtzeeDiceSeeded(seed, 0, 0, [], 0));
-  const [held, setHeld] = useState<boolean[]>([false, false, false, false, false]);
+  const [seed, setSeed] = useState(() => saved?.seed ?? (((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1));
+  const [turnIndex, setTurnIndex] = useState(() => saved?.turnIndex ?? 0);
+  const [p1Card, setP1Card] = useState<YahtzeeScorecard>(() => saved?.p1Card ?? {});
+  const [p2Card, setP2Card] = useState<YahtzeeScorecard>(() => saved?.p2Card ?? {});
+  const [rollIndex, setRollIndex] = useState(() => saved?.rollIndex ?? 0); // 0 = first roll done, 1 = second, 2 = third
+  const [dice, setDice] = useState<number[]>(() => saved?.dice ?? rollYahtzeeDiceSeeded(seed, 0, 0, [], 0));
+  const [held, setHeld] = useState<boolean[]>(() => saved?.held ?? [false, false, false, false, false]);
   const [records, setRecords] = useState<YahtzeeRecords>(() => readYahtzeeRecords());
   const recordedRef = useRef(false);
 
   const maxTurns = mode === 'solo' ? 13 : 26;
   const finished = turnIndex >= maxTurns;
+
+  useGameSessionSave<SavedYahtzee>({
+    gameId: 'yahtzee',
+    canSave: !onlineOpen && !finished && (turnIndex > 0 || rollIndex > 0),
+    getSnapshot: () => ({ mode, seed, turnIndex, p1Card, p2Card, rollIndex, dice, held }),
+  });
+
+  useEffect(() => {
+    if (finished) clearSavedSession('yahtzee');
+  }, [finished]);
   const activeSide: 'p1' | 'p2' = mode === 'solo' ? 'p1' : turnIndex % 2 === 0 ? 'p1' : 'p2';
   const activeCard = activeSide === 'p1' ? p1Card : p2Card;
   const p1Totals = getYahtzeeTotals(p1Card);

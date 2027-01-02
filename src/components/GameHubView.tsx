@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Play, Trophy, Award, Sparkles, Clock, WifiOff, Users, Search, Star, X, History } from 'lucide-react';
 import { pickText, t } from '../platform/i18n';
 import { readLobbyPrefs, toggleFavoriteGame, type LobbyPrefs } from '../platform/lobbyPrefs';
+import { listSavedGameIds } from '../platform/sessionSave';
 import type { GameCategory, GameId, GameManifest, Language, UpcomingGamePreview } from '../platform/types';
 import { UpcomingIcon } from './AppHeader';
 
@@ -24,6 +25,7 @@ export function GameHubView({
   const [twoPlayerOnly, setTwoPlayerOnly] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [prefs, setPrefs] = useState<LobbyPrefs>(() => readLobbyPrefs());
+  const savedGameIds = listSavedGameIds();
 
   const favoriteSet = useMemo(() => new Set<GameId>(prefs.favorites), [prefs.favorites]);
   const recentGames = useMemo(
@@ -460,7 +462,15 @@ export function GameHubView({
                   className="relative flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-sky-50/70 p-4 transition-[filter] group-hover:brightness-[1.03]"
                 >
                   <Thumbnail className="h-32 w-full max-w-[200px] drop-shadow-sm transition-[filter] duration-200 group-hover:brightness-105" />
-                  {game.badgeText ? (
+                  {savedGameIds.has(game.id) ? (
+                    <span
+                      data-testid={`resume-badge-${game.id}`}
+                      className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-black text-white shadow"
+                    >
+                      <Play className="h-2.5 w-2.5 fill-current" />
+                      {t('resumeBadge', language)}
+                    </span>
+                  ) : game.badgeText ? (
                     <span className="absolute left-3 top-3 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 ring-1 ring-amber-300/70">
                       {pickText(game.badgeText, language)}
                     </span>

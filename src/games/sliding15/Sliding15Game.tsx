@@ -17,21 +17,42 @@ const Sliding15OnlineView = lazy(() =>
   import('./online/Sliding15OnlineView').then((m) => ({ default: m.Sliding15OnlineView })),
 );
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedSliding15 {
+  size: SlidingSize;
+  board: number[];
+  moves: number;
+  elapsed: number;
+}
+
 export function Sliding15Game({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
+  const [saved] = useState<SavedSliding15 | null>(() => readSavedSession<SavedSliding15>('sliding15'));
   const [onlineOpen, setOnlineOpen] = useState(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [size, setSize] = useState<SlidingSize>(4);
-  const [board, setBoard] = useState<number[]>(() => createShuffledSliding(4));
-  const [moves, setMoves] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
+  const [size, setSize] = useState<SlidingSize>(() => saved?.size ?? 4);
+  const [board, setBoard] = useState<number[]>(() => saved?.board ?? createShuffledSliding(4));
+  const [moves, setMoves] = useState(() => saved?.moves ?? 0);
+  const [elapsed, setElapsed] = useState(() => saved?.elapsed ?? 0);
   const [won, setWon] = useState(false);
   const [records, setRecords] = useState<Sliding15Records>(() => readSliding15Records());
 
   const { ref: areaRef, size: areaSize } = useContainerSize<HTMLDivElement>(320, 320);
   const boardPx = Math.max(220, Math.min(420, areaSize.width - 12, areaSize.height - 12));
 
+  useGameSessionSave<SavedSliding15>({
+    gameId: 'sliding15',
+    canSave: !onlineOpen && !won && moves > 0,
+    getSnapshot: () => ({ size, board, moves, elapsed }),
+  });
+
+  useEffect(() => {
+    if (won) clearSavedSession('sliding15');
+  }, [won]);
+
   const resetGame = useCallback((nextSize: SlidingSize = size) => {
+    clearSavedSession('sliding15');
     setSize(nextSize);
     setBoard(createShuffledSliding(nextSize));
     setMoves(0);

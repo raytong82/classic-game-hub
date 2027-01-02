@@ -62,28 +62,52 @@ export function HexPolygonPoints(cx: number, cy: number, r: number): string {
   return pts.join(' ');
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedHexic {
+  mode: 'solo' | 'local2p';
+  difficulty: HexicDifficulty;
+  board: HexBoard;
+  soloScore: number;
+  movesLeft: number;
+  duelScores: [number, number];
+  duelTurn: 0 | 1;
+  duelTurnsLeft: number;
+}
+
 export function HexicGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'solo' | 'local2p'>('solo');
+  const [saved] = useState<SavedHexic | null>(() => readSavedSession<SavedHexic>('hexic'));
+  const [mode, setMode] = useState<'solo' | 'local2p'>(() => saved?.mode ?? 'solo');
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<HexicDifficulty>('normal');
+  const [difficulty, setDifficulty] = useState<HexicDifficulty>(() => saved?.difficulty ?? 'normal');
   const cfg = HEXIC_CONFIGS[difficulty];
 
   const [board, setBoard] = useState<HexBoard>(() =>
-    createHexBoard(cfg.rows, cfg.cols, cfg.colors),
+    saved?.board ?? createHexBoard(cfg.rows, cfg.cols, cfg.colors),
   );
   const [selectedTriadId, setSelectedTriadId] = useState<number | null>(null);
   const [hintDir, setHintDir] = useState<'cw' | 'ccw' | null>(null);
-  const [soloScore, setSoloScore] = useState(0);
-  const [movesLeft, setMovesLeft] = useState(cfg.soloMoves);
-  const [duelScores, setDuelScores] = useState<[number, number]>([0, 0]);
-  const [duelTurn, setDuelTurn] = useState<0 | 1>(0);
-  const [duelTurnsLeft, setDuelTurnsLeft] = useState(cfg.duelTurns * 2);
+  const [soloScore, setSoloScore] = useState(() => saved?.soloScore ?? 0);
+  const [movesLeft, setMovesLeft] = useState(() => saved?.movesLeft ?? cfg.soloMoves);
+  const [duelScores, setDuelScores] = useState<[number, number]>(() => saved?.duelScores ?? [0, 0]);
+  const [duelTurn, setDuelTurn] = useState<0 | 1>(() => saved?.duelTurn ?? 0);
+  const [duelTurnsLeft, setDuelTurnsLeft] = useState(() => saved?.duelTurnsLeft ?? cfg.duelTurns * 2);
   const [lastMsg, setLastMsg] = useState('');
   const [records, setRecords] = useState<HexicRecords>(() => readHexicRecords());
   const [ended, setEnded] = useState(false);
   const boardSize = useContainerSize<HTMLDivElement>(340, 340);
+
+  useGameSessionSave<SavedHexic>({
+    gameId: 'hexic',
+    canSave: !onlineOpen && !ended && (soloScore > 0 || duelScores[0] > 0 || duelScores[1] > 0 || movesLeft < cfg.soloMoves || duelTurnsLeft < cfg.duelTurns * 2),
+    getSnapshot: () => ({ mode, difficulty, board, soloScore, movesLeft, duelScores, duelTurn, duelTurnsLeft }),
+  });
+
+  useEffect(() => {
+    if (ended) clearSavedSession('hexic');
+  }, [ended]);
 
   const triads = useMemo(() => getTriadVertices(cfg.rows, cfg.cols), [cfg.rows, cfg.cols]);
   const selectedTriad = selectedTriadId !== null ? triads[selectedTriadId] ?? null : null;

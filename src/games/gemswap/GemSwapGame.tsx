@@ -88,31 +88,56 @@ function readInitialReducedFx(): boolean {
   return false;
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedGemSwap {
+  mode: 'solo' | 'local2p';
+  difficulty: GemDifficulty;
+  endless: boolean;
+  board: GemBoard;
+  score: number;
+  duelScores: [number, number];
+  duelTurn: 0 | 1;
+  movesLeft: number;
+  shufflesLeft: number;
+}
+
 export function GemSwapGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'solo' | 'local2p'>('solo');
+  const [saved] = useState<SavedGemSwap | null>(() => readSavedSession<SavedGemSwap>('gemswap'));
+  const [mode, setMode] = useState<'solo' | 'local2p'>(() => saved?.mode ?? 'solo');
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<GemDifficulty>('easy');
-  const [endless, setEndless] = useState<boolean>(false);
+  const [difficulty, setDifficulty] = useState<GemDifficulty>(() => saved?.difficulty ?? 'easy');
+  const [endless, setEndless] = useState<boolean>(() => saved?.endless ?? false);
   const [reducedFx, setReducedFx] = useState<boolean>(() => readInitialReducedFx());
 
   const cfg = GEM_CONFIGS[difficulty];
   const [board, setBoard] = useState<GemBoard>(() =>
-    createGemBoard(GEM_CONFIGS.easy.size, GEM_CONFIGS.easy.gemCount),
+    saved?.board ?? createGemBoard(GEM_CONFIGS.easy.size, GEM_CONFIGS.easy.gemCount),
   );
   const [selected, setSelected] = useState<GemPos | null>(null);
   const [hintPair, setHintPair] = useState<[GemPos, GemPos] | null>(null);
-  const [score, setScore] = useState<number>(0);
-  const [duelScores, setDuelScores] = useState<[number, number]>([0, 0]);
-  const [duelTurn, setDuelTurn] = useState<0 | 1>(0);
-  const [movesLeft, setMovesLeft] = useState<number>(GEM_CONFIGS.easy.moves);
-  const [shufflesLeft, setShufflesLeft] = useState<number>(GEM_CONFIGS.easy.shuffles);
+  const [score, setScore] = useState<number>(() => saved?.score ?? 0);
+  const [duelScores, setDuelScores] = useState<[number, number]>(() => saved?.duelScores ?? [0, 0]);
+  const [duelTurn, setDuelTurn] = useState<0 | 1>(() => saved?.duelTurn ?? 0);
+  const [movesLeft, setMovesLeft] = useState<number>(() => saved?.movesLeft ?? GEM_CONFIGS.easy.moves);
+  const [shufflesLeft, setShufflesLeft] = useState<number>(() => saved?.shufflesLeft ?? GEM_CONFIGS.easy.shuffles);
   const [combo, setCombo] = useState<number>(0);
   const [phase, setPhase] = useState<'playing' | 'won' | 'lost' | 'duel_done'>('playing');
   const [toast, setToast] = useState<string | null>(null);
   const [records, setRecords] = useState<GemRecords>(() => readGemRecords());
   const boardSize = useContainerSize<HTMLDivElement>(340, 340);
+
+  useGameSessionSave<SavedGemSwap>({
+    gameId: 'gemswap',
+    canSave: !onlineOpen && phase === 'playing' && (score > 0 || duelScores[0] > 0 || duelScores[1] > 0),
+    getSnapshot: () => ({ mode, difficulty, endless, board, score, duelScores, duelTurn, movesLeft, shufflesLeft }),
+  });
+
+  useEffect(() => {
+    if (phase !== 'playing') clearSavedSession('gemswap');
+  }, [phase]);
 
   // FX States
   const [particles, setParticles] = useState<ParticleFx[]>([]);

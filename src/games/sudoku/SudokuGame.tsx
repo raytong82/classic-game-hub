@@ -44,25 +44,48 @@ function emptyNotes(): Record<string, number[]> {
   return {};
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedSudoku {
+  difficulty: SudokuDifficulty;
+  initialState: ReturnType<typeof generateSudokuPuzzle>;
+  grid: SudokuGrid;
+  notes: Record<string, number[]>;
+  hintsLeft: number;
+  elapsedSeconds: number;
+}
+
 export function SudokuGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
+  const [saved] = useState<SavedSudoku | null>(() => readSavedSession<SavedSudoku>('sudoku'));
   const [onlineOpen, setOnlineOpen] = useState<boolean>(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
-  const [difficulty, setDifficulty] = useState<SudokuDifficulty>('easy');
-  const [initialState, setInitialState] = useState(() => generateSudokuPuzzle('easy'));
-  const [grid, setGrid] = useState<SudokuGrid>(() => cloneSudokuGrid(initialState.puzzle));
-  const [notes, setNotes] = useState<Record<string, number[]>>(emptyNotes);
+  const [difficulty, setDifficulty] = useState<SudokuDifficulty>(() => saved?.difficulty ?? 'easy');
+  const [initialState, setInitialState] = useState(() => saved?.initialState ?? generateSudokuPuzzle('easy'));
+  const [grid, setGrid] = useState<SudokuGrid>(() => saved?.grid ?? cloneSudokuGrid(initialState.puzzle));
+  const [notes, setNotes] = useState<Record<string, number[]>>(() => saved?.notes ?? emptyNotes());
   const [notesMode, setNotesMode] = useState<boolean>(false);
   const [selected, setSelected] = useState<{ r: number; c: number } | null>(null);
-  const [hintsLeft, setHintsLeft] = useState<number>(SUDOKU_CONFIGS.easy.hints);
+  const [hintsLeft, setHintsLeft] = useState<number>(() => saved?.hintsLeft ?? SUDOKU_CONFIGS.easy.hints);
   const [undoStack, setUndoStack] = useState<SudokuUndoEntry[]>([]);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() => saved?.elapsedSeconds ?? 0);
   const [won, setWon] = useState<boolean>(false);
   const [records, setRecords] = useState<SudokuRecords>(() => readSudokuRecords());
   const boardSize = useContainerSize<HTMLDivElement>(340, 340);
 
+  useGameSessionSave<SavedSudoku>({
+    gameId: 'sudoku',
+    canSave: !onlineOpen && !won && (undoStack.length > 0 || elapsedSeconds >= 3),
+    getSnapshot: () => ({ difficulty, initialState, grid, notes, hintsLeft, elapsedSeconds }),
+  });
+
+  useEffect(() => {
+    if (won) clearSavedSession('sudoku');
+  }, [won]);
+
   const startNewGame = useCallback(
     (nextDiff: SudokuDifficulty = difficulty) => {
+      clearSavedSession('sudoku');
       const nextPuzzle = generateSudokuPuzzle(nextDiff);
       setDifficulty(nextDiff);
       setInitialState(nextPuzzle);

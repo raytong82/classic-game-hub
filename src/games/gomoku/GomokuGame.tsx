@@ -43,19 +43,31 @@ interface MoveEntry {
 
 const STAR_POINTS = new Set(['3,3', '3,11', '7,7', '11,3', '11,11']);
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedGomoku {
+  mode: GomokuMode;
+  difficulty: GomokuDifficulty;
+  playerSide: Stone;
+  board: GomokuBoard;
+  history: MoveEntry[];
+  turn: Stone;
+}
+
 export function GomokuGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<GomokuMode>('ai');
+  const [saved] = useState<SavedGomoku | null>(() => readSavedSession<SavedGomoku>('gomoku'));
+  const [mode, setMode] = useState<GomokuMode>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState<boolean>(
     () => Boolean(readRoomCodeFromUrl()) && isOnline,
   );
   const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
-  const [difficulty, setDifficulty] = useState<GomokuDifficulty>('normal');
-  const [playerSide, setPlayerSide] = useState<Stone>(1); // 1 = Black first
+  const [difficulty, setDifficulty] = useState<GomokuDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [playerSide, setPlayerSide] = useState<Stone>(() => saved?.playerSide ?? 1); // 1 = Black first
 
-  const [board, setBoard] = useState<GomokuBoard>(() => createEmptyBoard());
-  const [history, setHistory] = useState<MoveEntry[]>([]);
-  const [turn, setTurn] = useState<Stone>(1);
+  const [board, setBoard] = useState<GomokuBoard>(() => saved?.board ?? createEmptyBoard());
+  const [history, setHistory] = useState<MoveEntry[]>(() => saved?.history ?? []);
+  const [turn, setTurn] = useState<Stone>(() => saved?.turn ?? 1);
   const [winResult, setWinResult] = useState<WinResult | null>(null);
   const [hintPos, setHintPos] = useState<Pos | null>(null);
   const [records, setRecords] = useState<GomokuRecords>(() => readGomokuRecords());
@@ -65,6 +77,16 @@ export function GomokuGame({ language, muted, isOnline = true }: GameShellProps)
 
   const aiStone: Stone = playerSide === 1 ? 2 : 1;
   const isAiThinking = !onlineOpen && mode === 'ai' && !winResult && turn === aiStone;
+
+  useGameSessionSave<SavedGomoku>({
+    gameId: 'gomoku',
+    canSave: !onlineOpen && !winResult && history.length > 0,
+    getSnapshot: () => ({ mode, difficulty, playerSide, board, history, turn }),
+  });
+
+  useEffect(() => {
+    if (winResult) clearSavedSession('gomoku');
+  }, [winResult]);
 
   const clearAiTimer = useCallback(() => {
     if (aiTimerRef.current !== null) {
@@ -77,6 +99,7 @@ export function GomokuGame({ language, muted, isOnline = true }: GameShellProps)
 
   const resetGame = useCallback(
     (nextMode?: GomokuMode, nextDiff?: GomokuDifficulty, nextSide?: Stone) => {
+      clearSavedSession('gomoku');
       clearAiTimer();
       setMode(nextMode ?? mode);
       setDifficulty(nextDiff ?? difficulty);

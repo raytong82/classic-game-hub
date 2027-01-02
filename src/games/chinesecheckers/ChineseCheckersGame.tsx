@@ -115,13 +115,22 @@ export function ChineseCheckersBoardSvg({
   );
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedCc {
+  mode: 'ai' | 'local2p';
+  difficulty: CcDifficulty;
+  state: CcState;
+}
+
 export function ChineseCheckersGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'ai' | 'local2p'>('ai');
+  const [saved] = useState<SavedCc | null>(() => readSavedSession<SavedCc>('chinesecheckers'));
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<CcDifficulty>('normal');
-  const [state, setState] = useState<CcState>(() => createCcState());
+  const [difficulty, setDifficulty] = useState<CcDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [state, setState] = useState<CcState>(() => saved?.state ?? createCcState());
   const [history, setHistory] = useState<CcState[]>([]);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [hintMove, setHintMove] = useState<CcMove | null>(null);
@@ -139,9 +148,20 @@ export function ChineseCheckersGame({ language, muted, isOnline = true }: GameSh
   );
   const isAiThinking = !onlineOpen && mode === 'ai' && !winner && state.turn === 2;
 
+  useGameSessionSave<SavedCc>({
+    gameId: 'chinesecheckers',
+    canSave: !onlineOpen && !winner && (history.length > 0 || state.turn === 2),
+    getSnapshot: () => ({ mode, difficulty, state }),
+  });
+
+  useEffect(() => {
+    if (winner) clearSavedSession('chinesecheckers');
+  }, [winner]);
+
   useEffect(() => () => { if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current); }, []);
 
   const resetGame = (nextMode = mode, nextDiff = difficulty) => {
+    clearSavedSession('chinesecheckers');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setMode(nextMode); setDifficulty(nextDiff);
     setState(createCcState()); setHistory([]); setSelectedIdx(null); setHintMove(null); recordedRef.current = false;

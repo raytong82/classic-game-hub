@@ -25,14 +25,39 @@ const SEAT_NAMES = {
   en: ['You', 'East AI', 'North AI', 'West AI'],
 };
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedBigTwo {
+  difficulty: BigTwoDifficulty;
+  hands: PlayingCardData[][];
+  turn: number;
+  lastPlay: { seat: number; combo: BigTwoCombo } | null;
+  passCount: number;
+  firstMove: boolean;
+}
+
 export function BigTwoGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [difficulty, setDifficulty] = useState<BigTwoDifficulty>('normal');
-  const [hands, setHands] = useState<PlayingCardData[][]>(() => [[], [], [], []]);
-  const [turn, setTurn] = useState(0);
-  const [lastPlay, setLastPlay] = useState<{ seat: number; combo: BigTwoCombo } | null>(null);
-  const [passCount, setPassCount] = useState(0);
-  const [firstMove, setFirstMove] = useState(true);
+  const [init] = useState(() => {
+    const s = readSavedSession<SavedBigTwo>('bigtwo');
+    if (s) return { saved: true, ...s };
+    const dealt = dealBigTwoHands();
+    return {
+      saved: false,
+      difficulty: 'normal' as BigTwoDifficulty,
+      hands: dealt.hands,
+      turn: dealt.startingSeat,
+      lastPlay: null as { seat: number; combo: BigTwoCombo } | null,
+      passCount: 0,
+      firstMove: true,
+    };
+  });
+  const [difficulty, setDifficulty] = useState<BigTwoDifficulty>(init.difficulty);
+  const [hands, setHands] = useState<PlayingCardData[][]>(init.hands);
+  const [turn, setTurn] = useState(init.turn);
+  const [lastPlay, setLastPlay] = useState<{ seat: number; combo: BigTwoCombo } | null>(init.lastPlay);
+  const [passCount, setPassCount] = useState(init.passCount);
+  const [firstMove, setFirstMove] = useState(init.firstMove);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<'rank' | 'suit'>('rank');
   const [winnerSeat, setWinnerSeat] = useState<number | null>(null);
@@ -42,7 +67,18 @@ export function BigTwoGame({ language, muted }: GameShellProps) {
 
   const { ref: handRef, size: handSize } = useContainerSize<HTMLDivElement>(340, 96);
 
+  useGameSessionSave<SavedBigTwo>({
+    gameId: 'bigtwo',
+    canSave: winnerSeat === null && (!firstMove || hands.some((h) => h.length < 13)),
+    getSnapshot: () => ({ difficulty, hands, turn, lastPlay, passCount, firstMove }),
+  });
+
+  useEffect(() => {
+    if (winnerSeat !== null) clearSavedSession('bigtwo');
+  }, [winnerSeat]);
+
   const startDeal = useCallback((nextDiff: BigTwoDifficulty = difficulty) => {
+    clearSavedSession('bigtwo');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setDifficulty(nextDiff);
     const { hands: h, startingSeat } = dealBigTwoHands();
@@ -56,7 +92,7 @@ export function BigTwoGame({ language, muted }: GameShellProps) {
     setNotice(null);
   }, [difficulty]);
 
-  useEffect(() => { startDeal('normal'); return () => { if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current); }; }, [startDeal]);
+  useEffect(() => () => { if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current); }, []);
 
   const activeTarget = lastPlay && passCount < 3 ? lastPlay.combo : null;
   const mustPlay3D = firstMove && hands[turn]?.some(isThreeOfDiamonds);

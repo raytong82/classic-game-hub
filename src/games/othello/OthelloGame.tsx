@@ -36,19 +36,30 @@ interface Snap {
   turn: Disc;
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedOthello {
+  mode: OthelloMode;
+  difficulty: OthelloDifficulty;
+  playerSide: Disc;
+  board: OthelloBoard;
+  turn: Disc;
+}
+
 export function OthelloGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<OthelloMode>('ai');
+  const [saved] = useState<SavedOthello | null>(() => readSavedSession<SavedOthello>('othello'));
+  const [mode, setMode] = useState<OthelloMode>(() => saved?.mode ?? 'ai');
   const [onlineOpen, setOnlineOpen] = useState<boolean>(
     () => Boolean(readRoomCodeFromUrl()) && isOnline,
   );
   const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
-  const [difficulty, setDifficulty] = useState<OthelloDifficulty>('normal');
-  const [playerSide, setPlayerSide] = useState<Disc>(1);
+  const [difficulty, setDifficulty] = useState<OthelloDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [playerSide, setPlayerSide] = useState<Disc>(() => saved?.playerSide ?? 1);
   const [showGuides, setShowGuides] = useState<boolean>(true);
 
-  const [board, setBoard] = useState<OthelloBoard>(() => createInitialOthelloBoard());
-  const [turn, setTurn] = useState<Disc>(1);
+  const [board, setBoard] = useState<OthelloBoard>(() => saved?.board ?? createInitialOthelloBoard());
+  const [turn, setTurn] = useState<Disc>(() => saved?.turn ?? 1);
   const [history, setHistory] = useState<Snap[]>([]);
   const [lastMove, setLastMove] = useState<OthelloPos | null>(null);
   const [hintPos, setHintPos] = useState<OthelloPos | null>(null);
@@ -63,6 +74,16 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
 
   const aiSide: Disc = playerSide === 1 ? 2 : 1;
   const isAiThinking = !onlineOpen && mode === 'ai' && !gameOver && turn === aiSide;
+
+  useGameSessionSave<SavedOthello>({
+    gameId: 'othello',
+    canSave: !onlineOpen && !gameOver && (history.length > 0 || lastMove !== null),
+    getSnapshot: () => ({ mode, difficulty, playerSide, board, turn }),
+  });
+
+  useEffect(() => {
+    if (gameOver) clearSavedSession('othello');
+  }, [gameOver]);
 
   const clearTimers = useCallback(() => {
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
@@ -81,6 +102,7 @@ export function OthelloGame({ language, muted, isOnline = true }: GameShellProps
 
   const resetGame = useCallback(
     (nextMode: OthelloMode = mode, nextDiff: OthelloDifficulty = difficulty, nextSide: Disc = playerSide) => {
+      clearSavedSession('othello');
       clearTimers();
       setOnlineOpen(false);
       setOfflineWarn(false);

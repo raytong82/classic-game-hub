@@ -15,14 +15,23 @@ import {
 } from './engine/breakout';
 import { readBreakoutRecords, saveBreakoutResult, type BreakoutRecords } from './storage/records';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
 export function BreakoutGame({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [hud, setHud] = useState({ score: 0, lives: 3, stage: 1, launched: false, status: 'playing' as 'playing' | 'gameover' });
-  const [paused, setPaused] = useState(false);
+  const [saved] = useState<BreakoutState | null>(() => readSavedSession<BreakoutState>('breakout'));
+  const [hud, setHud] = useState(() => ({
+    score: saved?.score ?? 0,
+    lives: saved?.lives ?? 3,
+    stage: saved?.stage ?? 1,
+    launched: saved?.launched ?? false,
+    status: (saved?.status ?? 'playing') as 'playing' | 'gameover',
+  }));
+  const [paused, setPaused] = useState<boolean>(() => Boolean(saved));
   const [records, setRecords] = useState<BreakoutRecords>(() => readBreakoutRecords());
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef<BreakoutState>(createBreakoutState());
+  const stateRef = useRef<BreakoutState>(saved ?? createBreakoutState());
   const targetXRef = useRef<number | null>(null);
   const keysRef = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
   const pausedRef = useRef(false);
@@ -36,7 +45,18 @@ export function BreakoutGame({ language, muted }: GameShellProps) {
   const dispW = Math.round(BREAKOUT_W * scale);
   const dispH = Math.round(BREAKOUT_H * scale);
 
+  useGameSessionSave<BreakoutState>({
+    gameId: 'breakout',
+    canSave: hud.status === 'playing' && (hud.score > 0 || hud.stage > 1 || hud.launched),
+    getSnapshot: () => stateRef.current,
+  });
+
+  useEffect(() => {
+    if (hud.status === 'gameover') clearSavedSession('breakout');
+  }, [hud.status]);
+
   const resetGame = useCallback(() => {
+    clearSavedSession('breakout');
     const fresh = createBreakoutState();
     stateRef.current = fresh;
     targetXRef.current = null;

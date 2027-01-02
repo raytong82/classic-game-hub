@@ -59,34 +59,50 @@ function randomSeed(): number {
   return Math.floor(Math.random() * 2147483646) + 1;
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedMinesweeper {
+  mode: MineMode;
+  difficulty: MineDifficulty;
+  board: MineBoard;
+  phase: MinePhase;
+  hintsLeft: number;
+  shieldUsed: boolean;
+  elapsedSeconds: number;
+  flagsPreset: MineFlagsPreset;
+  flagsBoard: MineFlagsBoard;
+  flagsTurn: 1 | 2;
+}
+
 export function MinesweeperGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<MineMode>('solo');
+  const [saved] = useState<SavedMinesweeper | null>(() => readSavedSession<SavedMinesweeper>('minesweeper'));
+  const [mode, setMode] = useState<MineMode>(() => saved?.mode ?? 'solo');
   const [onlineOpen, setOnlineOpen] = useState<boolean>(
     () => Boolean(readRoomCodeFromUrl()) && isOnline,
   );
   const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
 
   // Solo state
-  const [difficulty, setDifficulty] = useState<MineDifficulty>('easy');
+  const [difficulty, setDifficulty] = useState<MineDifficulty>(() => saved?.difficulty ?? 'easy');
   const [board, setBoard] = useState<MineBoard>(() =>
-    createEmptyMineBoard(MINE_CONFIGS.easy.rows, MINE_CONFIGS.easy.cols),
+    saved?.board ?? createEmptyMineBoard(MINE_CONFIGS.easy.rows, MINE_CONFIGS.easy.cols),
   );
-  const [phase, setPhase] = useState<MinePhase>('ready');
+  const [phase, setPhase] = useState<MinePhase>(() => saved?.phase ?? 'ready');
   const [tool, setTool] = useState<'dig' | 'flag'>('dig');
-  const [hintsLeft, setHintsLeft] = useState<number>(MINE_CONFIGS.easy.hints);
+  const [hintsLeft, setHintsLeft] = useState<number>(() => saved?.hintsLeft ?? MINE_CONFIGS.easy.hints);
   const [hintCell, setHintCell] = useState<{ r: number; c: number } | null>(null);
   const [undoAvailable, setUndoAvailable] = useState<MineBoard | null>(null);
-  const [shieldUsed, setShieldUsed] = useState<boolean>(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [shieldUsed, setShieldUsed] = useState<boolean>(() => saved?.shieldUsed ?? false);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() => saved?.elapsedSeconds ?? 0);
   const [records, setRecords] = useState<MineRecords>(() => readMineRecords());
 
   // Local 2P Minesweeper Flags state
-  const [flagsPreset, setFlagsPreset] = useState<MineFlagsPreset>('compact');
+  const [flagsPreset, setFlagsPreset] = useState<MineFlagsPreset>(() => saved?.flagsPreset ?? 'compact');
   const [flagsBoard, setFlagsBoard] = useState<MineFlagsBoard>(() =>
-    createMineFlagsBoard('compact', randomSeed()),
+    saved?.flagsBoard ?? createMineFlagsBoard('compact', randomSeed()),
   );
-  const [flagsTurn, setFlagsTurn] = useState<1 | 2>(1);
+  const [flagsTurn, setFlagsTurn] = useState<1 | 2>(() => saved?.flagsTurn ?? 1);
   const [flagsWinner, setFlagsWinner] = useState<0 | 1 | 2>(0);
   const [flagsLastPos, setFlagsLastPos] = useState<{ r: number; c: number } | null>(null);
   const [flagsToast, setFlagsToast] = useState<string | null>(null);
@@ -94,6 +110,32 @@ export function MinesweeperGame({ language, muted, isOnline = true }: GameShellP
   const cfg = MINE_CONFIGS[difficulty];
   const flagsCfg = MINE_FLAGS_CONFIGS[flagsPreset];
   const flagsScores = countMineFlagsScores(flagsBoard);
+
+  useGameSessionSave<SavedMinesweeper>({
+    gameId: 'minesweeper',
+    canSave:
+      !onlineOpen &&
+      ((mode === 'solo' && phase === 'playing') ||
+        (mode === 'flagsLocal' && flagsWinner === 0 && (flagsScores.p1 > 0 || flagsScores.p2 > 0))),
+    getSnapshot: () => ({
+      mode,
+      difficulty,
+      board,
+      phase,
+      hintsLeft,
+      shieldUsed,
+      elapsedSeconds,
+      flagsPreset,
+      flagsBoard,
+      flagsTurn,
+    }),
+  });
+
+  useEffect(() => {
+    if (phase === 'won' || phase === 'lost' || flagsWinner !== 0) {
+      clearSavedSession('minesweeper');
+    }
+  }, [phase, flagsWinner]);
   const boardSize = useContainerSize<HTMLDivElement>(340, 340);
 
   const resetGame = useCallback(

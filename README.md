@@ -62,6 +62,7 @@ An offline-ready, mobile-first zero-scroll (`100dvh`) modular PWA game hub featu
   - **GitHub Pages**：https://raytong82.github.io/classic-game-hub/（透過 `.github/workflows/deploy-pages.yml` 自動建置 `/classic-game-hub/` 子路徑與 `404.html` SPA 退路）
   - **Vercel**：https://classic-game-hub.vercel.app
 - **行動優先手指手勢**：所有鍵盤操作遊戲皆完整支援觸控手勢 — 俄羅斯方塊（拖曳左右移、下拉軟降、快速下滑硬降、點擊旋轉、上滑暫存）、數字華容道（四方向滑動＋點擊）、貪食蛇（連續滑動即時轉向）、打磚塊（拖曳擋板＋點擊發球）、泡泡龍（按住拖曳瞄準＋放開發射）、2048（四方向滑動）。
+- **離局存檔與接續遊玩（Save & Resume on Exit）**：全 34 款單機／本機雙人遊戲於中途離開時自動彈出確認視窗，可選擇「儲存進度並離開（`Save & Exit`，大廳卡片顯示 `可繼續 / Resume` 徽章）」、「重設遊戲並離開（`Reset & Exit`）」或「繼續遊玩（`Keep Playing`）」。
 - **一鍵套用更新**：頂部導覽列偵測新版本 Service Worker 時顯示 `更新版本` / `Update` 按鈕，點擊即套用最新快取。
 - **零負擔延遲載入**：Firebase Auth / Firestore SDK 僅在使用者開啟「線上雙人」時載入（主打包 `index-*.js` 不含任何 Firebase 程式碼，`MAIN_BUNDLE_CLEAN`）。
 - **離線狀態提示**：頂部導覽列自動顯示 `可離線` (`Offline Ready`) 或 `離線模式` (`Offline`)。

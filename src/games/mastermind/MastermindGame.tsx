@@ -23,22 +23,39 @@ interface GuessRow {
   fb: MastermindFeedback;
 }
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedMastermind {
+  mode: 'solo' | 'local2p';
+  difficulty: MastermindDifficulty;
+  secret: number[];
+  rows: GuessRow[];
+}
+
 export function MastermindGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'solo' | 'local2p'>('solo');
+  const [saved] = useState<SavedMastermind | null>(() => readSavedSession<SavedMastermind>('mastermind'));
+  const [mode, setMode] = useState<'solo' | 'local2p'>(() => saved?.mode ?? 'solo');
   const [onlineOpen, setOnlineOpen] = useState(() => Boolean(readRoomCodeFromUrl()) && isOnline);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<MastermindDifficulty>('normal');
+  const [difficulty, setDifficulty] = useState<MastermindDifficulty>(() => saved?.difficulty ?? 'normal');
   const [phase, setPhase] = useState<'setup' | 'playing' | 'won' | 'lost'>('playing');
 
   const cfg = MASTERMIND_CONFIGS[difficulty];
-  const [secret, setSecret] = useState<number[]>(() => generateMastermindSecret('normal'));
+  const [secret, setSecret] = useState<number[]>(() => saved?.secret ?? generateMastermindSecret('normal'));
   const [setupCode, setSetupCode] = useState<number[]>([]);
   const [currentGuess, setCurrentGuess] = useState<number[]>([]);
-  const [rows, setRows] = useState<GuessRow[]>([]);
+  const [rows, setRows] = useState<GuessRow[]>(() => saved?.rows ?? []);
   const [records, setRecords] = useState<MastermindRecords>(() => readMastermindRecords());
 
+  useGameSessionSave<SavedMastermind>({
+    gameId: 'mastermind',
+    canSave: !onlineOpen && phase === 'playing' && rows.length > 0,
+    getSnapshot: () => ({ mode, difficulty, secret, rows }),
+  });
+
   const resetGame = (nextDiff: MastermindDifficulty = difficulty, nextMode = mode) => {
+    clearSavedSession('mastermind');
     setDifficulty(nextDiff);
     setMode(nextMode);
     setCurrentGuess([]);

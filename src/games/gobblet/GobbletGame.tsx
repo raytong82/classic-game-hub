@@ -19,19 +19,24 @@ import {
 } from './engine/gobblet';
 import { readGobbletRecords, saveGobbletResult, type GobbletRecords } from './storage/records';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
 const GobbletOnlineView = lazy(() => import('./online/GobbletOnlineView'));
 
 export function GobbletGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<'ai' | 'local2p'>('local2p');
+  const [saved] = useState<{ mode: 'ai' | 'local2p'; difficulty: GobbletDifficulty; playerSide: GobbletPlayer; state: GobbletState; turn: GobbletPlayer; lastMover?: GobbletPlayer } | null>(
+    () => readSavedSession('gobblet'),
+  );
+  const [mode, setMode] = useState<'ai' | 'local2p'>(() => saved?.mode ?? 'local2p');
   const [onlineOpen, setOnlineOpen] = useState(false);
   const [offlineWarn, setOfflineWarn] = useState(false);
-  const [difficulty, setDifficulty] = useState<GobbletDifficulty>('normal');
-  const [playerSide, setPlayerSide] = useState<GobbletPlayer>(1);
+  const [difficulty, setDifficulty] = useState<GobbletDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [playerSide, setPlayerSide] = useState<GobbletPlayer>(() => saved?.playerSide ?? 1);
 
-  const [state, setState] = useState<GobbletState>(() => createGobbletState());
-  const [turn, setTurn] = useState<GobbletPlayer>(1);
-  const [lastMover, setLastMover] = useState<GobbletPlayer | undefined>(undefined);
+  const [state, setState] = useState<GobbletState>(() => saved?.state ?? createGobbletState());
+  const [turn, setTurn] = useState<GobbletPlayer>(() => saved?.turn ?? 1);
+  const [lastMover, setLastMover] = useState<GobbletPlayer | undefined>(() => saved?.lastMover);
   const [selected, setSelected] = useState<{ source: 'reserve' | number; size: GobbletSize } | null>(null);
   const [hintMove, setHintMove] = useState<GobbletMove | null>(null);
   const [history, setHistory] = useState<Array<{ state: GobbletState; turn: GobbletPlayer; lastMover?: GobbletPlayer }>>([]);
@@ -45,11 +50,22 @@ export function GobbletGame({ language, muted, isOnline = true }: GameShellProps
   const winSet = useMemo(() => new Set(winResult?.line ?? []), [winResult]);
   const isAiThinking = !onlineOpen && mode === 'ai' && !winResult && turn !== playerSide;
 
+  useGameSessionSave({
+    gameId: 'gobblet',
+    canSave: !onlineOpen && !winResult && history.length > 0,
+    getSnapshot: () => ({ mode, difficulty, playerSide, state, turn, lastMover }),
+  });
+
+  useEffect(() => {
+    if (winResult) clearSavedSession('gobblet');
+  }, [winResult]);
+
   useEffect(() => () => {
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
   }, []);
 
   const resetGame = (nextMode = mode, nextDiff = difficulty, nextSide = playerSide) => {
+    clearSavedSession('gobblet');
     if (aiTimerRef.current !== null) window.clearTimeout(aiTimerRef.current);
     setOnlineOpen(false);
     setOfflineWarn(false);

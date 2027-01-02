@@ -62,16 +62,26 @@ const DIR_LABEL = {
   right: { zhTW: '右 →', en: 'Right →' },
 };
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface Saved2048 {
+  size: Size2048;
+  grid: Grid2048;
+  score: number;
+  targetReached: boolean;
+}
+
 export function Game2048Game({ language, muted }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [size, setSize] = useState<Size2048>(4);
-  const [grid, setGrid] = useState<Grid2048>(() => createInitialGrid(4));
-  const [score, setScore] = useState<number>(0);
+  const [saved] = useState<Saved2048 | null>(() => readSavedSession<Saved2048>('game2048'));
+  const [size, setSize] = useState<Size2048>(() => saved?.size ?? 4);
+  const [grid, setGrid] = useState<Grid2048>(() => saved?.grid ?? createInitialGrid(4));
+  const [score, setScore] = useState<number>(() => saved?.score ?? 0);
   const [undoStack, setUndoStack] = useState<UndoSnap[]>([]);
   const [mergedKeys, setMergedKeys] = useState<Set<string>>(() => new Set());
   const [hintDir, setHintDir] = useState<Direction2048 | null>(null);
   const [wonBanner, setWonBanner] = useState<boolean>(false);
-  const [targetReached, setTargetReached] = useState<boolean>(false);
+  const [targetReached, setTargetReached] = useState<boolean>(() => saved?.targetReached ?? false);
   const [gameOver, setGameOver] = useState<boolean>(false);
   const [records, setRecords] = useState<Records2048>(() => read2048Records());
   const boardSize = useContainerSize<HTMLDivElement>(340, 320);
@@ -80,8 +90,19 @@ export function Game2048Game({ language, muted }: GameShellProps) {
   const target = TARGET_BY_SIZE[size];
   const bestForSize = records[String(size) as '3' | '4' | '5'].bestScore;
 
+  useGameSessionSave<Saved2048>({
+    gameId: 'game2048',
+    canSave: !gameOver && (score > 0 || undoStack.length > 0),
+    getSnapshot: () => ({ size, grid, score, targetReached }),
+  });
+
+  useEffect(() => {
+    if (gameOver) clearSavedSession('game2048');
+  }, [gameOver]);
+
   const resetGame = useCallback(
     (nextSize: Size2048 = size) => {
+      clearSavedSession('game2048');
       setSize(nextSize);
       setGrid(createInitialGrid(nextSize));
       setScore(0);

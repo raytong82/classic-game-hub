@@ -32,36 +32,77 @@ const MemoryOnlineView = lazy(() =>
 
 type MemoryMode = 'solo' | 'local2p';
 
+import { clearSavedSession, readSavedSession, useGameSessionSave } from '../../platform/sessionSave';
+
+interface SavedMemory {
+  mode: MemoryMode;
+  difficulty: MemoryDifficulty;
+  iconPack: IconPackId;
+  cards: MemoryCard[];
+  hintsLeft: number;
+  moves: number;
+  streak: number;
+  elapsedSeconds: number;
+  localOwners: Record<string, 1 | 2>;
+  localTurn: 1 | 2;
+  p1Score: number;
+  p2Score: number;
+}
+
 export function MemoryGame({ language, muted, isOnline = true }: GameShellProps) {
   const zh = language === 'zhTW';
-  const [mode, setMode] = useState<MemoryMode>('solo');
+  const [saved] = useState<SavedMemory | null>(() => readSavedSession<SavedMemory>('memory'));
+  const [mode, setMode] = useState<MemoryMode>(() => saved?.mode ?? 'solo');
   const [onlineOpen, setOnlineOpen] = useState<boolean>(
     () => Boolean(readRoomCodeFromUrl()) && isOnline,
   );
   const [offlineWarn, setOfflineWarn] = useState<boolean>(false);
 
-  const [difficulty, setDifficulty] = useState<MemoryDifficulty>('normal');
-  const [iconPack, setIconPack] = useState<IconPackId>('animals');
+  const [difficulty, setDifficulty] = useState<MemoryDifficulty>(() => saved?.difficulty ?? 'normal');
+  const [iconPack, setIconPack] = useState<IconPackId>(() => saved?.iconPack ?? 'animals');
   const [startPeek, setStartPeek] = useState<boolean>(true);
 
-  const [cards, setCards] = useState<MemoryCard[]>(() => createMemoryDeck('normal', 'animals'));
+  const [cards, setCards] = useState<MemoryCard[]>(() => saved?.cards ?? createMemoryDeck('normal', 'animals'));
   const [flipped, setFlipped] = useState<string[]>([]);
   const [hinted, setHinted] = useState<Set<string>>(() => new Set());
-  const [hintsLeft, setHintsLeft] = useState<number>(MEMORY_CONFIGS.normal.hints);
+  const [hintsLeft, setHintsLeft] = useState<number>(() => saved?.hintsLeft ?? MEMORY_CONFIGS.normal.hints);
   const [peeking, setPeeking] = useState<boolean>(false);
-  const [moves, setMoves] = useState<number>(0);
-  const [streak, setStreak] = useState<number>(0);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [moves, setMoves] = useState<number>(() => saved?.moves ?? 0);
+  const [streak, setStreak] = useState<number>(() => saved?.streak ?? 0);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() => saved?.elapsedSeconds ?? 0);
   const [won, setWon] = useState<boolean>(false);
   const [records, setRecords] = useState<MemoryRecords>(() => readMemoryRecords());
 
   // Offline Local 2P state
-  const [localOwners, setLocalOwners] = useState<Record<string, 1 | 2>>({});
-  const [localTurn, setLocalTurn] = useState<1 | 2>(1);
-  const [p1Score, setP1Score] = useState<number>(0);
-  const [p2Score, setP2Score] = useState<number>(0);
+  const [localOwners, setLocalOwners] = useState<Record<string, 1 | 2>>(() => saved?.localOwners ?? {});
+  const [localTurn, setLocalTurn] = useState<1 | 2>(() => saved?.localTurn ?? 1);
+  const [p1Score, setP1Score] = useState<number>(() => saved?.p1Score ?? 0);
+  const [p2Score, setP2Score] = useState<number>(() => saved?.p2Score ?? 0);
   const [bonusToast, setBonusToast] = useState<string | null>(null);
   const boardSize = useContainerSize<HTMLDivElement>(340, 320);
+
+  useGameSessionSave<SavedMemory>({
+    gameId: 'memory',
+    canSave: !onlineOpen && !won && moves > 0,
+    getSnapshot: () => ({
+      mode,
+      difficulty,
+      iconPack,
+      cards,
+      hintsLeft,
+      moves,
+      streak,
+      elapsedSeconds,
+      localOwners,
+      localTurn,
+      p1Score,
+      p2Score,
+    }),
+  });
+
+  useEffect(() => {
+    if (won) clearSavedSession('memory');
+  }, [won]);
 
   const busyRef = useRef(false);
   const mismatchTimerRef = useRef<number | null>(null);
